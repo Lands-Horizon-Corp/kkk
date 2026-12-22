@@ -13,6 +13,7 @@ Keep this current. One line per doc. Agents read this first.
 | systems/ | One page per system, see [systems/_template.md](systems/_template.md) |
 
 ## Systems
+- [moveset](systems/moveset.md) — universal moves, combat rules, wake-up, archetype tuning (design only)
 - [sim](systems/sim.md) — deterministic fixed-point simulation core (walk, jump, RNG) (design only, code removed)
 
 ## Decisions

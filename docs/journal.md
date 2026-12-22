@@ -1,5 +1,8 @@
 # Journal (newest first)
 
+## 2026-12-22 (design)
+- Saved README.md (concept, roster, controls) and `docs/systems/moveset.md` (universal moveset, combat rules, archetypes) from user specs. 8 open spec questions listed in moveset.md.
+
 ## 2026-12-22 (decision)
 - User: get everything working on macOS first; Linux/Windows later.
 

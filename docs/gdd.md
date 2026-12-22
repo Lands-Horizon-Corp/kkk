@@ -4,6 +4,7 @@
 
 - **Working title:** TBD
 - **Genre / perspective:** 3D versus fighter, 1v1, dynamic midpoint camera, sidestep (radial/tangent) movement
+- **Full roster, controls, moveset template:** see [README.md](../README.md) (source of truth for those)
 - **Setting:** Filipino historical roster — e.g. Rizal (cane moves), Aguinaldo; stage: Luneta
 - **Pillars (ASSUMED):** Responsive (fixed 60 Hz), Readable (exact frame data, hitbox viewer), Deterministic (replays, rollback later)
 - **Controls:** 4 buttons — LP, RP, LK, RK (`1,2,3,4`) + direction; 16-frame input buffer; taps/holds/double-taps/chords
@@ -11,6 +12,7 @@
 - **Rendering stack:** sokol (ADR 0004)
 - **Platforms:** macOS dev first; Windows/Linux later
 - **Modes (MVP → later):** local versus + training (hitbox/frame-data overlay) → vs CPU → online rollback → replays
+- **Moveset & combat rules:** [systems/moveset.md](systems/moveset.md)
 - **Moves:** data-driven JSON per character (`assets/moves/rizal.json`, ...), loaded at startup
 - **Fighter states (initial):** NEUTRAL, CROUCH, RISING, AIRBORNE, ATTACK, HITSTUN, BLOCKSTUN (+ RUN, SS/WS later)
 - **Combat features planned:** hit/hurtbox overlap, hitstop, counter-hit, crush, juggle scaling
@@ -32,5 +34,5 @@
 
 ## Open questions
 
-- Full roster, character archetypes, title?
+- Title: working title "KKK"; archetypes per roster entry still open
 - Meter/super, rage-style mechanics, wall/ring-out?
