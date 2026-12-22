@@ -9,7 +9,7 @@ python3 scripts/build.py run tools/smoke   # expect: smoke ok
 ## Per-platform prerequisites
 
 | OS | Backend | Install first |
-|---|---|---|
+| --- | --- | --- |
 | macOS (arm64/x64) | Metal | Xcode CLT (`xcode-select --install`), Odin; script runs `brew install enet` |
 | Linux (x64) | OpenGL 4.1 core | `sudo apt install build-essential libx11-dev libxi-dev libxcursor-dev libgl1-mesa-dev libasound2-dev libpulse-dev libenet-dev` + Odin |
 | Windows (x64) | D3D11 | Visual Studio Build Tools (MSVC), run from *x64 Native Tools Command Prompt*; Odin. ENet ships with Odin |
@@ -17,7 +17,7 @@ python3 scripts/build.py run tools/smoke   # expect: smoke ok
 ## Pinned deps
 
 | Dep | Pin |
-|---|---|
+| --- | --- |
 | sokol-odin | floooh/sokol-odin `f9b96f4` |
 | sokol-shdc | floooh/sokol-tools-bin `4f5b279` (binaries for all 5 platforms) |
 | Dear ImGui (C API) | floooh/dcimgui `ebdf876` |
