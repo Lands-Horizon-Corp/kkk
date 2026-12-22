@@ -98,8 +98,6 @@ poison_mutations :: proc() -> [dynamic]Mutation {
 	add(&m, "Jump y=1 vy=MAX", proc(f: ^Fighter) {f.state = .Jump; f.y = 1; f.vy = FIXED_MAX})
 	add(&m, "Jump y=100m vy=0", proc(f: ^Fighter) {f.state = .Jump; f.y = fixed_from_int(100); f.vy = 0})
 	add(&m, "Jump jump_d=MAX", proc(f: ^Fighter) {f.state = .Jump; f.y = 1; f.vy = JUMP_VY; f.jump_d = {FIXED_MAX, FIXED_MIN}})
-	add(&m, "health=MIN", proc(f: ^Fighter) {f.health = min(i32)})
-	add(&m, "health=MAX", proc(f: ^Fighter) {f.health = max(i32)})
 	add(&m, "state_frame=-1", proc(f: ^Fighter) {f.state_frame = -1})
 	add(&m, "state_frame=MIN", proc(f: ^Fighter) {f.state_frame = min(i32)})
 	add(&m, "state_frame=MAX", proc(f: ^Fighter) {f.state_frame = max(i32)})
@@ -196,7 +194,7 @@ test_poison_identical_positions_and_frame_wrap :: proc(t: ^testing.T) {
 
 @(test)
 test_zero_value_state_steps_without_init :: proc(t: ^testing.T) {
-	s: Game_State // never init()ed: both fighters at the origin, face = 0, health = 0
+	s: Game_State // never init()ed: both fighters at the origin, face = 0
 	r := rng_seed(5)
 	for i in 0 ..< 600 {
 		step(&s, {transmute(Input)(u16(su_rand(&r)) & 0xFF), transmute(Input)(u16(su_rand(&r)) & 0xFF)})
@@ -207,11 +205,10 @@ test_zero_value_state_steps_without_init :: proc(t: ^testing.T) {
 			}
 		}
 	}
-	// result is documented: the fighters are pushed apart along +x (P1 left of P2), health stays 0
+	// result is documented: the fighters are pushed apart along +x (P1 left of P2)
 	z: Game_State
 	step(&z, {{}, {}})
 	testing.expect(t, z.fighters[0].pos.x < z.fighters[1].pos.x)
-	testing.expect_value(t, z.fighters[0].health, i32(0))
 	testing.expect(t, dist(&z) >= PUSHBOX_MIN_DIST - FIXED_ONE / 256)
 }
 
@@ -264,7 +261,7 @@ test_zero_all_counters_every_state :: proc(t: ^testing.T) {
 		s: Game_State
 		init(&s)
 		for &f in s.fighters {
-			f = Fighter{pos = f.pos, face = f.face, health = f.health, state = st}
+			f = Fighter{pos = f.pos, face = f.face, state = st}
 		}
 		if !poison_steps(t, &s, &r, seed, 200, 6, fmt.tprintf("zero counters in %v", st)) {return}
 	}
@@ -340,7 +337,7 @@ test_zero_no_pointers_in_game_state :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, no_indirection(type_info_of(Bad6), "Bad6") != "")
 	// and the total size is the documented flat layout
-	testing.expect_value(t, size_of(Game_State), 264)
+	testing.expect_value(t, size_of(Game_State), 320)
 }
 
 // Snapshot is a value copy: no aliasing between the original, the snapshot and a restore.

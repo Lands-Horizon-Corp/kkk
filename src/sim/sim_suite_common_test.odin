@@ -45,10 +45,13 @@ su_chance :: proc(r: ^Rng, pct: int) -> bool {
 DIRS_4 :: [4]Input{{.Up}, {.Down}, {.Left}, {.Right}}
 
 Fuzzer :: struct {
-	q:  [64]Input,
-	qn: int,
-	qi: int,
+	q:       [64]Input,
+	qn:      int,
+	qi:      int,
+	attacks: bool, // false (default): attack bits are masked off, so movement tests never get hit; true = full fuzz
 }
+
+ATTACK_MASK :: Input{.B1, .B2, .B3, .B4}
 
 fz_push :: proc(f: ^Fuzzer, i: Input, n := 1) {
 	for _ in 0 ..< n {
@@ -91,6 +94,12 @@ fz_refill :: proc(f: ^Fuzzer, r: ^Rng) {
 		for _ in 0 ..< 1 + su_below(r, 8) {
 			fz_push(f, transmute(Input)(u16(su_rand(r)) & ALL_BUTTONS_MASK))
 		}
+	case 96 ..< 98: // attack tap(s) while holding a direction (only reaches the sim when fz.attacks)
+		ab := ATTACK_BUTTONS
+		for _ in 0 ..< 1 + su_below(r, 3) {
+			fz_push(f, d + {ab[su_below(r, 4)]}, 1 + su_below(r, 2))
+			fz_push(f, d, su_below(r, 4))
+		}
 	case:
 		fz_push(f, d + Input{.B1}, 1 + su_below(r, 6))
 	}
@@ -100,6 +109,7 @@ fz_next :: proc(f: ^Fuzzer, r: ^Rng) -> Input {
 	if f.qi >= f.qn {fz_refill(f, r)}
 	i := f.q[f.qi]
 	f.qi += 1
+	if !f.attacks {i -= ATTACK_MASK}
 	return i
 }
 
@@ -149,7 +159,14 @@ check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 		if f.state != .Jump && (f.vy != 0 || f.jump_d != {}) {return "air velocity outside Jump"}
 		if f.y > JUMP_Y_CAP + 2 * JUMP_VY {return "y above cap"}
 		if f.state_frame < STATE_FRAME_FLOOR || f.state_frame > STATE_FRAME_CAP {return "state_frame out of range"}
-		if exact && f.health != START_HEALTH {return "health changed"}
+		if f.atk < 0 || f.atk > 4 || (f.atk != 0) != (f.state == .Attack) {return "atk inconsistent with state"}
+		if f.has_hit < 0 || f.has_hit > 1 || (f.has_hit != 0 && f.state != .Attack) {return "has_hit outside Attack"}
+		if f.stun_len < 0 || f.stun_len > STUN_CAP {return "stun_len out of range"}
+		if (f.state == .Hit_Stun || f.state == .Block_Stun) && f.stun_len == 0 {return "stun state without stun_len"}
+		if f.block_stance < 0 || f.block_stance > 1 {return "block_stance out of range"}
+		if f.push_left < 0 || f.push_left > FIXED_ONE {return "push_left out of range"}
+		if f.out_kind < 0 || f.out_kind > 3 || f.out_level < 0 || f.out_level > 3 {return "out_kind/out_level out of range"}
+		if f.out_frame < 0 || f.out_frame > f.hist_n {return "out_frame out of range"}
 		if f.tap_dir < TAP_NONE || f.tap_dir > TAP_DOWN {return "tap_dir out of range"}
 		if f.tap_timer < 0 || f.tap_timer > DOUBLE_TAP_WINDOW_VERT {return "tap_timer out of range"}
 		if f.hold_age < 0 || f.hold_age > 16 {return "hold_age out of range"}

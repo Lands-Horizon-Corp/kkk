@@ -30,7 +30,7 @@ test: ## run sim + pace tests
 fuzz: ## heavy sim fuzz (FUZZ_ITERS=2000000; categories chaos/poison/sync/integ scale with it)
 	$(PY) scripts/build.py test src/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
 
-test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin
+test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state
 	$(PY) scripts/test_cat.py $(CAT)
 
 build: ## build the game into bin/

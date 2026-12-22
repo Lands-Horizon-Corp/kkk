@@ -228,7 +228,7 @@ main :: proc() {
 	tr: Trace
 	sc: Script
 
-	out("### 10.1 Constants (read from `src/sim/sim.odin` at build time)\n\n")
+	out("### 10.1 Constants (read from `src/sim/fighter.odin` at build time)\n\n")
 	out("| Constant | Value |\n| --- | --- |\n")
 	out("| WALK_F_SPEED / WALK_B_SPEED | %.4f / %.4f m/f |\n", fm(sim.WALK_F_SPEED), fm(sim.WALK_B_SPEED))
 	out("| DASH_FRAMES / DASH_SPEED | %d / %.4f m/f |\n", sim.DASH_FRAMES, fm(sim.DASH_SPEED))

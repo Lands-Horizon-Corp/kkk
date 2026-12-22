@@ -56,6 +56,8 @@ Full rules, frame data and the play-test checklist: [docs/systems/movement.md](d
 
 Movement defaults: P1 = `WASD`, P2 = arrow keys.
 
+**Graybox attack buttons (current build, see [combat.md](docs/systems/combat.md)):** `1` = High jab, `2` = Mid, `3` = Low, `4` = Absolute (very slow, unblockable, evadable). P1 `U I J K`, P2 numpad `7 8 4 5`. Block by holding `b` (stands: stops High/Mid) or `d/b` (crouch: stops Low). Hit/blockstun and pushback are live (no health, damage or KO yet: blocking only); a HIT / BLOCKED / WHIFF flash shows at the top, `F1` shows hit/hurt volumes.
+
 ### Universal moveset template
 - **Standing:** `1` (jab), `1,2,4` (BnB string), `4` (CH launcher), `1+2` (power crush/armor), `3+4` (signature/stance)
 - **Command:** `d/f+1` (mid check), `d/f+2` (primary launcher), `f+4` (homing anti-step), `u/f+4` (low-crush hopkick), `d/b+4` (low poke)

@@ -82,7 +82,7 @@ test_chaos_hash_deterministic :: proc(t: ^testing.T) {
 	}
 }
 
-// Damage-free sanity under chaos: nothing the movement sim does may ever touch health or rng.
+// Sanity under chaos: nothing the movement sim does may ever touch the rng.
 @(test)
 test_chaos_untouched_fields :: proc(t: ^testing.T) {
 	seed := u64(300)
@@ -93,8 +93,8 @@ test_chaos_untouched_fields :: proc(t: ^testing.T) {
 	rng0 := s.rng
 	for i in 0 ..< CHAOS_SEG * chaos_seeds() {
 		step(&s, {fz_next(&fz[0], &r), fz_next(&fz[1], &r)})
-		if s.rng != rng0 || s.fighters[0].health != START_HEALTH || s.fighters[1].health != START_HEALTH {
-			su_fail(t, "rng/health mutated by movement", seed, i, &s)
+		if s.rng != rng0 {
+			su_fail(t, "rng mutated by movement", seed, i, &s)
 			return
 		}
 	}

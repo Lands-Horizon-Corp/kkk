@@ -1,5 +1,26 @@
 # Journal (newest first)
 
+## 2026-12-22 (state pattern + file split, zero behaviour change)
+- User: "clean the code so we have state pattern on our movements and we dont override things". ADR 0007: `STATE_TABLE` handler table (`enter / exit / update / control / motion`) outside `Game_State`, ONE transition function `enter_state` (only place that assigns `Fighter.state`), rule priority as ordered tables (`CANCEL_TABLE`, new `INTERRUPT_TABLE`, new `GROUND_RULES` with 14 named rows).
+- `sim.odin` (1039 lines) split into `fighter`, `input`, `state`, `cancel`, `states_ground/dash/side/air/combat`, `push`, `combat`, `sim`. Exit hooks now do the cleanup callers used to repeat (Jump lands, Attack drops the move, stun clears its fields); `separate` / `separate_push` share `overlap_axis`; `enter_stun` replaced the duplicated hit / block reaction code.
+- Proof of no behaviour change: all 175 existing tests unedited and green, golden hashes identical (`0x632e158e47c2f3da`, `0xa918e557069d6d7f`, `0xd4fcf391b2e8b9cc`), a differential run of the old and new sim (4000 random 400-frame games, random byte poisoning, hash compared every frame) with 0 divergences, `make fuzz` (2M) green, `make run -frames=120` x3 no leaks, `make smoke` ok.
+- 19 new tests (`make test-cat CAT=state`, 194 total): handler rows, hook order / exactly-once (spy table), source scan for `.state =`, POD walk, step / rule / cancel order vs docs, priority behaviour.
+- Docs: ADR 0007, sim.md (architecture, step order, priority tables, file map, how to add a state / attack), movement.md sections 16 (blocking and hit levels) and 17 (architecture), re-pointed constants to `fighter.odin:N`, combat.md refs, `make framedata` regenerated, architecture.md, INDEX.md. No commit made.
+- Next: play-test blocking (movement.md 12.I, combat.md section 8), tune the attack table, then per-character moves.
+
+## 2026-12-22 (blocking only: health, damage and KO removed)
+- User decision: "we just do blocking and not health". Removed `Fighter.health` and `out_dmg`, `START_HEALTH`, the `dmg` column of `ATTACKS`, the `KO` state (+ absorbing logic, `knock_out`), HP bars, damage text and the K.O. banner. Kept: hit levels, defence matrix, geometry evasion, Hit_Stun/Block_Stun + pushback, trades, wireframes, HIT/BLOCKED/WHIFF flash. `Fighter` 164 -> 156 B, `Game_State` 336 -> 320 B.
+- Tests: 3 KO tests deleted, damage/hp asserts replaced by hit/block/whiff-kind asserts (175 total, 42 combat). Goldens recomputed (layout shrink only); a field-by-field hash of the old tree vs the new one is identical for the 900 f movement script, the KBD script and the combat script, so no behaviour changed.
+- Docs: ADR 0006 amendment, combat.md, sim.md, render.md, movement.md, README, INDEX. No commit made.
+- Next: play-test blocking; the state-pattern / file-split cleanup the user asked for comes as a separate pass.
+
+## 2026-12-22 (combat first pass: Tekken-style blocking)
+- Built four hit levels (High/Mid/Low/Absolute), stance-based blocking, hit/hurt volumes, damage, blockstun/hitstun, pushback, KO (ADR 0006, docs/systems/combat.md). Graybox attacks on buttons 1..4 (Absolute = unblockable but evadable).
+- New states Attack/Hit_Stun/Block_Stun/KO, 9 new Fighter fields (Fighter 164 B, Game_State 336 B), facing locked during Attack so sidestep/sidewalk/backdash evade; simultaneous symmetric resolution (trades, mirror-tested).
+- Render: HP bars, hit/block/whiff flash, KO banner, F1 wireframes of hurt and hit volumes. 45 new tests (178 total, `make test-cat CAT=block|atk`), `make fuzz` green. Goldens changed on purpose (layout + the script's B1 now attacks); movement proven byte-identical with B1 stripped.
+- NOT verified visually (no window screenshots). Needs the user to confirm the decisions marked "confirm" in combat.md section 9 and to play-test section 8.
+- Next: play-test blocking, tune the attack table, then per-character moves (JSON), counter-hit/launchers, round logic.
+
 ## 2026-12-22 (movement perfection pass)
 - Run + single Up/Down starts a Sidestep; Back in Run goes to Guard; wall overlap converges to <= 1/1024 m.
 - Up,Up decoupled from jump latency: takeoff 8 f, u,u window 12 f, late cancel snaps a hop back to a sidestep.

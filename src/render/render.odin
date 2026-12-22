@@ -185,7 +185,16 @@ draw_ground :: proc() {
 }
 
 @(private)
-draw_fighter :: proc(f: ^sim.Fighter, p: Vec2f, y: f32, col: Vec3) {
+draw_fighter :: proc(f: ^sim.Fighter, p: Vec2f, y: f32, col_in: Vec3) {
+	col := col_in
+	#partial switch f.state {
+	case .Hit_Stun:
+		col = col * 0.4 + Vec3{0.6, 0.6, 0.6} // flash white-ish while stunned by a hit
+	case .Block_Stun:
+		col = col * 0.5 + Vec3{0.0, 0.35, 0.45} // cyan tint while blocking
+	case .Attack:
+		col = col * 0.7 + Vec3{0.3, 0.25, 0.0}
+	}
 	// shadow blob stays on the ground under the fighter
 	draw_disc({p.x, 0.02, p.y}, 0.5, {0, 0, 0}, 0.4)
 
@@ -214,6 +223,80 @@ draw_fighter :: proc(f: ^sim.Fighter, p: Vec2f, y: f32, col: Vec3) {
 @(private)
 lerp2 :: proc(a, b: Vec2f, t: f32) -> Vec2f {
 	return a + (b - a) * t
+}
+
+// ---- combat visuals (read-only views of the sim's Fighter combat fields) ----
+LEVEL_NAMES := [4]string{"HIGH", "MID", "LOW", "ABS"}
+FLASH_FRAMES :: 45 // how long the last-attack result stays on screen (sim frames)
+
+@(private)
+draw_ring :: proc(c: Vec3, r: f32, col: Vec3) {
+	SEG :: 24
+	sgl.begin_line_strip()
+	for i in 0 ..= SEG {
+		a := f32(i) / SEG * 2 * math.PI
+		vtx(c + {math.cos(a) * r, 0, math.sin(a) * r}, col)
+	}
+	sgl.end()
+}
+
+// Wireframe vertical-banded cylinder (sim space x, z; heights y0..y1).
+@(private)
+draw_wire_volume :: proc(c: Vec2f, r, y0, y1: f32, col: Vec3) {
+	draw_ring({c.x, y0, c.y}, r, col)
+	draw_ring({c.x, y1, c.y}, r, col)
+	sgl.begin_lines()
+	for k in 0 ..< 4 {
+		a := f32(k) / 4 * 2 * math.PI
+		dx, dz := math.cos(a) * r, math.sin(a) * r
+		vtx({c.x + dx, y0, c.y + dz}, col)
+		vtx({c.x + dx, y1, c.y + dz}, col)
+	}
+	sgl.end()
+}
+
+// F1: hurt volumes (green; light blue while a block stance is active) and live hit volumes (red).
+@(private)
+draw_volumes :: proc(state: ^sim.Game_State) {
+	for i in 0 ..< 2 {
+		f := &state.fighters[i]
+		hc, hr, hy0, hy1 := sim.hurt_volume(f)
+		col := Vec3{0.2, 1.0, 0.3}
+		if sim.guard_kind(f) != .None {
+			col = {0.3, 0.8, 1.0}
+		}
+		draw_wire_volume({to_f32(hc.x), to_f32(hc.z)}, to_f32(hr), to_f32(hy0), to_f32(hy1), col)
+		if c, r, y0, y1, ok := sim.attack_volume(f); ok {
+			draw_wire_volume({to_f32(c.x), to_f32(c.z)}, to_f32(r), to_f32(y0), to_f32(y1), {1.0, 0.2, 0.2})
+		}
+	}
+}
+
+// Per-fighter result flash at the top: HIT / BLOCKED / WHIFF + level.
+@(private)
+draw_flashes :: proc(state: ^sim.Game_State) {
+	cols := int(sapp.widthf() / sapp.dpi_scale() / 8)
+	for i in 0 ..< 2 {
+		f := &state.fighters[i]
+		c := FIGHTER_COLORS[i] * 255
+		sdtx.color3b(u8(c.x), u8(c.y), u8(c.z))
+		age := int(f.hist_n - f.out_frame)
+		if f.out_kind == 0 || age > FLASH_FRAMES {continue}
+		lvl := LEVEL_NAMES[clamp(f.out_level, 0, 3)]
+		sdtx.pos(i == 0 ? f32(cols) / 2 - 26 : f32(cols) / 2 + 6, 5)
+		switch sim.Hit_Kind(f.out_kind) {
+		case .Hit:
+			sdtx.color3b(255, 90, 70)
+			sdtx.printf("HIT %s", lvl)
+		case .Blocked:
+			sdtx.color3b(90, 220, 255)
+			sdtx.printf("BLOCKED %s", lvl)
+		case .Whiff:
+			sdtx.color3b(170, 170, 170)
+			sdtx.printf("WHIFF %s", lvl)
+		case .None:
+		}
+	}
 }
 
 DEBUG_LOG_LEN :: 10
@@ -306,6 +389,24 @@ draw_debug :: proc(state: ^sim.Game_State, d: ^Debug) {
 			f.side_dir,
 		)
 	}
+	for i in 0 ..< 2 {
+		f := &state.fighters[i]
+		sdtx.printf(
+			"P%d atk=%d hit=%d stun=%d/%d stance=%d push=%.2f last: %v %v age %d  guard=%v\n",
+			i + 1,
+			f.atk,
+			f.has_hit,
+			f.state_frame,
+			f.stun_len,
+			f.block_stance,
+			to_f32(f.push_left),
+			sim.Hit_Kind(f.out_kind),
+			sim.Hit_Level(clamp(f.out_level, 0, 3)),
+			f.hist_n - f.out_frame,
+			sim.guard_kind(f),
+		)
+	}
+	sdtx.puts("wireframes: green = hurt volume, light blue = guarding, red = live hit volume\n")
 	// Input ring strip, oldest -> newest (16 frames): hex nibble of dirs U1 D2 L4 R8, then buttons 1234.
 	sdtx.color3b(160, 220, 160)
 	for i in 0 ..< 2 {
@@ -393,6 +494,9 @@ draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha_in: f32, dbg: 
 	for i in 0 ..< 2 {
 		draw_fighter(&state.fighters[i], pos[i], ys[i], FIGHTER_COLORS[i])
 	}
+	if dbg.show {
+		draw_volumes(state)
+	}
 	sgl.draw()
 
 	draw_hud(state, sep_len, dbg)
@@ -408,6 +512,9 @@ draw_hud :: proc(state: ^sim.Game_State, sep: f32, dbg: ^Debug) {
 	sdtx.canvas(sapp.widthf() / s, sapp.heightf() / s)
 	sdtx.origin(1, 1)
 	sdtx.home()
+	draw_flashes(state)
+	sdtx.origin(1, 10)
+	sdtx.home()
 
 	sdtx.color3b(255, 255, 255)
 	sdtx.printf("frame %d   hash %016x   fps %.0f\n", state.frame, sim.state_hash(state), fps_smooth)
@@ -417,18 +524,18 @@ draw_hud :: proc(state: ^sim.Game_State, sep: f32, dbg: ^Debug) {
 		c := FIGHTER_COLORS[i] * 255
 		sdtx.color3b(u8(c.x), u8(c.y), u8(c.z))
 		sdtx.printf(
-			"P%d %-9v t=%-3d pos (%6.2f, %6.2f) y %5.2f hp %d\n",
+			"P%d %-9v t=%-3d pos (%6.2f, %6.2f) y %5.2f\n",
 			i + 1,
 			f.state,
 			f.state_frame,
 			to_f32(f.pos.x),
 			to_f32(f.pos.z),
 			to_f32(f.y),
-			f.health,
 		)
 	}
 	sdtx.color3b(170, 170, 170)
-	sdtx.puts("\nP1: WASD move, U I J K = LP RP LK RK   P2: arrows, numpad 7 8 4 5   Esc quits\n")
+	sdtx.puts("\nP1: WASD move, U I J K = 1 2 3 4   P2: arrows, numpad 7 8 4 5 = 1 2 3 4   Esc quits\n")
+	sdtx.puts("1 = HIGH jab, 2 = MID, 3 = LOW, 4 = ABSOLUTE (unblockable, slow). Block: hold BACK (stand) / DOWN+BACK (low)\n")
 	sdtx.puts("Up = jump (+fwd/back = u/f u/b), Down = crouch, 2x fwd/back = dash/backdash\n")
 	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk   F1 = debug overlay   F2 = view mode\n")
 	if dbg.low_latency {

@@ -7,7 +7,7 @@ import "core:fmt"
 import "core:log"
 import "core:testing"
 
-GOLDEN_KBD_HASH: u64 : 0xe63dbd695c9d0407 // kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
+GOLDEN_KBD_HASH: u64 : 0xa918e557069d6d7f // (layout change only: Fighter 164 -> 156 B; this script has no attack bits) kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
 
 @(test)
 test_smoke_init_spawn :: proc(t: ^testing.T) {
@@ -19,7 +19,6 @@ test_smoke_init_spawn :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.fighters[1].face, Vec2{fixed_neg(FIXED_ONE), 0})
 	for f in s.fighters {
 		testing.expect_value(t, f.state, Fighter_State.Neutral)
-		testing.expect_value(t, f.health, i32(START_HEALTH))
 		testing.expect_value(t, f.y, Fixed(0))
 		testing.expect_value(t, f.hist_n, i32(0))
 	}
@@ -45,7 +44,7 @@ test_smoke_60_neutral_frames_stable :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.frame, u32(60))
 }
 
-// Each of the 14 states is reachable from a trivial input script.
+// Each of the 14 movement states + Attack is reachable from a trivial input script.
 @(test)
 test_smoke_every_state_reachable :: proc(t: ^testing.T) {
 	scripts: [Fighter_State]Segs
@@ -66,7 +65,9 @@ test_smoke_every_state_reachable :: proc(t: ^testing.T) {
 	e := pre_dash(&scripts[.Guard])
 	sg_at(&scripts[.Guard], e + 5, BACK)
 	sg(&scripts[.Guard], {}, 3)
+	sg(&scripts[.Attack], {.B1}, 3)
 	for st in Fighter_State {
+		if st == .Hit_Stun || st == .Block_Stun {continue} // need an opponent: see test_block_* reachability
 		tr: Tr
 		sc := scripts[st]
 		_ = su_exec(&sc, &tr)
@@ -180,7 +181,7 @@ Lad_Row :: struct {
 	sidesteps:    int, // Sidestep entries
 	cancels:      int, // cancel-table firings
 	lockout:      int, // frames in Dash_F/Backdash/Rising/Guard (committed, no free movement)
-	evasive:      int, // frames in Backdash/Sidestep/Sidewalk/Crouch_Block/Guard (damage-free proxy; Jump excluded)
+	evasive:      int, // frames in Backdash/Sidestep/Sidewalk/Crouch_Block/Guard (Jump excluded)
 	neutral:      int, // frames standing in the open (Neutral/Walk_*)
 }
 

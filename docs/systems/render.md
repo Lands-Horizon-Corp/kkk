@@ -25,8 +25,11 @@ Floor disc + 1 m grid clipped to the arena circle + gold ring (`ARENA_RADIUS`); 
 - Right axis = P1.face; into-screen = perp(P1.face) (ADR/sim convention). Eye = midpoint - fwd*dist + height; looks at midpoint at y=0.9. 45 deg vertical FOV.
 - `dist = clamp(4.5 + 0.9*separation, 6, 15)`, eye height `1.6 + 0.22*dist`. Right vector and dist are exponentially smoothed (`CAM_SMOOTH`=10/s).
 
+## Combat visuals (read-only)
+Per-fighter last result flash (`HIT HIGH` / `BLOCKED MID` / `WHIFF LOW`, `FLASH_FRAMES` 45), state tints (white = Hit_Stun, cyan = Block_Stun, yellow = Attack). No health bars, damage numbers or K.O. banner (removed 2026-12-22: blocking-only scope). F1 draws wireframes: hurt volumes (green, light blue while guarding) and live hit volumes (red), from `sim.hurt_volume` / `sim.attack_volume` (latest sim state, not interpolated), plus per-fighter combat stats. None of it changes gameplay. Not visually verified yet (no screenshots from the agent).
+
 ## HUD (sokol_debugtext)
-Frame number, `state_hash` hex, FPS, distance, per fighter: state, state_frame, pos, hp; y, controls hint (Up jump, Down crouch, 2x Up/Down sidestep, hold = sidewalk, F1/F2) and the active view mode line.
+Frame number, `state_hash` hex, FPS, distance, per fighter: state, state_frame, pos, y, controls hint (Up jump, Down crouch, 2x Up/Down sidestep, hold = sidewalk, F1/F2) and the active view mode line.
 
 ## Render mode and latency (F2)
 - `Debug.low_latency` (default **true**, set in `init_cb`; `F2` toggles): LOW LATENCY draws fighters from the latest sim state (alpha = 1, no prev/current blend). SMOOTH lerps prev -> current by `acc / SIM_DT` and is up to one tick (16.7 ms) behind. Camera smoothing is unchanged in both modes (not gameplay). HUD shows the active mode.

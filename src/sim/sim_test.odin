@@ -3,7 +3,7 @@ package sim
 import "core:log"
 import "core:testing"
 
-GOLDEN_HASH_900: u64 : 0x7e4ca56d855d49bd // plain-Up takeoff 12f -> 8f (PREJUMP_FRAMES); Fighter.down_dirty removed (bytes hashed)
+GOLDEN_HASH_900: u64 : 0x632e158e47c2f3da // blocking-only: Fighter 164 -> 156 B (health, out_dmg removed; hashed bytes shrink). Field-for-field identical to the previous state
 
 mirror :: proc(i: Input) -> Input {
 	o := i - {.Left, .Right}
@@ -77,7 +77,6 @@ test_init_facing :: proc(t: ^testing.T) {
 	init(&s)
 	testing.expect_value(t, s.fighters[0].face, Vec2{FIXED_ONE, 0})
 	testing.expect_value(t, s.fighters[1].face, Vec2{-FIXED_ONE, 0})
-	testing.expect_value(t, s.fighters[0].health, i32(START_HEALTH))
 }
 
 @(test)

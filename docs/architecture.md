@@ -22,5 +22,8 @@ Keys: P1 W/A/S/D + U/I/J/K, P2 arrows + numpad 7/8/4/5 (-> Button Up/Down/Left/R
 ## Entity / data model
 Single POD `Game_State`, fixed arrays, index handles. See ADR 0002.
 
+## Sim structure (state pattern)
+Behaviour lives in a read-only `STATE_TABLE` (handlers `enter / exit / update / control / motion` per `Fighter_State`) OUTSIDE `Game_State`; every state change goes through `enter_state`; rule priority is ordered tables (`CANCEL_TABLE`, `INTERRUPT_TABLE`, `GROUND_RULES`). `step`: sanitize -> per fighter `read_input, cancel_table, interrupt_table, state_update, state_control` -> motion -> body push / wall -> combat resolve -> facing. Files, priority tables and how-tos: [systems/sim.md](systems/sim.md); reasoning: ADR 0007.
+
 ## Platform layer
 sokol_app (Metal on macOS) for window/events/input; audio and file IO not yet.
