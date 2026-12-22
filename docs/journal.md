@@ -1,5 +1,25 @@
 # Journal (newest first)
 
+## 2026-12-22 (decision)
+- User: get everything working on macOS first; Linux/Windows later.
+
+## 2026-12-22 (session 3b)
+- Made setup cross-platform: Python `scripts/{common,setup_deps,build,shaders}.py` (mac Metal / Linux GL / Windows D3D11), `tools/smoke` stack test, CI matrix. Mac verified; Linux/Windows unverified until CI/real run.
+
+## 2026-12-22 (session 3)
+- Adopted user's 3D Tekken-style sokol stack (ADR 0004; supersedes raylib). ADR 0005 accepted: fixed-point sim (cross-platform online).
+- Installed deps in `third_party/` (sokol-odin, sokol-shdc, dcimgui, enet); scripts/setup_deps.sh pins them; smoke test passed. ggpo vendor is Windows-only.
+- Next: build graybox (step 1) — `src/sim` fixed-point vec3 + capsules, sokol window, midpoint camera.
+
+## 2026-12-22 (session 2, later)
+- Removed all Odin code (`src/sim`, `src/game`) on request — not wanted yet. Docs/ADRs kept; `docs/systems/sim.md` is now design-only. `src/` is empty.
+
+## 2026-12-22 (session 2)
+- Installed Odin (dev-2026-12, Homebrew). Filled GDD (fighting game, assumptions flagged). ADRs 0001 raylib, 0002 deterministic POD sim, 0003 memory.
+- Built `src/sim` via odin-engineer: fixed-point, input, fighter movement, RNG, state_hash, 8 tests incl. golden hash. Reviewed by code-reviewer; fixed rounding/saturation, layout asserts, state_frame convention.
+- Setup fixes: `-no-entry-point` for library pkgs, contextless/no-padding rules in odin-conventions.
+- Next: pushbox + attack state/frame data; `src/render` with raylib and 60 Hz accumulator loop (apply ADR 0003 arenas/tracking allocator); input mapping.
+
 ## 2026-12-22
 - Project scaffolded: CLAUDE.md, agents, skills, docs/ knowledge base.
 - Next: pick rendering lib, write first ADR, create `src/game` entry.

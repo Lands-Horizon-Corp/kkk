@@ -1,6 +1,6 @@
 # 0001. Rendering: raylib (vendor:raylib)
 
-- **Status:** accepted
+- **Status:** superseded by 0004
 - **Date:** 2026-12-22
 
 ## Context

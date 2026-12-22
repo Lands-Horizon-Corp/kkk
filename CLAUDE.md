@@ -1,6 +1,6 @@
 # Game Project (Odin)
 
-Large game written in **Odin**. This file is loaded every session — keep it short. Details live in `docs/`.
+Large **3D Tekken-style fighting game** in **Odin** (sokol rendering, fixed-point deterministic sim — ADR 0004/0005). This file is loaded every session — keep it short. Details live in `docs/`.
 
 ## Read order (token-saving)
 
@@ -11,6 +11,8 @@ Large game written in **Odin**. This file is loaded every session — keep it sh
 
 Don't read whole `src/` to orient yourself. Use the docs, then grep/targeted reads.
 
+**Platform priority:** macOS (arm64, Metal) first. Linux/Windows scripts exist but are unverified — don't spend effort on them until asked.
+
 ## Layout
 
 - `src/` — Odin packages (one directory = one package). `src/game` is the entry.
@@ -19,12 +21,12 @@ Don't read whole `src/` to orient yourself. Use the docs, then grep/targeted rea
 - `.claude/agents/` — subagents. `.claude/skills/` — project skills.
 
 ## Build / run
-
-- `odin build src/game -out:bin/game -debug`
-- `odin run src/game -out:bin/game -debug`
-- `odin check src/game -vet -strict-style` (run before finishing any code task)
-- Library packages (no `main`, e.g. `src/sim`): add `-no-entry-point` to `odin check`
-- `odin test src/<pkg>` for tests
+First time per machine: `python3 scripts/setup_deps.py` (macOS/Linux/Windows; see `docs/setup.md`).
+Always build through the wrapper (adds sokol collection + linker flags):
+- `python3 scripts/build.py check <dir>` (adds `-vet -strict-style`; add `-no-entry-point` for library pkgs like `src/sim`)
+- `python3 scripts/build.py run <dir>` / `build` / `test`
+- `python3 scripts/shaders.py` compiles `assets/shaders/*.glsl`
+- Sanity check of the whole stack: `python3 scripts/build.py run tools/smoke`
 
 ## Rules
 
