@@ -1,5 +1,13 @@
 # Journal (newest first)
 
+## 2026-12-22 (movement v2 + phase 2 + test suite)
+- Movement Rules v2 (timings, tap/hold, run distance rules, rising, crouch_block, air facing lock), vertical pending buffers (up 12f / down 8f, d,d window 12f), diagonal jump bypass, sideways chain grace (12f), held-Up auto-hop, body push 85/15 by role.
+- Phase 2: 16-frame input ring buffer, data-driven cancel table (22 rows incl. KBD), cancel input buffering (6f), Guard state, F1 debug overlay.
+- Fixed: double-tap must have no other direction press in between (all four taps + cancel rows).
+- Test suite: 107 tests in 9 categories (happy/sad/poison/chaos/integ/smoke/sync/zero/ladder), `make test-cat`, `make fuzz`; found+fixed state corruption (sanitize at top of step). Golden hash 0xfeab5a072f3a91f2.
+- Ladder finding: skill raises cancels/evasion, not retreat distance (KBD retreats less than raw backdashes; its value is guard coverage once blocking exists).
+- Open: play-test feel (pre-jump 12f, crouch delay 8f, grace 12f), merge movement.md tables, blocking/hitboxes next, micro-step/wavedash/sway backlog.
+
 ## 2026-12-22 (graybox)
 - Built the graybox: `src/sim` (fixed-point movement: walk, crouch, jump w/ 6f pre-jump, double-tap sidestep, hold sidewalk, dash/backdash/run, pushbox, arena), `src/render` (sokol_gl capsules, grid, midpoint camera, debugtext HUD), `src/main.odin` (60 Hz accumulator, WASD/arrows, `-frames=N`). 21 sim tests; golden hash `0xd8aaadd338e18a2a`.
 - Reviewed by code-reviewer; fixed SOCD phantom edges, sidewalk pickup, input masking, state_frame cap, leak reporting, version check. Added Makefile + `.odin-version` pin.

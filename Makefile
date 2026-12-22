@@ -4,7 +4,9 @@ PY   ?= python3
 ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help setup version check test build run smoke shaders
+FUZZ_ITERS ?= 2000000
+CAT ?= happy
+.PHONY: help setup version check test fuzz test-cat build run smoke shaders
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
@@ -21,6 +23,12 @@ check: ## type-check + vet src/sim and src
 
 test: ## run sim tests
 	$(PY) scripts/build.py test src/sim
+
+fuzz: ## heavy sim fuzz (FUZZ_ITERS=2000000; categories chaos/poison/sync/integ scale with it)
+	$(PY) scripts/build.py test src/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
+
+test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder
+	$(PY) scripts/test_cat.py $(CAT)
 
 build: ## build the game into bin/
 	$(PY) scripts/build.py build src

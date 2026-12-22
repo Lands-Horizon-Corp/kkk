@@ -14,6 +14,7 @@ Keep this current. One line per doc. Agents read this first.
 
 ## Systems
 - [movement](systems/movement.md) — target movement spec: states, double-tap rules, cancel chains, build status
+- [movement-tests](systems/movement-tests.md) — categorized sim test suite (happy/sad/poison/chaos/integ/smoke/sync/zero + skill ladder), how to run, invariants, gaps
 - [moveset](systems/moveset.md) — universal moves, combat rules, wake-up, archetype tuning (design only)
 - [sim](systems/sim.md) — deterministic fixed-point 3D movement sim (walk, sidestep, dash, pushbox, arena); camera/input convention
 - [render](systems/render.md) — graybox renderer (sgl/debugtext), camera, HUD, main loop/input wiring

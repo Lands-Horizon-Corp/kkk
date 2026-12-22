@@ -23,6 +23,7 @@ App :: struct {
 	last_ticks:  u64,
 	keys:        [512]bool, // current down state, indexed by sapp.Keycode
 	latch:       [512]bool, // pressed since the last sim tick (so quick taps are not lost)
+	dbg:         render.Debug,
 	max_frames:  int, // 0 = run until quit
 	frames:      int,
 	quit_called: bool,
@@ -80,10 +81,11 @@ frame_cb :: proc "c" () {
 		app.latch = {}
 		app.prev = app.game
 		sim.step(&app.game, inputs)
+		render.debug_record(&app.dbg, &app.prev, &app.game, inputs)
 		app.acc -= SIM_DT
 	}
 
-	render.draw(&app.game, &app.prev, f32(app.acc / SIM_DT))
+	render.draw(&app.game, &app.prev, f32(app.acc / SIM_DT), &app.dbg)
 
 	free_all(context.temp_allocator)
 

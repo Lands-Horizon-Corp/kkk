@@ -20,7 +20,8 @@ FIGHTER_COLORS := [2]Vec3{{0.25, 0.45, 1.0}, {1.0, 0.3, 0.25}}
 ARENA_R: f32 = f32(i32(sim.ARENA_RADIUS)) / 65536
 FIGHTER_RADIUS :: 0.3
 FIGHTER_HEIGHT :: 1.8
-CROUCH_SCALE :: 0.6 // Crouch / Pre_Jump body height factor
+CROUCH_SCALE :: 0.6 // Crouch / Crouch_Block body height factor
+RISING_SCALE :: 0.8 // Rising body height factor
 
 CAM_FOV :: 45 * math.PI / 180
 CAM_SMOOTH :: 10.0
@@ -188,7 +189,7 @@ draw_fighter :: proc(f: ^sim.Fighter, p: Vec2f, y: f32, col: Vec3) {
 	draw_disc({p.x, 0.02, p.y}, 0.5, {0, 0, 0}, 0.4)
 
 	r :: FIGHTER_RADIUS
-	scale: f32 = f.state == .Crouch || f.state == .Pre_Jump ? CROUCH_SCALE : 1
+	scale: f32 = f.state == .Crouch || f.state == .Crouch_Block ? CROUCH_SCALE : (f.state == .Rising ? RISING_SCALE : 1)
 	body_lo := Vec3{p.x, y + r, p.y}
 	body_hi := Vec3{p.x, y + FIGHTER_HEIGHT * scale - r, p.y}
 	draw_cylinder(body_lo, body_hi.y - body_lo.y, r, col)
@@ -214,7 +215,110 @@ lerp2 :: proc(a, b: Vec2f, t: f32) -> Vec2f {
 	return a + (b - a) * t
 }
 
-draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha: f32) {
+DEBUG_LOG_LEN :: 10
+
+Transition :: struct {
+	frame: u32,
+	who:   int, // 0 = P1, 1 = P2
+	from:  sim.Fighter_State,
+	to:    sim.Fighter_State,
+	cancel: i32, // 1 + sim.CANCEL_TABLE index if this transition was a cancel (0 = no)
+}
+
+// F1 debug overlay data. Owned by main; filled each sim tick; render only reads it.
+Debug :: struct {
+	show:   bool,
+	inputs: [2]sim.Input, // raw input bits of the last sim tick
+	log:    [DEBUG_LOG_LEN]Transition, // oldest first
+	count:  int,
+}
+
+// Diff the fighters' states before/after one tick and append transitions (scrolling log).
+debug_record :: proc(d: ^Debug, prev, cur: ^sim.Game_State, inputs: [2]sim.Input) {
+	d.inputs = inputs
+	for i in 0 ..< 2 {
+		a, b := prev.fighters[i].state, cur.fighters[i].state
+		// A cancel can re-enter the same state kind (e.g. Sidestep restart), so it counts as an event too.
+		cancelled := cur.fighters[i].last_cancel != 0 && cur.fighters[i].cancel_n == cur.fighters[i].hist_n
+		if a == b && !cancelled {continue}
+		if d.count == DEBUG_LOG_LEN {
+			for k in 1 ..< DEBUG_LOG_LEN {
+				d.log[k - 1] = d.log[k]
+			}
+			d.count -= 1
+		}
+		d.log[d.count] = {cur.frame, i, a, b, cancelled ? cur.fighters[i].last_cancel : 0}
+		d.count += 1
+	}
+}
+
+@(private)
+input_letters :: proc(inp: sim.Input) -> (out: [8]u8) {
+	letters := [sim.Button]u8 {
+		.Up = 'U', .Down = 'D', .Left = 'L', .Right = 'R',
+		.B1 = '1', .B2 = '2', .B3 = '3', .B4 = '4',
+	}
+	for b in sim.Button {
+		out[int(b)] = b in inp ? letters[b] : '.'
+	}
+	return
+}
+
+@(private)
+hex_digit :: proc(v: u8) -> u8 {
+	return v < 10 ? '0' + v : 'A' + (v - 10)
+}
+
+@(private)
+draw_debug :: proc(state: ^sim.Game_State, d: ^Debug) {
+	sdtx.color3b(255, 220, 120)
+	sdtx.puts("\n[F1 debug]\n")
+	for i in 0 ..< 2 {
+		f := &state.fighters[i]
+		letters := input_letters(d.inputs[i])
+		sdtx.printf(
+			"P%d in %s  st=%v sf=%d  tap=%d/%d hold=%d down=%d pj=%d wr=%d side=%d\n",
+			i + 1,
+			string(letters[:]),
+			f.state,
+			f.state_frame,
+			f.tap_dir,
+			f.tap_timer,
+			f.hold_age,
+			f.down_held,
+			f.prejump_len,
+			f.wr_grace_frames,
+			f.side_dir,
+		)
+	}
+	// Input ring strip, oldest -> newest (16 frames): hex nibble of dirs U1 D2 L4 R8, then buttons 1234.
+	sdtx.color3b(160, 220, 160)
+	for i in 0 ..< 2 {
+		dirs, btns: [sim.HIST_LEN]u8
+		for k in 0 ..< sim.HIST_LEN {
+			bits := u8(transmute(u16)sim.hist_input(&state.fighters[i], sim.HIST_LEN - 1 - k))
+			dirs[k] = hex_digit(bits & 0xF)
+			btns[k] = hex_digit(bits >> 4)
+		}
+		cancel := state.fighters[i].last_cancel
+		rows := sim.CANCEL_TABLE
+		name := cancel != 0 ? rows[cancel - 1].name : "-"
+		sdtx.printf("P%d buf d=%s b=%s last cancel: %s\n", i + 1, string(dirs[:]), string(btns[:]), name)
+	}
+	sdtx.color3b(200, 200, 200)
+	sdtx.puts("transitions (frame who from -> to):\n")
+	for k in 0 ..< d.count {
+		e := d.log[k]
+		if e.cancel != 0 {
+			rows := sim.CANCEL_TABLE
+			sdtx.printf("  %5d P%d %v -> %v  CANCEL %s\n", e.frame, e.who + 1, e.from, e.to, rows[e.cancel - 1].name)
+		} else {
+			sdtx.printf("  %5d P%d %v -> %v\n", e.frame, e.who + 1, e.from, e.to)
+		}
+	}
+}
+
+draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha: f32, dbg: ^Debug) {
 	w, h := sapp.widthf(), sapp.heightf()
 	dt := f32(sapp.frame_duration())
 	if dt > 0 {
@@ -274,7 +378,7 @@ draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha: f32) {
 	}
 	sgl.draw()
 
-	draw_hud(state, sep_len)
+	draw_hud(state, sep_len, dbg)
 	sdtx.draw()
 
 	sg.end_pass()
@@ -282,7 +386,7 @@ draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha: f32) {
 }
 
 @(private)
-draw_hud :: proc(state: ^sim.Game_State, sep: f32) {
+draw_hud :: proc(state: ^sim.Game_State, sep: f32, dbg: ^Debug) {
 	s := sapp.dpi_scale()
 	sdtx.canvas(sapp.widthf() / s, sapp.heightf() / s)
 	sdtx.origin(1, 1)
@@ -309,5 +413,8 @@ draw_hud :: proc(state: ^sim.Game_State, sep: f32) {
 	sdtx.color3b(170, 170, 170)
 	sdtx.puts("\nP1: WASD move, U I J K = LP RP LK RK   P2: arrows, numpad 7 8 4 5   Esc quits\n")
 	sdtx.puts("Up = jump (+fwd/back = u/f u/b), Down = crouch, 2x fwd/back = dash/backdash\n")
-	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk\n")
+	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk   F1 = debug overlay\n")
+	if dbg.show {
+		draw_debug(state, dbg)
+	}
 }
