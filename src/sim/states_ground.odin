@@ -55,27 +55,70 @@ ground_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	}
 }
 
-// Crouch / Crouch_Block: releasing Down starts Rising (arms no tap); otherwise normal ground rules.
+// Crouch / Crouch_Block / Crouch_Walk: releasing Down leaves the crouch posture (ADR 0014). From a FULL crouch
+// (is_full_crouch, counted in hold_age) the fighter enters the Rising window (WS_WINDOW_FRAMES) unless back is held
+// (Guard at once); from a partial crouch there is no window: b = Guard, otherwise Neutral with the ground rules run
+// this step (f held walks, a jump press jumps), so no dead frame either way. hold_age already counts THIS step,
+// so the frames spent in the posture are hold_age - 1.
 @(private)
 crouch_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	if !c.dirs.down {
-		enter_state(f, .Rising)
+		full := f.hold_age - 1 >= FULL_CROUCH_FRAMES
+		switch {
+		case c.dirs.back:
+			enter_state(f, .Guard)
+		case full:
+			enter_state(f, .Rising)
+		case:
+			enter_state(f, .Neutral)
+			ground_control(f, c)
+		}
 		return
 	}
 	ground_control(f, c)
 }
 
+// THE end-of-recovery rule (ADR 0015), shared by every timed state that hands over to the held keys (Landing, Bt_Turn, the
+// wake moves): u (only when `jump`) = Pre_Jump, d/b = Crouch_Block, b = Guard, d = Crouch, else Neutral, and the ground rules
+// run the same step (update hands over to control), so there is no dead Neutral frame and f / attacks / taps keep their
+// priority. `landing` = the jump out of a Landing is the short re-jump (RE_JUMP_FRAMES, no pending, no sidestep cancel);
+// every other recovery takes the normal takeoff delay (diagonal when f / b is held).
+@(private)
+recover_free :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx, jump: bool, landing := false) {
+	switch {
+	case jump && c.dirs.up:
+		enter_state(f, .Pre_Jump)
+		f.prejump_len = landing ? RE_JUMP_FRAMES : ((c.dirs.fwd || c.dirs.back) ? PREJUMP_DIAG_FRAMES : PREJUMP_FRAMES)
+	case c.dirs.down && c.dirs.back:
+		enter_state(f, .Crouch_Block)
+	case c.dirs.back:
+		enter_state(f, .Guard)
+	case c.dirs.down && (landing || SMOOTH_RECOVER):
+		enter_state(f, .Crouch)
+	case c.dirs.fwd && landing && !SMOOTH_RECOVER:
+		enter_state(f, .Walk_F)
+	case:
+		enter_state(f, .Neutral)
+	}
+}
+
 // Run: closing in to RUN_STOP_DIST ends it (and arms wr_grace_frames), then ground rules decide.
 @(private)
 running_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
+	was_run := f.state == .Run
 	if c.dist <= RUN_STOP_DIST {
 		f.wr_grace_frames = WR_GRACE_FRAMES
 		enter_state(f, .Neutral)
 	}
 	ground_control(f, c)
+	// the key was released: the idle / walk rule above only ENTERED Neutral / Walk_B; the Neutral rules (a buffered attack,
+	// d/b, taps) still run this step instead of one step late (a dead Neutral frame)
+	if SMOOTH_RUN && was_run && f.state != .Run && is_walking(f) {
+		ground_control(f, c)
+	}
 }
 
-// Rising is locked for RISING_FRAMES; only the cancel table can interrupt it.
+// Rising (the WS window of a full crouch) is locked for WS_WINDOW_FRAMES; the cancel table interrupts it (b, d, d/b, taps).
 @(private)
 rising_update :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
 	expire_to_neutral(f, RISING_FRAMES)

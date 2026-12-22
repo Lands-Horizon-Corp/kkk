@@ -53,24 +53,6 @@ button_edge_at :: proc "contextless" (f: ^Fighter, b: Button, ago: int) -> bool 
 	return live(f, ago) && b in hist_input(f, ago) && b not_in hist_input(f, ago + 1)
 }
 
-// What the fighter does when a wake move ends: rise into a jump if Up is still held, else guard when
-// back (d/b = crouch block) is held (no dead Neutral frame), else Neutral with the ground rules running
-// the same step (update hands over to control).
-@(private)
-recover_free :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx, jump: bool) {
-	switch {
-	case jump && c.dirs.up:
-		enter_state(f, .Pre_Jump)
-		f.prejump_len = (c.dirs.fwd || c.dirs.back) ? PREJUMP_DIAG_FRAMES : PREJUMP_FRAMES
-	case c.dirs.down && c.dirs.back:
-		enter_state(f, .Crouch_Block)
-	case c.dirs.back:
-		enter_state(f, .Guard)
-	case:
-		enter_state(f, .Neutral)
-	}
-}
-
 // Enters a move out of the grounded states: the inputs read so far are spent.
 @(private)
 begin_wake :: proc "contextless" (f: ^Fighter, st: Fighter_State) {

@@ -151,7 +151,7 @@ Rules decided while building: (1) rolls end in a full `Wake_Stand` (from a crouc
 
 **Rig** (`src/anim/states_wake.odin`): rise = lying -> kneel -> stand (head height only rises), rolls = one tucked 360 degree somersault about the lateral axis (Roll_F / B, Quick_Back_Roll) or the forward axis (side / tech rolls) while the sim moves the body, kip-up + hop for `Wake_Backdash`, a seated sweep / toe tap / kip-up kick / handspring pose for the wake attacks whose striking foot reaches the hit-volume centre on every active frame (tested).
 
-**Still to build:** per-character wakeup variants, wall / corner recovery, real wake-attack frame data (placeholders), a lying pushbox shape, distinct FU / FD art, behind-the-back hit rules (queued in [movement-next.md](movement-next.md)).
+**Still to build:** per-character wakeup variants, wall / corner recovery, real wake-attack frame data (placeholders), a lying pushbox shape, distinct FU / FD art, behind-the-back attack rules (the back-turned stance is built: [movement.md](movement.md) section 22.1).
 
 ## 6d. Rolling on the ground: one tap = one roll, double tap = two (ADR 0012)
 

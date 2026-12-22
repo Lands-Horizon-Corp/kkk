@@ -341,6 +341,16 @@ state_note :: proc "contextless" (f: ^sim.Fighter) -> string {
 		return "QUICKSTAND"
 	case .Crouch_Dash:
 		return "CROUCH DASH (f,n,d,d/f)"
+	case .Bt_Neutral:
+		return "BACK TURNED (cannot guard)"
+	case .Bt_Walk_Away:
+		return "BACK TURNED walk away (f)"
+	case .Bt_Turn:
+		return "BACK TURNED turning (b)"
+	case .Bt_Crouch:
+		return "BACK TURNED crouch (d)"
+	case .Landing:
+		return "LANDING"
 	}
 	return ""
 }

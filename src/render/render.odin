@@ -212,7 +212,7 @@ face_dir :: proc(f: ^sim.Fighter) -> Vec2f {
 @(private)
 draw_capsule_body :: proc(f: ^sim.Fighter, p: Vec2f, y: f32, col: Vec3) {
 	r :: FIGHTER_RADIUS
-	scale: f32 = f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash ? CROUCH_SCALE : (f.state == .Rising ? RISING_SCALE : 1)
+	scale: f32 = f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Bt_Crouch ? CROUCH_SCALE : (f.state == .Rising ? RISING_SCALE : 1)
 	if sim.is_knockdown_state(f.state) {
 		scale = 0.25 // capsule fallback: just a squashed body (the rig shows the real pose)
 	}

@@ -112,6 +112,10 @@ second_press_held :: proc "contextless" (f: ^Fighter, d: Dirs) -> bool {
 		return f.side_dir > 0 ? d.up : d.down
 	case .Dash_F:
 		return d.fwd
+	case .Sidewalk:
+		return true // hold_age > 0 = frames since the held key was released (SIDEWALK_EASE_FRAMES ramp)
+	case .Crouch, .Crouch_Block, .Crouch_Walk, .Crouch_Dash, .Bt_Crouch:
+		return true // hold_age is the crouch-posture counter here (is_full_crouch): it runs on every frame of the posture
 	case .Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R:
 		return true // the count runs on once a 2nd tap queued a roll (roll_tap_watch); 0 = nothing queued
 	}
@@ -321,19 +325,28 @@ vert_pair_ok :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, window: i
 // stage skipped (f, d without the neutral is NOT the motion; a chord d+f is not either). Pure, deterministic.
 @(private)
 crouch_dash_input :: proc "contextless" (f: ^Fighter, idx: int) -> bool {
-	now := read_dirs(idx, hist_input(f, 0))
-	if !(now.down && now.fwd) || now.up || !dir_pressed_at(f, idx, .Fwd, 0) {return false}
+	return crouch_dash_input_at(f, idx, 0, false)
+}
+
+// The same motion judged on the frame `off` frames ago (the d/f arrival frame is `off` back). `need_live` also
+// requires the f press of the motion to be unconsumed (newer than cancel_mark): a motion that already started a
+// dash / chain can never fire a second time (the Crouch_Dash chain rows use it, with a buffer look-back).
+@(private)
+crouch_dash_input_at :: proc "contextless" (f: ^Fighter, idx: int, off: int, need_live: bool) -> bool {
+	now := read_dirs(idx, hist_input(f, off))
+	if !(now.down && now.fwd) || now.up || !dir_pressed_at(f, idx, .Fwd, off) {return false}
 	k1 := 0
 	for k in 1 ..= CROUCH_DASH_WINDOW {
-		if dir_pressed_at(f, idx, .Fwd, k) {
+		if dir_pressed_at(f, idx, .Fwd, off + k) {
 			k1 = k
 			break
 		}
 	}
 	if k1 == 0 {return false}
+	if need_live && !live(f, off + k1) {return false}
 	stage := 0 // 0 = f only, 1 = neutral, 2 = down only
 	for ago := k1; ago >= 1; ago -= 1 {
-		d := read_dirs(idx, hist_input(f, ago))
+		d := read_dirs(idx, hist_input(f, off + ago))
 		cls: int
 		switch {
 		case d.fwd && !d.back && !d.up && !d.down:
@@ -352,6 +365,15 @@ crouch_dash_input :: proc "contextless" (f: ^Fighter, idx: int) -> bool {
 		}
 	}
 	return stage == 2
+}
+
+// The crouch-dash motion completed inside the cancel buffer window and not yet consumed.
+@(private)
+buffered_crouch_dash :: proc "contextless" (f: ^Fighter, idx: int) -> bool {
+	for k in 0 ..= CANCEL_BUFFER_FRAMES {
+		if crouch_dash_input_at(f, idx, k, true) {return true}
+	}
+	return false
 }
 
 // ---- Cancel buffering: events that happened up to CANCEL_BUFFER_FRAMES ago and were not consumed. ----

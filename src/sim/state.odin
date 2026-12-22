@@ -30,7 +30,7 @@ STATE_TABLE := State_Table {
 	.Walk_F = {control = ground_control, motion = motion_walk_f},
 	.Walk_B = {control = ground_control, motion = motion_walk_b},
 	.Sidestep = {enter = enter_hold, update = sidestep_update, motion = motion_sidestep},
-	.Sidewalk = {control = sidewalk_control, motion = motion_sidewalk},
+	.Sidewalk = {enter = enter_sidewalk, control = sidewalk_control, motion = motion_sidewalk},
 	.Dash_F = {enter = enter_hold, update = dash_update, motion = motion_dash},
 	.Run = {control = running_control, motion = motion_run},
 	.Backdash = {update = backdash_update, motion = motion_backdash},
@@ -68,6 +68,11 @@ STATE_TABLE := State_Table {
 	.Crouch_Walk = {control = crouch_control, motion = motion_crouch_walk},
 	.Crouch_Dash = {update = crouch_dash_update, motion = motion_crouch_dash},
 	.Quick_Stand = {update = quick_stand_update},
+	.Bt_Neutral = {control = bt_control},
+	.Bt_Walk_Away = {control = bt_control, motion = motion_bt_walk},
+	.Bt_Turn = {update = bt_turn_update},
+	.Bt_Crouch = {control = bt_crouch_control},
+	.Landing = {update = landing_update},
 }
 
 // Is `st` a defined state? (Hostile / corrupt snapshots can carry any i32.)
@@ -80,20 +85,43 @@ valid_state :: proc "contextless" (st: Fighter_State) -> bool {
 // same state runs both hooks again (a restart). `t` is a parameter so tests can pass a spy table.
 @(private)
 transition :: proc "contextless" (t: ^State_Table, f: ^Fighter, new: Fighter_State) {
+	was_posture := false
 	if valid_state(f.state) {
+		was_posture = is_crouch_posture(f.state)
 		if h := t[f.state].exit; h != nil {
 			h(f)
 		}
 	}
 	f.state = new // the only assignment of Fighter.state outside tests (guarded by a source-scan test)
 	f.state_frame = 0
+	if was_posture && !is_crouch_posture(new) {
+		f.hold_age = 0 // the crouch-posture counter ends with the posture (an enter hook below may start its own use)
+	}
 	if h := t[new].enter; h != nil {
 		h(f)
+	}
+	if is_crouch_posture(new) && !was_posture {
+		f.hold_age = 1 // a fresh crouch posture starts counting (Crouch <-> Crouch_Block <-> Bt_Crouch keep the count)
 	}
 	if !is_knockdown_state(new) { // the chain's data (kd_orient / kd_stay) ends with the chain, whichever way it ends
 		f.kd_orient = 0
 		f.kd_stay = 0
 	}
+}
+
+// The crouch posture: Fighter.hold_age counts its frames across these states (full crouch, ADR 0014).
+@(private)
+is_crouch_posture :: proc "contextless" (st: Fighter_State) -> bool {
+	#partial switch st {
+	case .Crouch, .Crouch_Block, .Crouch_Walk, .Crouch_Dash, .Bt_Crouch:
+		return true
+	}
+	return false
+}
+
+// Full crouch (FULL_CROUCH_FRAMES of crouch posture). Derived from the posture counter, no state of its own.
+is_full_crouch :: proc "contextless" (f: ^Fighter) -> bool {
+	return is_crouch_posture(f.state) && f.hold_age >= FULL_CROUCH_FRAMES
 }
 
 // Moves the fighter into `new` using the real STATE_TABLE.

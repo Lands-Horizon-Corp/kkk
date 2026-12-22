@@ -148,7 +148,7 @@ attack_volume :: proc "contextless" (f: ^Fighter) -> (c: Vec2, r, y0, y1: Fixed,
 
 @(private)
 is_crouched :: proc "contextless" (f: ^Fighter) -> bool {
-	return f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Wake_Crouch || (f.state == .Block_Stun && f.block_stance == 1)
+	return f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Bt_Crouch || f.state == .Wake_Crouch || (f.state == .Block_Stun && f.block_stance == 1)
 }
 
 // Fighters that are rolling or still low to the ground use the 0.3 m grounded hurt volume: High and Mid pass

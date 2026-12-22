@@ -17,7 +17,9 @@ Levels: **High, Mid, Low, Absolute**. Result of an attack that is in range, by t
 | **Crouch_Block** (`d/b`) | WHIFF (ducked) | HIT | **BLOCKED** | HIT |
 | Crouch_Walk (`d/f`), Crouch_Dash (ADR 0012) | WHIFF (ducked) | HIT | HIT (NOT blocked) | HIT |
 | Airborne (Jump, `y` > 0.05 m) | HIT | HIT | WHIFF (jumped over) | HIT |
-| Rising, Run, Pre_Jump, Dash_F, Attack, Hit_Stun | HIT | HIT | HIT | HIT (Absolute: **knockdown**, see below) |
+| Rising, Landing, Run, Pre_Jump, Dash_F, Attack, Hit_Stun | HIT | HIT | HIT | HIT (Absolute: **knockdown**, see below) |
+| **Back-turned** (`Bt_Neutral`, `Bt_Walk_Away`, `Bt_Turn`; ADR 0014: the opponent is beyond 122 deg of the facing, so no guard state is reachable even with `b` / `d/b` held) | HIT | HIT | HIT | HIT |
+| **Bt_Crouch** (back-turned crouch, cannot crouch-block) | WHIFF (ducked) | HIT | HIT | HIT |
 | **Air_Hit** (launched; standing cylinder lifted by `y`) | HIT (recorded, no reaction) | HIT (recorded) | HIT only while `y` <= 5 cm, else WHIFF | HIT (recorded) |
 | **Kd_Bounce**, **FUFA / FDFT / FUFT / FDFA** (0.3 m cylinder) | WHIFF | WHIFF | HIT (recorded, no reaction) | HIT (recorded, no reaction) |
 | **Wake_Stand**, **Wake_Crouch** (lockouts; standing / crouch cylinder) | HIT (recorded) | HIT (recorded) | HIT (recorded) | HIT (recorded) |
@@ -29,7 +31,7 @@ Levels: **High, Mid, Low, Absolute**. Result of an attack that is in range, by t
 
 Rules behind the table:
 - **Absolute** is never blocked and ignores stance (hits crouching and jumping targets) but is an ordinary volume: a sidestep, sidewalk, backdash or range makes it whiff.
-- Blocking is **state based**. `Walk_B` already means "back held and free", so nothing reads the pad during resolution. `Rising` (after a crouch) and `Run` do not guard.
+- Blocking is **state based**. `Walk_B` already means "back held and free", so nothing reads the pad during resolution. `Rising` (after a crouch), `Landing` and `Run` do not guard. **Back-turned fighters cannot guard (ADR 0014, reverses the earlier "no behind-the-back rules" decision):** every level that normally needs a guard state hits; Absolute is unchanged; the moment `Bt_Turn` ends with `b` held the fighter is in Guard facing the opponent.
 - A *committed* state (Attack, Dash_F, Backdash, Sidestep ...) does not guard even with back held.
 - **Knockdown (ADR 0009):** an unblocked Absolute (the only row with `knockdown`) puts the defender (standing, crouching, airborne, stunned, mid-attack) into `Air_Hit` instead of `Hit_Stun`: knockback along the radial axis, arc, `Kd_Bounce`, lying, `Wake_Stand`. Every state of the loop is a lockout: hits on it are recorded as HIT (attacker `out_kind`) with no reaction, no juggle, no second knockdown. A whiffed Absolute launches nobody. Details and numbers: [grounded.md](grounded.md) section 6b.
 - **Interruptions:** a hit or a block interrupts every ground state (movement, Attack, Guard, Rising, Pre_Jump) into `Hit_Stun` / `Block_Stun`. Airborne: the hit is recorded (HIT flash) but there is no reaction, the jump continues (no air stun yet).
@@ -160,7 +162,7 @@ Two players at the keyboard (or one controlling both). `1` jab High, `2` Mid, `3
 | --- | --- | --- |
 | 1 | Four levels; Absolute = unblockable but evadable (user) | user decision |
 | 2 | Blocking-only scope: block + hitstun + pushback; no health, damage, KO, counter-hit, launcher, juggle or chip (user, 2026-12-22) | user decision |
-| 3 | Blocking is state based: only Walk_B, Guard, Crouch_Block (and Block_Stun) guard; Rising/Run/committed states do not even with back held | **confirm** |
+| 3 | Blocking is state based: only Walk_B, Guard, Crouch_Block (and Block_Stun) guard; Rising/Landing/Run/committed states and every back-turned state (ADR 0014) do not even with back held | **confirm** |
 | 4 | Low has a 5 cm band: it hits the takeoff frame (y = 0) and whiffs every later airborne frame | **confirm** |
 | 5 | Air hit = recorded as HIT but no reaction: jump arc continues, no pushback | **confirm** |
 | 6 | Hits during stun are evaluated again (no stun immunity), so frame advantage is real | **confirm** |

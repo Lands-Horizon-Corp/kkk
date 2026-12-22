@@ -20,6 +20,8 @@ Draws the sim state as a graybox 3D scene and a text HUD. Read-only on `sim.Game
 ## Scene
 Floor disc + 1 m grid clipped to the arena circle + gold ring (`ARENA_RADIUS`); fighters = procedural humanoid rig (below; P1 blue, P2 red; F3 = old cylinder + two spheres), yellow ground arrow for facing, alpha shadow blob (stays on the ground under a jumping fighter). Crouch/Crouch_Block draw the body at `CROUCH_SCALE` (0.6) height, Rising at `RISING_SCALE` (0.8); Pre_Jump draws standing; Jump draws at sim `y`. Immediate-mode sokol_gl, default pipeline (depth test, blending), no shaders.
 
+- ADR 0014 states: poses `bt_neutral_spec` (relaxed, hands low), `fwd_gait_spec` for `Bt_Walk_Away`, `bt_turn_spec` (shoulders lead, the figure itself turns with the sim facing), `crouch_spec` for `Bt_Crouch`, `landing_spec` (knees absorb 4 f); F5 labels `BACK TURNED (cannot guard)`, `BACK TURNED walk away (f)`, `BACK TURNED turning (b)`, `BACK TURNED crouch (d)`, `LANDING`; the capsule fallback ducks `Bt_Crouch` like the other crouches.
+
 ## Camera
 - Sim (x,z) maps to render (x, y, -z) (mirror) so sim "+z into screen" is a normal right-handed GL view with +x on the right.
 - Right axis = the line P1 -> P2 (smoothed; ADR 0011: `face` no longer tracks the opponent, so the camera follows the line between the fighters); into-screen = perp(right). Eye = midpoint - fwd*dist + height; looks at midpoint at y=0.9. 45 deg vertical FOV.

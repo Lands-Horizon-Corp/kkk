@@ -183,18 +183,18 @@ test_happy_run_to_sidewalk :: proc(t: ^testing.T) {
 @(test)
 test_happy_crouch_release_ff :: proc(t: ^testing.T) {
 	b: Segs
-	sg(&b, KD, 10) // crouch from step 7
-	sg(&b, {}) // step 10: Rising
+	sg(&b, KD, 20) // crouch from step 7; 13 posture frames = a FULL crouch (>= FULL_CROUCH_FRAMES), so the window opens
+	sg(&b, {}) // step 20: Rising
 	sg(&b, FWD)
 	sg(&b, {})
-	sg(&b, FWD) // step 13
+	sg(&b, FWD) // step 23
 	sg(&b, {}, 20)
 	tr: Tr
 	_ = su_exec(&b, &tr)
 	expect_entry(t, &tr, .Crouch, 7, "crouch after 8f")
-	expect_entry(t, &tr, .Rising, 10, "release")
-	expect_entry(t, &tr, .Dash_F, 13, "Rising>Dash_F")
-	testing.expect_value(t, tr.lc[13], i32(18))
+	expect_entry(t, &tr, .Rising, 20, "release")
+	expect_entry(t, &tr, .Dash_F, 23, "Rising>Dash_F")
+	testing.expect_value(t, tr.lc[23], i32(18))
 }
 
 // PRO SEQUENCE: crouch -> release -> d again (any time, also during Rising) crouches again (pending 8 f
@@ -297,7 +297,7 @@ test_happy_diagonal_jump_bypass :: proc(t: ^testing.T) {
 	expect_entry(t, &tr, .Jump, PREJUMP_FRAMES, "straight Jump after pending")
 }
 
-// PRO SEQUENCE: hold Up forever -> hop cycle of 29 frames (3 grounded + 26 air), never Neutral, never moves sideways.
+// PRO SEQUENCE: hold Up forever -> hop cycle of 30 frames (3 pre-jump + 1 landing + 26 air; a held Up cancels Landing from frame LANDING_REJUMP_FROM, ADR 0015; was 33 in ADR 0014), never Neutral, never moves sideways.
 @(test)
 test_happy_held_up_hopping :: proc(t: ^testing.T) {
 	b: Segs
@@ -315,7 +315,7 @@ test_happy_held_up_hopping :: proc(t: ^testing.T) {
 	testing.expect(t, n >= 4)
 	testing.expect_value(t, starts[0], PREJUMP_FRAMES)
 	for i in 1 ..< n {
-		testing.expect_value(t, starts[i] - starts[i - 1], RE_JUMP_FRAMES + 26)
+		testing.expect_value(t, starts[i] - starts[i - 1], RE_JUMP_FRAMES + LANDING_REJUMP_FROM + 26)
 	}
 	testing.expect_value(t, su_frames_in(&tr, {.Neutral, .Sidestep, .Sidewalk}), 0)
 	testing.expect_value(t, s.fighters[0].pos.x, fixed_neg(START_X))

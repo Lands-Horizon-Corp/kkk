@@ -3,7 +3,7 @@ package sim_tests
 import "core:log"
 import "core:testing"
 
-GOLDEN_HASH_900: u64 : 0xe44850d696a04c1d // ADR 0012 crouch walk (old 0xf38263daccc7c433): per-frame hashes identical to the pre-ADR-0012 tree until the first frame a fighter holds d/f (frame 330, P2: Walk_F became Crouch_Walk), and identical for all 900 frames with the crouch_walk / crouch_dash rows switched off. Earlier: ADR 0011 facing change (idle fighters keep their facing): hash differs from 0x3e623f790af7bada ONLY through `face`; positions/states proved equal while both face each other. Earlier: layout change only: Fighter 156 -> 164 B (kd_orient + kd_stay appended, always 0 here). Field-for-field identical to the previous state (proved against the pre-knockdown tree, ADR 0009); old value 0x632e158e47c2f3da
+GOLDEN_HASH_900: u64 : 0x2fc70488ac676a43 // ADR 0015 (smooth transitions): per-frame dumps (every Fighter field, both fighters, 900 frames) are IDENTICAL to the pre-ADR-0015 tree for every frame with the four SMOOTH_* switches off; Run pass and one-helper recovery never trigger in this script; buffered recovery rows alone first diverge at frame 340 (P2 Guard frame 4 + a buffered u press -> Pre_Jump), held-Up Landing cancel alone at frame 454. Old 0xa63d89b1e7e53c36. ADR 0014 (back-turned, landing, rise window, wall slide, sidewalk ease, crouch-dash chain): per-frame dumps (all Fighter fields, hold_age zeroed in crouch posture / Sidewalk states) are IDENTICAL to the pre-ADR-0014 tree for every frame with all six features ablated; each feature switched on alone: back-turned / wall slide / chain never trigger in this script, landing first diverges at frame 149, rise window at frame 110, sidewalk ease at frame 70. Old 0xe44850d696a04c1d. ADR 0012 crouch walk (old 0xf38263daccc7c433): per-frame hashes identical to the pre-ADR-0012 tree until the first frame a fighter holds d/f (frame 330, P2: Walk_F became Crouch_Walk), and identical for all 900 frames with the crouch_walk / crouch_dash rows switched off. Earlier: ADR 0011 facing change (idle fighters keep their facing): hash differs from 0x3e623f790af7bada ONLY through `face`; positions/states proved equal while both face each other. Earlier: layout change only: Fighter 156 -> 164 B (kd_orient + kd_stay appended, always 0 here). Field-for-field identical to the previous state (proved against the pre-knockdown tree, ADR 0009); old value 0x632e158e47c2f3da
 
 mirror :: proc(i: Input) -> Input {
 	o := i - {.Left, .Right}
@@ -168,6 +168,8 @@ test_sidewalk_keeps_distance :: proc(t: ^testing.T) {
 	f := s.fighters[0].face
 	testing.expect(t, abs_diff(vec2_length(f), FIXED_ONE) <= 4)
 	run(&s, {}, {}, 1)
+	testing.expect_value(t, s.fighters[0].state, Fighter_State.Sidewalk) // eases out (SIDEWALK_EASE_FRAMES), not an instant stop
+	run(&s, {}, {}, SIDEWALK_EASE_FRAMES)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Neutral)
 }
 
@@ -255,8 +257,8 @@ test_crouch_block_and_pending :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch)
 	run(&s, {.Down, .Left}, {}, 1)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch_Block)
-	run(&s, {.Left}, {}, 1)
-	testing.expect_value(t, s.fighters[0].state, Fighter_State.Rising)
+	run(&s, {.Left}, {}, 1) // Down released with back held: Guard at once (ADR 0014), not the Rising window
+	testing.expect_value(t, s.fighters[0].state, Fighter_State.Guard)
 	// P2 uses Right as back
 	init(&s)
 	run(&s, {}, {.Down, .Right}, 1)
@@ -683,12 +685,17 @@ test_air_facing_lock :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.fighters[0].face, face0)
 	// the grounded idle opponent does NOT re-aim (ADR 0011): it keeps its start facing
 	testing.expect_value(t, s.fighters[1].face, Vec2{fixed_neg(FIXED_ONE), 0})
-	// after landing the facing is still the takeoff one (no auto-tracking); walking forward realigns
+	// after landing the facing is still the takeoff one (no auto-tracking). The opponent is now behind P1 (ADR 0014):
+	// the fighter is back-turned, b turns it (Bt_Turn rotates the face to the opponent, ADR 0014; before the
+	// back-turned rules a walk forward realigned it).
 	for s.fighters[0].state == .Jump {
 		step(&s, {{}, {}})
 	}
 	testing.expect_value(t, s.fighters[0].face, face0)
-	step(&s, {{.Right}, {}})
+	run(&s, {}, {}, LANDING_FRAMES + 1)
+	testing.expect_value(t, s.fighters[0].state, Fighter_State.Bt_Neutral)
+	testing.expect_value(t, s.fighters[0].face, face0)
+	run(&s, {.Left}, {}, BT_TURN_FRAMES + 1)
 	dd := vec2_normalize(vec2_sub(s.fighters[1].pos, s.fighters[0].pos))
 	testing.expect_value(t, s.fighters[0].face, dd)
 }
@@ -741,9 +748,12 @@ test_jump :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, apex > FIXED_ONE / 4 && apex < FIXED_ONE * 3 / 4) // low short hop
 	testing.expect(t, air >= 25 && air <= 27) // ~26f airtime
-	testing.expect_value(t, s.fighters[0].state, Fighter_State.Neutral)
+	testing.expect_value(t, s.fighters[0].state, Fighter_State.Landing) // touchdown starts the landing recovery (ADR 0014)
 	testing.expect_value(t, s.fighters[0].y, Fixed(0))
 	testing.expect_value(t, s.fighters[0].pos, Vec2{fixed_neg(START_X), 0}) // straight up: no drift
+	s3 := s
+	run(&s3, {}, {}, LANDING_FRAMES + 1)
+	testing.expect_value(t, s3.fighters[0].state, Fighter_State.Neutral)
 
 	// deterministic repeat
 	s2: Game_State
@@ -755,7 +765,7 @@ test_jump :: proc(t: ^testing.T) {
 	// holding Up keeps hopping now (see test_hold_up_rejump)
 	init(&s)
 	run(&s, {.Up}, {}, 200)
-	testing.expect(t, s.fighters[0].state == .Jump || s.fighters[0].state == .Pre_Jump)
+	testing.expect(t, s.fighters[0].state == .Jump || s.fighters[0].state == .Pre_Jump || s.fighters[0].state == .Landing)
 }
 
 // Jump with `p1`/`p2` held at takeoff; returns x travel of both at landing.
@@ -1079,7 +1089,7 @@ test_determinism_and_golden :: proc(t: ^testing.T) {
 	seen_b := run_script(&b, 900)
 	testing.expect_value(t, state_hash(&a), state_hash(&b))
 	testing.expect(t, a == b)
-	testing.expect(t, seen_a >= {.Sidestep, .Sidewalk, .Dash_F, .Backdash, .Crouch, .Rising, .Pre_Jump, .Jump})
+	testing.expect(t, seen_a >= {.Sidestep, .Sidewalk, .Dash_F, .Backdash, .Crouch, .Pre_Jump, .Jump, .Landing})
 	testing.expect_value(t, seen_a, seen_b)
 	testing.expectf(t, state_hash(&a) == GOLDEN_HASH_900, "golden hash changed: 0x%x", state_hash(&a))
 }
@@ -1212,7 +1222,9 @@ test_sideways_chain_table :: proc(t: ^testing.T) {
 					if from_walk {
 						run(&s, {key}, {}, 30) // Sidewalk
 						testing.expect_value(t, s.fighters[0].state, Fighter_State.Sidewalk)
-						step(&s, {{}, {}}) // release step = leaving step
+						for s.fighters[0].state == .Sidewalk { // release starts the ease-out; the step that ENDS it is the leaving step
+			step(&s, {{}, {}})
+		}
 					} else {
 						run(&s, {key}, {}, 1)
 						for s.fighters[0].state == .Sidestep {
@@ -1373,6 +1385,10 @@ row_press :: proc(c: Cancel_Input) -> (inp: Input, double: bool) {
 		return {.Down, .Right}, false
 	case .Back_Raw:
 		return {.Left}, false
+	case .Back_Hold:
+		return {.Left}, false // (row_trace holds it from the press on)
+	case .Crouch_Motion:
+		return {.Down, .Right}, false // the last frame of f, n, d, d/f (the harness adds the earlier frames)
 	}
 	return {}, false
 }
@@ -1388,7 +1404,16 @@ row_trace :: proc(row: Cancel_Row, last_press: int, state: Fighter_State) -> (tr
 	pinp, dbl := row_press(row.input)
 	for k in 1 ..= TRACE_N {
 		inp: Input
-		if k == last_press || (dbl && k == last_press - 2) {
+		if row.input == .Crouch_Motion {
+			switch k - last_press {
+			case 0:
+				inp = pinp
+			case -1:
+				inp = {.Down}
+			case -3:
+				inp = {.Right}
+			}
+		} else if k == last_press || (dbl && k == last_press - 2) {
 			inp = pinp
 		}
 		step(&s, {inp, mirror(inp)})
@@ -1401,9 +1426,12 @@ row_trace :: proc(row: Cancel_Row, last_press: int, state: Fighter_State) -> (tr
 	return
 }
 
-row_untestable :: proc(from: Fighter_State) -> bool {
-	// these run the ground logic every frame (it changes state on its own): dedicated tests instead
-	return from == .Run || from == .Crouch || from == .Crouch_Block
+row_untestable :: proc(row: Cancel_Row) -> bool {
+	// these run the ground logic every frame (it changes state on its own): dedicated tests instead.
+	// Back_Hold needs b held two frames (latency 1 by design, test_rise_happy_cancels_out_of_rising).
+	// The buffered recovery rows of ADR 0015 (name suffix "(buf)") sit at the END of timed states that also run their own
+	// update / re-jump / chain rules; the `trans` category (sim_suite_trans_test.odin) walks them state by state.
+	return row.from == .Run || row.from == .Crouch || row.from == .Crouch_Block || row.input == .Back_Hold
 }
 
 @(test)
@@ -1411,7 +1439,7 @@ test_cancel_rows_boundary_and_mirror :: proc(t: ^testing.T) {
 	rows := CANCEL_TABLE
 	tested := 0
 	for row, i in rows {
-		if row_untestable(row.from) {continue}
+		if row_untestable(row) {continue}
 		tested += 1
 		for variant in 0 ..< 2 {
 			late := variant // 0: press on the eligible step; 1: one step before (buffered)
@@ -1442,7 +1470,7 @@ test_cancel_rows_boundary_and_mirror :: proc(t: ^testing.T) {
 test_cancel_buffer_window :: proc(t: ^testing.T) {
 	rows := CANCEL_TABLE
 	for row, i in rows {
-		if row_untestable(row.from) {continue}
+		if row_untestable(row) {continue}
 		for n in 0 ..= CANCEL_BUFFER_FRAMES + 1 {
 			tr := row_trace(row, CANCEL_E - n, row.from)
 			if n <= CANCEL_BUFFER_FRAMES {
@@ -1667,7 +1695,7 @@ test_hold_up_rejump :: proc(t: ^testing.T) {
 			if jumps < 8 {cycle_starts[jumps] = k}
 			jumps += 1
 			if jumps >= 3 {
-				testing.expect_value(t, gap, RE_JUMP_FRAMES) // grounded steps between hops
+				testing.expect_value(t, gap, RE_JUMP_FRAMES + LANDING_REJUMP_FROM) // grounded steps between hops (Landing until the held Up cancels it, then Pre_Jump)
 			}
 		}
 		if f.state == .Jump {
@@ -1676,7 +1704,7 @@ test_hold_up_rejump :: proc(t: ^testing.T) {
 			gap += 1
 		}
 		prev = f.state
-		if prev != .Jump && prev != .Pre_Jump {
+		if prev != .Jump && prev != .Pre_Jump && prev != .Landing {
 			first_gap = k
 		}
 	}

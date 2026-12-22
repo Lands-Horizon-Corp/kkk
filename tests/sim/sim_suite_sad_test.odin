@@ -200,8 +200,9 @@ test_sad_dash_from_wrong_states :: proc(t: ^testing.T) {
 	sg(&b, {}, 30)
 	tr = {}
 	_ = su_exec(&b, &tr)
-	testing.expect_value(t, su_entries(&tr, .Dash_F), 1)
-	testing.expect_value(t, tr.st[e + 8], Fighter_State.Guard)
+	testing.expect_value(t, tr.st[e + 8], Fighter_State.Guard) // f,f pressed inside the lockout: still Guard ...
+	testing.expect_value(t, su_entries(&tr, .Dash_F), 2) // ... and ADR 0015 buffers it: Dash_F starts on the first cancel frame (GUARD_CANCEL_FRAME)
+	testing.expect_value(t, tr.st[e + 5 + GUARD_CANCEL_FRAME], Fighter_State.Dash_F)
 }
 
 // Cancels fire only on/after from_frame and only from their source state; noob b,b during a dash is a Guard, not a backdash.

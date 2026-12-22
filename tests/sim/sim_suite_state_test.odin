@@ -49,11 +49,11 @@ test_state_every_state_has_a_handler_row :: proc(t: ^testing.T) {
 
 @(test)
 test_state_free_states_have_control_and_timed_states_have_update :: proc(t: ^testing.T) {
-	control_set := bit_set[Fighter_State]{.Neutral, .Walk_F, .Walk_B, .Run, .Crouch, .Crouch_Block, .Crouch_Walk, .Sidewalk, .FUFA, .FDFT, .FUFT, .FDFA}
+	control_set := bit_set[Fighter_State]{.Neutral, .Walk_F, .Walk_B, .Run, .Crouch, .Crouch_Block, .Crouch_Walk, .Sidewalk, .Bt_Neutral, .Bt_Walk_Away, .Bt_Crouch, .FUFA, .FDFT, .FUFT, .FDFA}
 	update_set := bit_set[Fighter_State]{
 		.Sidestep, .Dash_F, .Backdash, .Pre_Jump, .Jump, .Rising, .Guard, .Attack, .Hit_Stun, .Block_Stun,
 		.Air_Hit, .Kd_Bounce, .Wake_Stand, .Wake_Crouch, .Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Wake_Backdash,
-		.Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll, .Wake_Low_Kick, .Wake_Mid_Kick, .Toe_Kick, .Spring_Kick, .Crouch_Dash, .Quick_Stand,
+		.Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll, .Wake_Low_Kick, .Wake_Mid_Kick, .Toe_Kick, .Spring_Kick, .Crouch_Dash, .Quick_Stand, .Bt_Turn, .Landing,
 	}
 	for st in Fighter_State {
 		h := state_table()[st]
@@ -68,7 +68,7 @@ test_state_free_states_have_control_and_timed_states_have_update :: proc(t: ^tes
 test_state_motion_hooks_exactly_for_moving_states :: proc(t: ^testing.T) {
 	moving := bit_set[Fighter_State]{.Walk_F, .Walk_B, .Sidestep, .Sidewalk, .Dash_F, .Run, .Backdash, .Jump, .Air_Hit,
 		.Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Wake_Backdash, .Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll, .Spring_Kick,
-		.Crouch_Walk, .Crouch_Dash}
+		.Crouch_Walk, .Crouch_Dash, .Bt_Walk_Away}
 	for st in Fighter_State {
 		testing.expectf(t, (state_table()[st].motion != nil) == (st in moving), "%v: motion presence", st)
 	}
@@ -125,7 +125,7 @@ test_state_one_step_changes_state_through_the_table_only :: proc(t: ^testing.T) 
 	f.jump_d = {FIXED_ONE / 100, 0}
 	f.prejump_len = PREJUMP_FRAMES
 	step(&s, {{}, {}})
-	testing.expect_value(t, f.state, Fighter_State.Neutral)
+	testing.expect_value(t, f.state, Fighter_State.Landing)
 	testing.expect_value(t, f.y, 0)
 	testing.expect_value(t, f.vy, 0)
 	testing.expect_value(t, f.jump_d, Vec2{})

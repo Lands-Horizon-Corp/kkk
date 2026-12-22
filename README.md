@@ -34,9 +34,12 @@ First playable match: **José Rizal vs. Emilio Aguinaldo**, stage: Luneta.
 | :--- | :--- |
 | `f` / `b` | Walk forward / backward (**auto-blocks HIGH & MID**) |
 | `u` (tap) | **Jump** (8f pre-jump; a second `u` within 12f becomes a sidestep; `u/f`, `u/b` jump after only 3f; hold `u` = keeps hopping) |
-| `d` (hold 8f) | **Crouch** (starts after 8f so `d,d` can sidestep first; release = 8f rising) |
+| `d` (hold 8f) | **Crouch** (starts after 8f so `d,d` can sidestep first; releasing a crouch held 11f+ = 7f rise window with cancels, a shorter crouch goes straight to what you hold) |
 | `u~u` / `d~d` (double-tap, <= 12f apart, no other direction between) | **Sidestep** into background / foreground (Z-axis) |
-| `u~u` / `d~d` then hold the direction | **Sidewalk** (continuous lateral orbit); releasing stops it |
+| `u~u` / `d~d` then hold the direction | **Sidewalk** (continuous lateral orbit); releasing eases it out over 6f (any other input cancels the ease at once); at the arena wall it slides along the edge |
+| (landing from any jump) | **Landing** 4f, the keys held on the last frame pick Guard / crouch block / crouch / walk / re-jump |
+| Opponent orbits behind you (> 120 deg) | **Back-turned**: you cannot block. `b` = turn around (11f, ends in Guard if still held), `f` = walk away, `d` = crouch, `u~u` / `d~d` = sidestep |
+| `f, n, d, d/f` again after frame 6 of a crouch dash | **Crouch dash chain** (also cancels into `f,f`, `u~u` / `d~d`, `d/b`, `b`) |
 | `d/b` | **Crouch block** (instant; ducks HIGH, blocks LOW; never moves back) |
 | `d/f` | **Crouch walk** (instant, slow, still ducking HIGH; does NOT block) |
 | `f, n, d, d/f` | **Crouch dash** (low forward slide, 14f, within 12f) |
@@ -102,8 +105,8 @@ tests/                # ALL tests: sim/ (package sim_tests), anim/, pace/ (docs/
 assets/
   models/  moves/  shaders/
 docs/                 # knowledge base: GDD, architecture, ADRs, journal
-scripts/              # setup_deps.py, build.py, test_cat.py, framedata.py, shaders.py (cross-platform)
-tools/                # smoke/ (stack sanity check), framedata/ (frame data generator)
+scripts/              # setup_deps.py, build.py, test_cat.py, framedata.py, transitions.py, shaders.py (cross-platform)
+tools/                # smoke/ (stack sanity check), framedata/ (frame data generator), transitions/ (transition audit)
 third_party/          # downloaded deps (gitignored)
 ```
 
@@ -111,7 +114,7 @@ third_party/          # downloaded deps (gitignored)
 
 ## Roadmap
 - [x] **Phase 1 — Graybox engine:** Sokol window, 60 Hz fixed loop, humanoid rig, midpoint camera, radial/tangent movement, blocking, knockdown, wakeup and rolls.
-- [ ] **Phase 1b — Remaining non-attack movement** ([movement-next.md](docs/systems/movement-next.md)): back-turned stance, landing recovery, crouch-rise buffer, wall slide, crouch-dash chaining; last: **smooth, fast, compatible transitions between all movement states** (no dead frames, competitive feel).
+- [x] **Phase 1b — Non-attack movement COMPLETE** ([movement.md](docs/systems/movement.md), ADR 0014 and 0015): back-turned stance, landing recovery, crouch-rise buffer + full crouch, wall slide, crouch-dash chaining, sidewalk ease-out, and smooth, fast, compatible transitions between all movement states (no dead frames; generated matrix in [transitions.md](docs/systems/transitions.md)).
 - [ ] **Phase 2 — Core combat:** (16-frame input buffer, state-pattern FSM and hit/hurt volumes are built) counter-hit, launchers, ImGui frame-data viewer.
 - [ ] **Phase 3 — First playable match:** JSON movesets for Rizal vs. Aguinaldo, air juggles, hitstop, HUD.
 - [ ] **Phase 4 — 3D art & audio:** `.glb` skeletal models, custom shaders, miniaudio SFX, stage walls (wall splat).

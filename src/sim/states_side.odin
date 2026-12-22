@@ -45,19 +45,46 @@ sidestep_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	}
 }
 
-// Sidewalk follows the currently held vertical direction (reversing switches the orbit).
-// Releasing it arms the chain grace, returns to Neutral and lets the ground rules run this frame.
+// Entering Sidewalk: hold_age is the ease-out counter here, 0 = the key is still held (Sidestep leaves its hold count behind).
+@(private)
+enter_sidewalk :: proc "contextless" (f: ^Fighter) {
+	f.hold_age = 0
+}
+
+// Leaves Sidewalk for the ground: arms the chain grace (a fresh u/d press re-sidesteps), Neutral, ground rules this step.
+@(private)
+sidewalk_leave :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
+	chain_side(f)
+	enter_state(f, .Neutral)
+	ground_control(f, c)
+}
+
+// Sidewalk follows the currently held vertical direction (reversing switches the orbit). Releasing it does NOT
+// stop dead: hold_age counts the ease-out frames (1 .. SIDEWALK_EASE_FRAMES) while the orbit speed ramps down to
+// zero (motion_sidewalk). The ease is never a lockout: any other input leaves it on the same step (a fresh u/d
+// press re-sidesteps through the chain grace, b = Guard, d/b / f / jump / attack through the ground rules); keeping
+// the key (or pressing it again without an edge) resumes the walk. Ending the ease arms the chain grace and returns
+// to Neutral with the ground rules run this step.
 @(private)
 sidewalk_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
+	easing := f.hold_age > 0
+	other := c.dirs.fwd || c.dirs.back || attack_buffered(f) != 0
 	switch {
+	case easing && (c.edges.up || c.edges.down):
+		sidewalk_leave(f, c)
 	case c.dirs.up:
 		f.side_dir = 1
+		f.hold_age = 0
 	case c.dirs.down:
 		f.side_dir = -1
-	case:
+		f.hold_age = 0
+	case easing && c.dirs.back && !c.dirs.fwd:
 		chain_side(f)
-		enter_state(f, .Neutral)
-		ground_control(f, c)
+		enter_state(f, .Guard)
+	case other || (easing && f.hold_age >= SIDEWALK_EASE_FRAMES):
+		sidewalk_leave(f, c)
+	case !easing:
+		f.hold_age = 1
 	}
 }
 
@@ -68,5 +95,10 @@ motion_sidestep :: proc "contextless" (f: ^Fighter, tangent, toward: Vec2) -> (d
 
 @(private)
 motion_sidewalk :: proc "contextless" (f: ^Fighter, tangent, toward: Vec2) -> (d: Vec2, orbit: bool) {
-	return vec2_scale(tangent, SIDEWALK_SPEED * Fixed(f.side_dir)), true
+	speed := Fixed(SIDEWALK_SPEED)
+	if f.hold_age > 0 { // ease-out after the release: (EASE - e) / EASE of the walking speed, e = 1 .. EASE
+		e := clamp(f.hold_age, 1, SIDEWALK_EASE_FRAMES)
+		speed = Fixed(i64(SIDEWALK_SPEED) * i64(SIDEWALK_EASE_FRAMES - e) / SIDEWALK_EASE_FRAMES)
+	}
+	return vec2_scale(tangent, speed * Fixed(f.side_dir)), true
 }

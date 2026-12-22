@@ -168,6 +168,13 @@ check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 		if is_roll_state(f.state) && (f.kd_stay < 1 || f.kd_stay > ROLL_CHAIN_MAX) {return "roll-chain count out of 1 .. ROLL_CHAIN_MAX"}
 		if f.state == .Crouch_Dash && f.state_frame > CROUCH_DASH_FRAMES {return "Crouch_Dash overstays CROUCH_DASH_FRAMES"}
 		if f.state == .Wake_Stand && f.state_frame > WAKE_STAND_FRAMES {return "Wake_Stand overstays WAKE_STAND_FRAMES"}
+		// ADR 0014: timed states never overstay; the posture counter exists exactly in the crouch posture; ground-bound states keep y = vy = 0 (checked above)
+		if exact && f.state == .Landing && f.state_frame > LANDING_FRAMES {return "Landing overstays LANDING_FRAMES"}
+		if exact && f.state == .Bt_Turn && f.state_frame > BT_TURN_FRAMES {return "Bt_Turn overstays BT_TURN_FRAMES"}
+		if exact && f.state == .Rising && f.state_frame > WS_WINDOW_FRAMES {return "Rising overstays WS_WINDOW_FRAMES"}
+		if (f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Bt_Crouch) && (f.hold_age < 1 || f.hold_age > 32) {return "crouch posture counter out of 1 .. 32"}
+		if f.state == .Sidewalk && f.hold_age > SIDEWALK_EASE_FRAMES {return "Sidewalk ease counter above SIDEWALK_EASE_FRAMES"}
+		if (f.state == .Bt_Neutral || f.state == .Bt_Walk_Away || f.state == .Bt_Turn || f.state == .Bt_Crouch || f.state == .Landing) && (f.y != 0 || f.vy != 0) {return "back-turned / landing state off the ground"}
 		if f.y > JUMP_Y_CAP + 2 * JUMP_VY {return "y above cap"}
 		if f.state_frame < STATE_FRAME_FLOOR || f.state_frame > STATE_FRAME_CAP {return "state_frame out of range"}
 		// atk: 1..4 exactly in Attack, the row id (5..8) exactly in a wake attack state, 0 elsewhere

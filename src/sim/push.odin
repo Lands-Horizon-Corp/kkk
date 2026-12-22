@@ -12,6 +12,21 @@ orbit_project :: proc "contextless" (from, center, p: Vec2) -> Vec2 {
 	return vec2_add(center, vec2_scale(n, r))
 }
 
+// Wall slide (ADR 0014): a Sidestep / Sidewalk step that ends outside the arena keeps only the part of its velocity
+// that runs along the boundary (the outward normal component is removed), then the chord overshoot is projected back
+// onto ARENA_RADIUS. Nothing leaves the arena, nothing divides by zero, and the pushbox solver still runs afterwards.
+@(private)
+wall_slide :: proc "contextless" (from, p: Vec2) -> Vec2 {
+	if vec2_length(p) <= ARENA_RADIUS {return p}
+	n := vec2_normalize(p) // |p| > ARENA_RADIUS > 0 here, so n is a unit vector
+	v := vec2_sub(p, from)
+	outward := (i64(v.x) * i64(n.x) + i64(v.z) * i64(n.z)) >> FIXED_SHIFT
+	if outward > 0 {
+		v = vec2_sub(v, vec2_scale(n, fixed_sat(outward)))
+	}
+	return clamp_arena(vec2_add(from, v))
+}
+
 @(private)
 clamp_arena :: proc "contextless" (p: Vec2) -> Vec2 {
 	if vec2_length(p) <= ARENA_RADIUS {return p}
@@ -132,7 +147,7 @@ face_free :: proc "contextless" (f: ^Fighter) -> bool {
 
 // Facing (ADR 0011, instant snap, no auto-tracking): in step() a fighter's `face` changes ONLY when
 //  - it ends the step in Walk_F, Crouch_Walk, Crouch_Dash, Dash_F, Run, Sidestep or Sidewalk (every step: aimed at the opponent's final position;
-//    the fighter who MOVES always faces the opponent, also while orbiting),
+//    the fighter who MOVES always faces the opponent, also while orbiting; a back-turned sidestepper keeps its facing, ADR 0014),
 //  - an Attack / wake attack starts (once, aimed at the opponent's start-of-step position, see starts_attack),
 //  - its stored face is not a sane unit vector (hostile / zero state: re-aimed).
 // Everything else keeps its facing, so an idle fighter does not turn while the opponent orbits.
@@ -147,8 +162,17 @@ realign_facing :: proc "contextless" (s: ^Game_State) {
 		l2 := i64(f.face.x) * i64(f.face.x) + i64(f.face.z) * i64(f.face.z)
 		one := i64(FIXED_ONE) * i64(FIXED_ONE)
 		insane := l2 < one * 9 / 10 || l2 > one * 11 / 10
-		if insane || f.state == .Walk_F || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Dash_F || f.state == .Run || f.state == .Sidestep || f.state == .Sidewalk {
-			f.face = i == 0 ? d : vec2_neg(d)
+		toward := i == 0 ? d : vec2_neg(d)
+		mover := f.state == .Walk_F || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Dash_F || f.state == .Run
+		// a sidestepper tracks the opponent, except one that started back-turned: it keeps its facing until the
+		// opponent is back in the front hemisphere (dot above BT_EXIT_DOT), then the usual snap applies (ADR 0014)
+		side := false
+		if f.state == .Sidestep || f.state == .Sidewalk {
+			dd, ok := bt_dot(f.face, toward)
+			side = !ok || dd > BT_EXIT_DOT
+		}
+		if insane || mover || side {
+			f.face = toward
 		}
 	}
 }

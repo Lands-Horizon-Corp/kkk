@@ -29,7 +29,7 @@ Each fighter has its own `face` (unit vector, already hashed). It is updated to 
 | `Hit_Stun`, `Block_Stun` | keep facing (no instant 180 turn because the opponent crossed an angle) |
 | Knockdown family (`AIR_HIT`, `KD_BOUNCE`, grounded, `WAKE_STAND`) | keep facing (the lying pose uses it) |
 
-Decision (user, 2026-12-22): **realignment is an instant snap** on those actions (no turn rate in this pass). Decision: **no hits-from-behind rules yet**: blocking, hit levels, hurt volumes and evasion stay exactly as built; a fighter facing away still guards normally. Behind-the-back rules (no block from the side/back arc, back-turn hit property) are backlog.
+Decision (user, 2026-12-22): **realignment is an instant snap** on those actions (no turn rate in this pass). ~~Decision: no hits-from-behind rules yet.~~ **REVERSED by ADR 0014 (2026-12-23, user):** a fighter whose stored facing is more than 120 degrees from the opponent (`dot(face, toward) < cos 122`, leaves at `cos 118`) is back-turned (`Bt_Neutral` / `Bt_Walk_Away` / `Bt_Turn` / `Bt_Crouch`, movement.md 22.1) and cannot Guard or Crouch_Block; blocking, hit levels and evasion otherwise stay as built. Leaving the stance never snaps `face`; `Bt_Turn` rotates it 18 deg / frame to the opponent. A back-turned Sidestep / Sidewalk keeps the facing until the opponent is back inside 118 deg (then the mover snap of 1.1 applies).
 
 ## 2. What must not change
 
@@ -41,7 +41,7 @@ Decision (user, 2026-12-22): **realignment is an instant snap** on those actions
 
 ## 3. Points settled while building
 
-Initial facing at match start and after `reset_match` / `force_knockdown`: each fighter faces the opponent (`update_facing`, used by `init` and tests only). `Pre_Jump` -> `Jump` keeps the takeoff facing; `u/f`, `u/b` jump directions are relative to the opponent line. Stun pushback runs along the line between the fighters, not along facing. Body push, wall and the 0.90 m minimum distance are unaffected. The F1 overlay does not show the facing angle (backlog). The tests (category `face`, 9 tests) and the build order of the original plan are done; see section 6. Behind-the-back rules are queued: [movement-next.md](movement-next.md) (back-turned stance reverses the "no hits-from-behind rules yet" decision above).
+Initial facing at match start and after `reset_match` / `force_knockdown`: each fighter faces the opponent (`update_facing`, used by `init` and tests only). `Pre_Jump` -> `Jump` keeps the takeoff facing; `u/f`, `u/b` jump directions are relative to the opponent line. Stun pushback runs along the line between the fighters, not along facing. Body push, wall and the 0.90 m minimum distance are unaffected. The F1 overlay does not show the facing angle (backlog). The tests (category `face`, 9 tests) and the build order of the original plan are done; see section 6. Behind-the-back rules are built: [movement.md](movement.md) section 22.1 (the back-turned stance reverses the "no hits-from-behind rules yet" decision above).
 
 ## 6. As built (ADR 0011)
 

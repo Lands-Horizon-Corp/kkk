@@ -1,8 +1,8 @@
 # System: Movement spec (single source of truth)
 
-- **This is the ONE movement document** for all non-attack movement and the ground game (knockdown recovery, rolls, crouch movement): states, input tables, generated frame data, constants, test catalogue, play-test checklist, decision log and history all live here. Other pages link here instead of repeating these tables. Implementation details (data layout, helpers, resolution order, priority tables) are in [sim.md](sim.md); the tests are described in [tests.md](tests.md); what is still queued is in [movement-next.md](movement-next.md).
+- **This is the ONE movement document** for all non-attack movement and the ground game (knockdown recovery, rolls, crouch movement): states, input tables, generated frame data, constants, test catalogue, play-test checklist, decision log and history all live here. Other pages link here instead of repeating these tables. Implementation details (data layout, helpers, resolution order, priority tables) are in [sim.md](sim.md); the tests are described in [tests.md](tests.md); the transition pass is section 21 (ADR 0015) and the spec history of the back-turned pass is section 23. **The non-attack movement set is complete.**
 - Sections 1-9 state the **final current rules once**. What the user decided and what it replaced is in section 14.
-- Frames are 60 Hz steps. `f`/`b` = toward/away from the opponent, `u`/`d` = Up/Down keys (Up = +z into the screen = "background", Down = toward the camera). Constants are in `src/sim/fighter.odin` (combat constants in `src/sim/combat.odin`; table in section 13). Section 1 lists every `Fighter_State` (42 states: 14 movement, 3 combat, 7 knockdown, 13 wakeup, 2 crouch movement, 3 later additions `Quick_Stand` / `Roll_FL` / `Roll_FR`; enum in `src/sim/fighter.odin`).
+- Frames are 60 Hz steps. `f`/`b` = toward/away from the opponent, `u`/`d` = Up/Down keys (Up = +z into the screen = "background", Down = toward the camera). Constants are in `src/sim/fighter.odin` (combat constants in `src/sim/combat.odin`; table in section 13). Section 1 lists every `Fighter_State` (47 states: 14 movement, 3 combat, 7 knockdown, 13 wakeup, 2 crouch movement, 3 later additions `Quick_Stand` / `Roll_FL` / `Roll_FR`, 5 of ADR 0014: `Bt_Neutral` / `Bt_Walk_Away` / `Bt_Turn` / `Bt_Crouch` / `Landing`; enum in `src/sim/fighter.odin`; the ADR 0014 rules are section 22).
 - **Status key:** ✅ built and tested (test name given) · ⏳ later (needs per-character data or the combat backlog). Blocking, hurt volumes and attacks are built: section 16 here, full detail in [combat.md](combat.md). The code is organised as a state pattern: section 17, [ADR 0007](../decisions/0007-state-pattern-for-fighter-states.md).
 
 ## Table of contents
@@ -27,7 +27,9 @@
 18. [Visual rig: hands and feet](#18-visual-rig-hands-and-feet)
 19. [Crouch movement: crouch walk, crouch block, crouch dash](#19-crouch-movement-crouch-walk-crouch-block-crouch-dash)
 20. [Rolling on the ground (tap = one roll, double tap = two)](#20-rolling-on-the-ground-tap--one-roll-double-tap--two)
-21. [Last non-attack movement item (pointer)](#21-last-non-attack-movement-item-smooth-fast-compatible-transitions)
+21. [Smooth, fast, compatible transitions (ADR 0015)](#21-smooth-fast-compatible-transitions-built-adr-0015)
+22. [Back-turned, landing, full crouch + rise window, wall slide, sidewalk ease-out, crouch-dash chain (ADR 0014)](#22-back-turned-landing-full-crouch--rise-window-wall-slide-sidewalk-ease-out-crouch-dash-chain-adr-0014)
+23. [History of the queued movement spec and review notes](#23-history-of-the-queued-movement-spec-and-review-notes)
 
 ## 1. States (final timings)
 
@@ -45,7 +47,12 @@
 | Crouch_Block | while `d/b` held | none; blocks LOW, High whiffs, Mid hits | `d/b`, instant (bypasses the pending window) | ✅ state / ✅ block (`test_block_matrix_levels_by_stance`) |
 | Crouch_Walk | while `d/f` held | 0.030 m/f toward the opponent, crouch hurt volume (1.0 m), plain Crouch for blocking; body-pushes like Walk_F; facing snaps | `d/f` (instant, no pending); also from Walk_F / Crouch / Crouch_Block | ✅ `test_crouch_happy_*`, section 19 |
 | Crouch_Dash | 14 f | 0.090 m/f toward the opponent = 1.26 m, crouch hurt volume; not a lockout (a hit interrupts it); symmetric push; facing snaps | `f, n, d, d/f` (f press to d/f within 12 f) | ✅ `test_crouch_happy_motion_*`, section 19 |
-| Rising | 8 f | none (lockout, cancellable by table rows) | release of Crouch / Crouch_Block | ✅ `test_crouch` |
+| Rising | 7 f (`WS_WINDOW_FRAMES`) | none (lockout, cancellable by table rows) | release of a FULL crouch (11+ posture frames) with `b` not held; a partial crouch skips it (section 22.3) | ✅ `test_rise_happy_*` |
+| Landing | 4 f (`LANDING_FRAMES`) | none; held `u` hops from frame 1, buffered taps through `(buf)` rows, last frame reads the held keys (`recover_free`) | every jump touchdown (sections 21, 22.2) | ✅ `test_land_happy_*` |
+| Bt_Neutral | while the opponent is beyond 122 deg of the facing | none; cannot guard | idle / Walk_B / Guard when `dot(face, toward) < cos 122` (section 22.1) | ✅ `test_bt_happy_*` |
+| Bt_Walk_Away | while `f` held | 0.030 m/f along the facing | `f` while back-turned | ✅ `test_bt_happy_walk_away_*` |
+| Bt_Turn | 11 f (`BT_TURN_FRAMES`) | none; face rotates 18 deg / f to the opponent | `b` while back-turned | ✅ `test_bt_happy_turn_*` |
+| Bt_Crouch | while `d` held | none; crouch hurt volume, cannot crouch-block | `d` while back-turned (crouch posture / full-crouch counter rides through) | ✅ `test_bt_happy_hysteresis_exit_130_to_117` |
 | Pre_Jump | 8 f (`u`, `PREJUMP_FRAMES`), 3 f (`u/f`, `u/b`), 3 f (re-jump) | none | `u` | ✅ `test_pending_no_crouch_no_jump`, `test_diagonal_jump_bypasses_pending` |
 | Jump | 26 f airtime, apex ~0.54 m | `u`: straight up; `u/f` +0.045 m/f; `u/b` -0.035 m/f, horizontal velocity locked at takeoff; facing locked | end of Pre_Jump | ✅ `test_jump`, `test_air_facing_lock` |
 | Attack | startup + active + recovery (25 / 33 / 41 / 72 f for buttons 1..4) | none; locked, facing locked at the start, only the move's hit volume is live in its active frames | buttons 1..4 from Neutral / Walk_F / Walk_B / Crouch / Crouch_Block (4 f buffer); no cancel row leaves Attack | ✅ `test_block_*`, see section 16 |
@@ -63,9 +70,9 @@
 | Wake_Backdash | 26 f (10 f rise + 16 f hop) | 1.0 m away after the rise | a `b` tap (Roll_B), then `b` held 7 f while it runs (a quicker 2nd `b` is the 2nd Roll_B) | ✅ `test_wake_happy_b_b_*` |
 | Tech_Roll_L / R, Quick_Back_Roll | 17 f each (8 f invulnerable) | 0.9 m orbit / 0.8 m back; skip the grounded state | `1 2` / `3 4` / `b` in the 7 f `Kd_Bounce` window | ✅ `test_wake_happy_tech_*` |
 | Wake_Low_Kick, Wake_Mid_Kick, Toe_Kick, Spring_Kick | 39 / 41 / 28 / 28 f | attack rows 5..8 (combat.md), built ahead of schedule | `3`, `4`, `d+3/4`, `b/f+3+4` from a grounded state | ✅ `test_wake_happy_wake_attack_*` |
-| Guard | 8 f | none; blocks HIGH/MID like Walk_B | cancel rows only | ✅ state / ✅ block (`test_integ_atk_real_guard_cancel_blocks`) |
+| Guard | 8 f | none; blocks HIGH/MID like Walk_B | cancel rows only (buffered taps from frame `GUARD_CANCEL_FRAME` 4, ADR 0015) | ✅ state / ✅ block (`test_integ_atk_real_guard_cancel_blocks`) |
 
-Landing with `u` still held re-enters Pre_Jump (3 f) instead of Neutral: hop cycle 29 f (3 + 26) until `u` is released (`test_hold_up_rejump`, `test_happy_held_up_hopping`). The pushbox ignores height (a jumper pushes like a walker). Hurt volumes, blocking, attacks and stun are in [combat.md](combat.md); the pushbox still ignores height. Interactions: a hit or block interrupts every ground state above (Sidestep, Dash_F, Run, Backdash, Rising, Guard, Pre_Jump, Attack) into Hit_Stun / Block_Stun; Jump is not interrupted (the hit is only recorded, no reaction); stun and attack are lockouts that ignore movement input. Attack buttons are press edges and never count as directions, so they do not break or extend a pending double-tap.
+Landing with `u` still held (no fresh press) cancels into Pre_Jump (3 f) from landing frame 1: hop cycle 30 f (1 Landing + 3 + 26) until `u` is released (ADR 0015; it was 33 f with the full 4 f landing (`test_hold_up_rejump`, `test_happy_held_up_hopping`, `trans_happy_held_up_cancels_landing_from_frame_1`; ADR 0014: every touchdown goes through Landing first, section 22.2). The pushbox ignores height (a jumper pushes like a walker). Hurt volumes, blocking, attacks and stun are in [combat.md](combat.md); the pushbox still ignores height. Interactions: a hit or block interrupts every ground state above (Sidestep, Dash_F, Run, Backdash, Rising, Guard, Pre_Jump, Attack) into Hit_Stun / Block_Stun; Jump is not interrupted (the hit is only recorded, no reaction); stun and attack are lockouts that ignore movement input. Attack buttons are press edges and never count as directions, so they do not break or extend a pending double-tap.
 
 ## 2. Inputs and double-tap rules
 
@@ -82,7 +89,7 @@ Landing with `u` still held re-enters Pre_Jump (3 f) instead of Neutral: hop cyc
 - **Diagonal bypass:** if `f` or `b` is already held on the frame of the `u` press, pre-jump is 3 f and there is no sidestep cancel. A direction added after the press does not change it (`test_happy_diagonal_jump_bypass`).
 - **Down (8 f):** Crouch starts only once `d` has been held 8 f; releasing earlier never crouches; a 2nd `d` within the window cancels into Sidestep -z. `d/b` bypasses the delay (instant Crouch_Block). Already crouched = no delay (`test_crouch_block_and_pending`).
 - **Down + Forward (`d/f`):** like `d/b` it bypasses the 8 f pending and is instant: Crouch_Walk on the first frame both are held (section 19). It used to walk standing for 8 f and then crouch in place.
-- **Crouch release:** releasing Crouch / Crouch_Block arms nothing (user: not Tekken-like). `d` pressed again, during or after Rising, follows the normal rules: plain `d` = standing pending 8 f then Crouch, `d/b` = instant Crouch_Block (once Rising ends; Rising is a lockout). A real `d,d` (two quick taps) from Neutral or inside Rising still sidesteps (`test_crouch_release_sidestep`, `test_happy_crouch_release_recrouch`).
+- **Crouch release (ADR 0014, section 22.3: Rising only after a FULL crouch):** releasing Crouch / Crouch_Block arms nothing (user: not Tekken-like). `d` pressed again, during or after Rising, follows the normal rules: plain `d` = standing pending 8 f then Crouch, `d/b` = instant Crouch_Block (once Rising ends; Rising is a lockout). A real `d,d` (two quick taps) from Neutral or inside Rising still sidesteps (`test_crouch_release_sidestep`, `test_happy_crouch_release_recrouch`).
 
 ## 4. Sideways chain
 
@@ -103,7 +110,7 @@ When exactly one fighter is in Walk_F and they overlap the 0.45 m pushboxes (min
 
 ## 7. Cancel chains (CANCEL_TABLE, first eligible row wins)
 
-`from @ frame` = the state's `state_frame` at which the row becomes eligible (frame 0 = entry step). All rows are buffered 6 f. Every target starts fresh with its own duration. Verified by `test_cancel_rows_boundary_and_mirror`, `test_cancel_buffer_window`, `test_sad_cancel_timing_and_wrong_state`; rows from Run/Crouch/Crouch_Block (ground-logic states) by the named dedicated tests.
+`from @ frame` = the state's `state_frame` at which the row becomes eligible (frame 0 = entry step). All rows are buffered 6 f. The last 18 rows (names end in `(buf)`, `LEGACY_ROWS` = 31 before them, ADR 0015, section 21.1) are the buffered recovery rows: Landing @ 4 and Guard @ `GUARD_CANCEL_FRAME` 4 take `u` / `d` Sidestep, `f,f`, `b,b`, the crouch motion and a fresh `u`; Backdash @ 18 takes `f,f`, the crouch motion, `u`; Dash_F @ 14 takes the crouch motion, `u`; Rising @ 0 takes `u`. Every target starts fresh with its own duration. Verified by `test_cancel_rows_boundary_and_mirror`, `test_cancel_buffer_window`, `test_sad_cancel_timing_and_wrong_state`; rows from Run/Crouch/Crouch_Block (ground-logic states) by the named dedicated tests.
 
 | Chain (spec name) | Row | From @ frame | To | Input | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -171,7 +178,11 @@ Measured by driving the real sim; regenerate with `make framedata`. Numbers flag
 | TAP_MAX_FRAMES | 6 f |
 | UP_DOUBLETAP_WINDOW / VERT_PENDING_DOWN | 12 / 8 f |
 | PREJUMP_FRAMES / PREJUMP_DIAG_FRAMES / RE_JUMP_FRAMES | 8 / 3 / 3 f |
-| RISING_FRAMES / GUARD_FRAMES | 8 / 8 f |
+| RISING_FRAMES (= WS_WINDOW_FRAMES) / GUARD_FRAMES | 7 / 8 f |
+| LANDING_FRAMES / FULL_CROUCH_FRAMES | 4 / 11 f |
+| BT_ENTER_DOT / BT_EXIT_DOT (cos 122 / cos 118 deg) | -0.5299 / -0.4695 |
+| BT_TURN_FRAMES / BT_WALK_SPEED | 11 f / 0.0300 m/f |
+| SIDEWALK_EASE_FRAMES / CROUCH_DASH_CHAIN_FRAME | 6 f / f6 |
 | SIDEWAYS_CHAIN_FRAMES | 12 f |
 | CANCEL_BUFFER_FRAMES / HIST_LEN | 6 / 16 f |
 | DASH_RUN_CHECK_FRAME / RUN_MIN_DIST / RUN_STOP_DIST | 12 f / 2.50 m / 1.20 m |
@@ -200,7 +211,7 @@ Frame convention: `state_frame` is 0 on the entry step; durations count steps sp
 | Sidewalk | while vertical held | 1.800 / 60 f (arc) | 0.0300 | 2nd press held >= 7 f, or direction held at Sidestep end | release |
 | Crouch | while `d` held | 0 | 0 | `d` held 8 f (no pending with d/b) | release -> Rising |
 | Crouch_Block | while `d/b` held | 0 | 0 | `d/b` (first frame) | release -> Rising |
-| Rising | 8 | 0 | 0 | release of Crouch / Crouch_Block | timeout; cancels from f0 |
+| Rising | 7 | 0 | 0 | release of Crouch / Crouch_Block | timeout; cancels from f0 |
 | Crouch_Walk | while `d/f` held | 1.200 over 40 f | 0.0300 | `d/f` (entered on frame 0, no pending) | release f -> Crouch, release d -> Rising |
 | Crouch_Block (d/b held) | while `d/b` held | 0.000 over 40 f (it never moves) | 0 | `d/b` | release -> Rising |
 | Crouch_Dash | 14 | 1.260 | 0.0900 | `f, n, d, d/f` (f press to d/f <= 12 f) | timeout -> Crouch_Walk (d/f held) |
@@ -208,10 +219,14 @@ Frame convention: `state_frame` is 0 on the entry step; durations count steps sp
 | Pre_Jump (u) | 8 | 0 | 0 | `u` from a free ground state | takeoff; 2nd `u` within it -> Sidestep |
 | Pre_Jump (u/f, u/b) | 3 | 0 | 0 | `u` pressed with `f`/`b` already held | takeoff (no sidestep cancel) |
 | Pre_Jump (re-jump) | 3 | 0 | 0 | landing with `u` still held | takeoff |
-| Jump (u) | 26 | up 0.540 | - | after Pre_Jump | landing -> Neutral / re-jump |
+| Jump (u) | 26 | up 0.540 | - | after Pre_Jump | landing -> Landing (then Neutral / re-jump) |
 | Jump (u/f) | 26 | fwd 1.170, up 0.540 | 0.0450 | | |
 | Jump (u/b) | 26 | back -0.910, up 0.540 | -0.0350 | | |
 | Guard | 8 | 0 | 0 | cancel rows only (b press) | timeout |
+| Landing | 4 | 0 | 0 | every jump touchdown | last frame: held keys pick Guard / Crouch_Block / Crouch / Walk_F / Pre_Jump / Neutral (no dead frame) |
+| Bt_Neutral / Bt_Walk_Away / Bt_Crouch | while back-turned | Bt_Walk_Away 0.0300 m/f along the facing | 0.0300 | opponent beyond 122 deg of the facing (idle / Walk_B / Guard / crouch) | opponent back inside 118 deg: Neutral / Crouch, no face snap |
+| Bt_Turn | 11 | 0 | 0 | b while back-turned | rotates the face 18 deg / f, last frame: held keys (b = Guard) then the exact new facing |
+| Sidewalk ease-out | 6 | 0.075 m in total (speed ramps from 5/6 of the walking speed to 0) | | release of the held u / d | any other input leaves it the same frame (chain grace, Guard, ground rules) |
 
 ### 10.3 Derived numbers
 
@@ -226,7 +241,7 @@ Frame convention: `state_frame` is 0 on the entry step; durations count steps sp
 | Walk_F / Walk_B per 60 f | 2.70 / 2.10 m |
 | Jump airtime / apex | 26 f / 0.540 m |
 | Jump horizontal distance u / u,f / u,b | 0.000 / 1.170 / -0.910 m |
-| Hop cycle (Up held) | 29 f (= 3 re-jump + 26 air) |
+| Hop cycle (Up held) | 30 f (= 4 landing + 3 re-jump + 26 air) |
 | Pre-jump latency (press -> airborne, press frame = 0) | u: 8 f, u/f u/b: 3 f |
 | Crouch delay (press -> Crouch, press frame = 0) | d: 7 f, d/b: 0 f |
 | Double-tap window, press-to-press (measured max gap) | f,f 10, b,b 10, u,u 12, d,d 12, crouch-release re-tap 0 (0 = none: d after a crouch release never sidesteps) |
@@ -259,12 +274,39 @@ A row fires on the first step where `state_frame >= from_frame` and its input wa
 | 14 | Run>Guard | Run @ 0 | Guard | b (press, f may be held) | open | - | 8 | yes (6 f) | n/a |
 | 15 | CB>Backdash (KBD) | Crouch_Block @ 0 | Backdash | b,b | open | - | 18 | yes (6 f) | n/a |
 | 16 | Crouch>Backdash (KBD) | Crouch @ 0 | Backdash | b,b | open | - | 18 | yes (6 f) | n/a |
-| 17 | Rising>Backdash (KBD) | Rising @ 0 | Backdash | b,b | 8 | 8 | 18 | yes (6 f) | yes |
-| 18 | Rising>Dash_F | Rising @ 0 | Dash_F | f,f | 8 | 8 | 14 | yes (6 f) | yes |
-| 19 | Rising>Sidestep U | Rising @ 0 | Sidestep | u,u | 8 | 8 | 18 | yes (6 f) | yes |
-| 20 | Rising>Sidestep D | Rising @ 0 | Sidestep | d,d | 8 | 8 | 18 | yes (6 f) | yes |
+| 17 | Rising>Backdash (KBD) | Rising @ 0 | Backdash | b,b | 7 | 7 | 18 | yes (6 f) | yes |
+| 18 | Rising>Dash_F | Rising @ 0 | Dash_F | f,f | 7 | 7 | 14 | yes (6 f) | yes |
+| 19 | Rising>Sidestep U | Rising @ 0 | Sidestep | u,u | 7 | 7 | 18 | yes (6 f) | yes |
+| 20 | Rising>Sidestep D | Rising @ 0 | Sidestep | d,d | 7 | 7 | 18 | yes (6 f) | yes |
 | 21 | DF(f held)>Sidestep U | Dash_F @ 5 | Sidestep | u (single, f held) | 14 | 9 | 18 | yes (6 f) | yes |
 | 22 | DF(f held)>Sidestep D | Dash_F @ 5 | Sidestep | d (single, f held) | 14 | 9 | 18 | yes (6 f) | yes |
+| 23 | Rising>CrouchBlock | Rising @ 0 | Crouch_Block | d/b | 7 | 7 | while held | yes (6 f) | yes |
+| 24 | Rising>Guard | Rising @ 0 | Guard | b (held 2 f) | 7 | 7 | 8 | yes (6 f) | yes |
+| 25 | Rising>Crouch | Rising @ 0 | Crouch | d (single press) | 7 | 7 | while held | yes (6 f) | yes |
+| 26 | CD>CrouchDash | Crouch_Dash @ 6 | Crouch_Dash | f,n,d,d/f | 14 | 8 | 14 | yes (6 f) | yes |
+| 27 | CD>Dash_F | Crouch_Dash @ 6 | Dash_F | f,f | 14 | 8 | 14 | yes (6 f) | yes |
+| 28 | CD>Sidestep U | Crouch_Dash @ 6 | Sidestep | u,u | 14 | 8 | 18 | yes (6 f) | yes |
+| 29 | CD>Sidestep D | Crouch_Dash @ 6 | Sidestep | d,d | 14 | 8 | 18 | yes (6 f) | yes |
+| 30 | CD>CrouchBlock | Crouch_Dash @ 6 | Crouch_Block | d/b | 14 | 8 | while held | yes (6 f) | yes |
+| 31 | CD>Guard | Crouch_Dash @ 6 | Guard | b (press) | 14 | 8 | 8 | yes (6 f) | yes |
+| 32 | Landing>Sidestep U (buf) | Landing @ 4 | Sidestep | u,u | open | - | 18 | yes (6 f) | yes |
+| 33 | Landing>Sidestep D (buf) | Landing @ 4 | Sidestep | d,d | open | - | 18 | yes (6 f) | yes |
+| 34 | Landing>Dash_F (buf) | Landing @ 4 | Dash_F | f,f | open | - | 14 | yes (6 f) | yes |
+| 35 | Landing>Backdash (buf) | Landing @ 4 | Backdash | b,b | open | - | 18 | yes (6 f) | yes |
+| 36 | Landing>CrouchDash (buf) | Landing @ 4 | Crouch_Dash | f,n,d,d/f | open | - | 14 | yes (6 f) | yes |
+| 37 | Landing>Jump (buf) | Landing @ 4 | Pre_Jump | u (single press) | open | - | while held | yes (6 f) | yes |
+| 38 | Guard>Sidestep U (buf) | Guard @ 4 | Sidestep | u,u | open | - | 18 | yes (6 f) | yes |
+| 39 | Guard>Sidestep D (buf) | Guard @ 4 | Sidestep | d,d | open | - | 18 | yes (6 f) | yes |
+| 40 | Guard>Dash_F (buf) | Guard @ 4 | Dash_F | f,f | open | - | 14 | yes (6 f) | yes |
+| 41 | Guard>Backdash (buf) | Guard @ 4 | Backdash | b,b | open | - | 18 | yes (6 f) | yes |
+| 42 | Guard>CrouchDash (buf) | Guard @ 4 | Crouch_Dash | f,n,d,d/f | open | - | 14 | yes (6 f) | yes |
+| 43 | Guard>Jump (buf) | Guard @ 4 | Pre_Jump | u (single press) | open | - | while held | yes (6 f) | yes |
+| 44 | Backdash>Dash_F (buf) | Backdash @ 18 | Dash_F | f,f | 18 | 0 | 14 | yes (6 f) | yes |
+| 45 | Backdash>CrouchDash (buf) | Backdash @ 18 | Crouch_Dash | f,n,d,d/f | 18 | 0 | 14 | yes (6 f) | yes |
+| 46 | Backdash>Jump (buf) | Backdash @ 18 | Pre_Jump | u (single press) | 18 | 0 | while held | yes (6 f) | yes |
+| 47 | Dash_F>CrouchDash (buf) | Dash_F @ 14 | Crouch_Dash | f,n,d,d/f | 14 | 0 | 14 | yes (6 f) | yes |
+| 48 | Dash_F>Jump (buf) | Dash_F @ 14 | Pre_Jump | u (single press) | 14 | 0 | while held | yes (6 f) | yes |
+| 49 | Rising>Jump (buf) | Rising @ 0 | Pre_Jump | u (single press) | 7 | 7 | while held | yes (6 f) | yes |
 
 Buffering: edge inputs pressed after a state is entered count up to 6 f early; plain ground actions (dash/jump/crouch started from Neutral/Walk) are NOT buffered (they need a live edge on the frame).
 
@@ -278,7 +320,7 @@ Numbers likely to be felt as sluggish in play. Reference = our own spec history 
 | Diagonal jump latency (u/f, u/b) | 3 f | addendum: default 3 (interpretation, tunable) | ok |
 | Crouch delay (d -> Crouch) | 7 f standing first | spec v1: immediate; patch: VERT_PENDING_DOWN 8 f, 'feel risk' noted | tuning knob (lower VERT_PENDING_DOWN alone if sluggish) |
 | Crouch_Block (d/b) | 0 f | patch: d/b bypasses pending, instant | ok |
-| Rising (release -> Neutral) | 8 f | v2: 8 f | ok |
+| Rising (release -> Neutral) | 7 f | v2: 8 f | ok |
 | Sidestep length | 18 f | v2: 18 f | ok |
 | Sidestep -> Sidewalk threshold | 7 f hold | v2: tap <= 6, hold >= 7 | ok |
 | Dash_F | 14 f | v2: 14 f | ok |
@@ -294,7 +336,7 @@ Numbers likely to be felt as sluggish in play. Reference = our own spec history 
 
 ## 11. Test documentation
 
-- **Location:** every test lives in the top-level `tests/` folder, never in `src/` (rule, layout, helpers and how to add a test: [tests.md](tests.md)). `tests/sim` = **353 sim tests** (`sim_test.odin` original tests + `sim_suite_*_test.odin` categorized tests, package `sim_tests`; 42 are combat tests, 19 test the state pattern), `tests/pace` = 3 pure pacing tests, `tests/anim` = 29 rig tests. `make test` runs all three (sim about 3.4 s).
+- **Location:** every test lives in the top-level `tests/` folder, never in `src/` (rule, layout, helpers and how to add a test: [tests.md](tests.md)). `tests/sim` = **434 sim tests** (`sim_test.odin` original tests + `sim_suite_*_test.odin` categorized tests, package `sim_tests`; 42 are combat tests, 19 test the state pattern), `tests/pace` = 3 pure pacing tests, `tests/anim` = 30 rig tests. `make test` runs all three (sim about 3.4 s).
 - Tests run the REAL sim (no mocks), pure and contextless; they use `core:testing`, `core:thread` and `base:runtime` type info, and only the PUBLIC API of `src/sim` (plus the `test_*` wrappers of `src/sim/testing.odin`).
 
 ### 11.1 How to run
@@ -302,7 +344,7 @@ Numbers likely to be felt as sluggish in play. Reference = our own spec history 
 | Goal | Command |
 | --- | --- |
 | everything (fast) | `make test` |
-| one category | `make test-cat CAT=happy` (`happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch`; `atk` = all combat tests, `state` = the state-pattern tests, `kd` = the knockdown loop) |
+| one category | `make test-cat CAT=happy` (`happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans`; `atk` = all combat tests, `state` = the state-pattern tests, `kd` = the knockdown loop) |
 | heavy fuzz | `make fuzz` (= `-define:FUZZ_ITERS=2000000`, about 95 s) or `make fuzz FUZZ_ITERS=500000` |
 | one category, heavy | `python3 scripts/test_cat.py chaos -define:FUZZ_ITERS=1000000` |
 | one test | `python3 scripts/build.py test tests/sim -define:ODIN_TEST_NAMES=sim_tests.test_happy_kbd_loop_4_cycles` |
@@ -315,7 +357,7 @@ Category = test-name prefix (`test_<cat>_`), selected by `scripts/test_cat.py`. 
 
 | Cat | # | Covers |
 | --- | --- | --- |
-| happy | 28 | Named pro sequences with exact entry steps and cancel rows: KBD loop x4 with d/b pressed 0..6 f early, BD>Sidestep, SS>Dash_F, SS>Backdash, SS>Guard/Crouch_Block, DF>Guard/Crouch_Block/Sidestep, Run>Sidestep>Sidewalk, crouch->release->f,f, crouch -> release -> d never sidesteps (gap 1/6/12; d/b = Crouch_Block; a fresh d,d in Rising still does), sidewalk orbit distance, u,u gaps 2..12 (late cancel for 9..12), diagonal jump bypass, held-Up hopping (29 f cycle), body push 85/15, sidewalk reversal, sideways chain grace 1..12 vs 13. Perfection pass: Run + single vertical (u and d), Run vertical hold = Sidewalk, Run double-tap, Dash_F with f held + single vertical (press on dash frame 0..9), Run + b with f held = Guard (P1 and P2), wall same-radius regression, Run-cancel P1/P2 mirror Combat: attack starts, buttons map, lockout length, held button once, 4 f buffer. |
+| happy | 28 | Named pro sequences with exact entry steps and cancel rows: KBD loop x4 with d/b pressed 0..6 f early, BD>Sidestep, SS>Dash_F, SS>Backdash, SS>Guard/Crouch_Block, DF>Guard/Crouch_Block/Sidestep, Run>Sidestep>Sidewalk, crouch->release->f,f, crouch -> release -> d never sidesteps (gap 1/6/12; d/b = Crouch_Block; a fresh d,d in Rising still does), sidewalk orbit distance, u,u gaps 2..12 (late cancel for 9..12), diagonal jump bypass, held-Up hopping (30 f cycle since ADR 0015), body push 85/15, sidewalk reversal, sideways chain grace 1..12 vs 13. Perfection pass: Run + single vertical (u and d), Run vertical hold = Sidewalk, Run double-tap, Dash_F with f held + single vertical (press on dash frame 0..9), Run + b with f held = Guard (P1 and P2), wall same-radius regression, Run-cancel P1/P2 mirror Combat: attack starts, buttons map, lockout length, held button once, 4 f buffer. |
 | upwin | 10 | `u,u` window vs jump startup (late cancel): all gaps 2..12 sidestep with `y == 0` and the same arc as an early u,u, hold = Sidewalk, takeoff exactly at 8 f, held/hopping/crouching key is never a first tap (hold 1..60 x release 1..30 table for Up and Down, long holds, hop release/re-press, P1/P2 sync, poisoned tracker with empty ring, crouch release arms no tap), gap 13 = jump + separate press, other direction between taps breaks the pair, mid-air press never snaps, diagonal hop never snaps, zero-value/injected marker guards, P1/P2 mirror, 20k-frame fuzz (grounded states have `y == vy == 0`, replay hash equal). Verified by hand with `PREJUMP_FRAMES` = 6 and 11: only the golden hash changes |
 | sad | 16 | Windows one frame past (f,f/b,b 10, d,d 12, u,u 12 / gap 13 = jump + separate press), mashing, SOCD, different direction between taps (all 12 pairs), holding instead of tapping, release before frame 7, no Run inside 2.5 m, dashes from Crouch/Jump/Backdash/Guard, cancel before from_frame, b,b during a dash = Guard, late input after the source ended = no cancel. Perfection pass: Run never jumps/crouches for any press frame, vertical outside Run unchanged (Walk_F diagonal jump, Dash_F without f held), b with f held outside Run is SOCD Combat: attacks ignored in committed states, buttons are not directions, dash after attack works. |
 | poison | 7 | all 16 bits set, random 16-bit inputs, junk-bits-only == idle hash, ~55 field mutations (extremes, out-of-range counters, invalid enums, zero/huge face, jump_d, ring junk) x all 14 states x P1/P2/both x seeds, identical positions at the wall, `frame` u32 wrap, `rng` = 0 Combat: 18 corrupted combat-field mutations, all-16-bit attack inputs. |
@@ -331,12 +373,19 @@ Category = test-name prefix (`test_<cat>_`), selected by `scripts/test_cat.py`. 
 | kd | 35 | The knockdown loop (ADR 0009, [grounded.md](grounded.md)): exact frame counts (standing / crouching / airborne), arc numbers, orientations, hurt matrix, lockouts (256 input masks, no juggle), radial knockback P1/P2, pushbox / arena, sad (block, evade, spam), poison / zero clamps and finite-timer proofs, chaos with the Absolute, rollback across a knockdown, harness determinism and P1-target default |
 | roll | 35 | Rolling on the ground (ADR 0012, section 20): one tap of f / b / u rolls once from every orientation x P1 / P2, double tap (gaps 2..10) = 2 rolls with no dead frame (kd_stay 1, 2), gap 11+ = 1, triple tap = 2, hold = 1 roll then the held key acts (Walk_F / Guard / Pre_Jump / Crouch), b tap + b held 7 f = Wake_Backdash (hold 1..6 = 2nd Roll_B), pushbox / wall / arena stop drops the queued roll, a hit interrupts the 2nd roll, other-direction / slow 2nd tap queues nothing, no input = auto-rise, tech rolls and Quick_Back_Roll never chain, kicks beat the direction, hostile `kd_stay` / `hold_age` (never an endless chain), zero-value fighters, rollback restored at every step, mirror, fuzz with taps / double taps / holds |
 | crouch | 26 | Crouch movement (ADR 0012, section 19; `sim_suite_crouch_test.odin`; the 3 older `test_crouch_*` tests of `sim_test.odin` are in the uncategorized row): d/f instant and 0.030 m/f for P1 / P2, entering from every ground state, release f / d, d/b never moves, the crouch dash `f, n, d, d/f` (timings, 14 f, 0.090 m/f, end by held keys, no dead frame), 13 near-miss inputs and the window boundary never dash, locked states never dash, attack press beats the dash, f,f / d,d / u,u untouched, no f,f tap left behind, pushbox and body push, facing snap, a Low is not blocked, hit interrupts, corrupted 16-frame ring, hostile fields, zero-value fighters, rollback through the motion, mirror, motion-heavy fuzz |
+| bt | 16 | Back-turned stance (ADR 0014, section 22.1): orbit entry without a face snap, Bt_Turn into Guard with 0 dead frames, 130 -> 117 deg hysteresis, 119 deg stays Neutral, 119.5 <-> 120.5 deg oscillation never flickers, cannot guard (every level hits), hurt volumes, no attack / jump from the stance, hostile faces, zero distance, P1 / P2 mirror, rollback 3 f into Bt_Turn, 360 deg orbit chaos |
+| land | 8 | Landing (section 22.2): every jump lands into Landing, held-key exits (Guard / Crouch_Block / Crouch / Walk_F / Pre_Jump / Neutral) on the last frame for P1 and P2, early presses ignored, zero-height hop and y overshoot clamp, hostile counters, rollback on the landing frame, repeated jumps |
+| rise | 10 | Full crouch and the WS window (section 22.3): exactly 11 f full vs 10 f partial, Walk_F / Guard straight from a partial crouch, counter survives Crouch <-> Crouch_Block, d/b -> b with 0 dead frames, 1 f release resets, 7 cancels out of Rising, hostile counters, rollback, fuzz |
+| wall | 7 | Wall slide (section 22.4): 12 angles x 5 offsets x 2 keys, Sidewalk around the perimeter, both fighters pinned keep 0.90 m, origin, positions beyond the arena, determinism + rollback, 6 x 300 f chaos |
+| cdchain | 9 | Crouch_Dash chaining (section 22.5): chain exactly at frame 6 (buffered when early), options f,f / u,u / d/b / b, locked then buffered, one motion cannot fire twice, wrong motions, hostile ring, rollback tie-break, wavedash spam bounded |
+| ease | 10 | Sidewalk ease-out (section 22.6): speed ramp and distance = integral (both directions), ends after exactly the ease frames, cancels on the first ease frame, Sidestep expiry unchanged, wall / pushbox during the ease, hostile counters, mirror + rollback, fuzz |
+| trans | 21 | Smooth transitions (ADR 0015, section 21): finite exit for every state, no dead frame / flicker over the whole matrix, one recovery helper, held-Up Landing cancel, buffered rows with the 6 f look-back, Guard cancel once, Run release attack, Rising Guard / Backdash, Bt_Turn lockout, P1 / P2 mirror and rollback inside every transition, poison, zero, chaos reaches every state + scale fuzz, the generated matrix has no flags |
 | ladder | 2 | skill tiers (11.4) and buffering-beats-late-input |
 | (uncategorized) | 51 | the 46 original `tests/sim/sim_test.odin` tests + 5 `test_tapheld_*` tests of `sim_suite_upwindow_test.odin` (fixed math, walk, sidestep, crouch, pending, tap/hold, run, body push, jump, ring buffer, cancel rows boundary/mirror/buffer/consume, KBD, held-Up re-jump, golden hash, snapshot, mirror symmetry) |
 
-`src/anim` has 29 tests (14 + 6 knockdown pose tests + 6 wakeup pose tests + 3 crouch-movement pose tests (low shuffle with alternating feet, low lunge that starts and ends in the crouch, state labels): bones / floor / mirror for every wake state, monotonic rise, rolls turn about the right axis, wake-attack tip = hit-volume centre, a fighter not facing the opponent, state labels). `src/pace` (3 tests): empty stats are zero, rolling window / judder / clamp counts, tick saturation.
+`src/anim` has 30 tests (29 + 1 label test for the ADR 0014 states) (14 + 6 knockdown pose tests + 6 wakeup pose tests + 3 crouch-movement pose tests (low shuffle with alternating feet, low lunge that starts and ends in the crouch, state labels): bones / floor / mirror for every wake state, monotonic rise, rolls turn about the right axis, wake-attack tip = hit-volume centre, a fighter not facing the opponent, state labels). `src/pace` (3 tests): empty stats are zero, rolling window / judder / clamp counts, tick saturation.
 
-Category counts add up: 28 + 16 + 7 + 9 + 9 + 8 + 8 + 8 + 2 + 10 + 19 + 19 + 35 + 54 + 9 + 35 + 26 = 302, plus 51 uncategorized = 353 (the `atk` selector is a cross-cut of 42 combat tests, not an extra category).
+Category counts add up: 28 + 16 + 7 + 9 + 9 + 8 + 8 + 8 + 2 + 10 + 19 + 19 + 35 + 54 + 9 + 35 + 26 + 16 + 8 + 10 + 7 + 9 + 10 + 21 = 383, plus 51 uncategorized = 434 (ADR 0014 added 60 tests, ADR 0015 added 21) (the `atk` selector is a cross-cut of 42 combat tests, not an extra category).
 
 ### 11.3 Invariants checked per frame (`check_invariants`)
 
@@ -401,7 +450,7 @@ For each check tick the box and mark the feel: `ok / too slow / too fast / wrong
 
 5. [ ] **Crouch delay**
    - Keys: Hold `S` for 1 s, then release.
-   - You should see: `Neutral` for 7 frames, then `Crouch`; on release `Rising` for 8 frames, then `Neutral`. Judge: is ducking too late?
+   - You should see: `Neutral` for 7 frames, then `Crouch`; on release of a 1 s crouch `Rising` for 7 frames (a crouch shorter than 11 posture frames goes straight to `Neutral`), then `Neutral`. Judge: is ducking too late?
    - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
 6. [ ] **Short Down tap never crouches**
@@ -619,6 +668,16 @@ Press `3` (or `2`, `4`, `5`; Shift = P2) to put the target on the floor; it stay
 8. [ ] Roll forward (double tap) toward P2 standing close: the second roll stops at the 0.90 m pushbox (or is dropped). Roll back at the wall: ends there.
 9. [ ] Tech rolls (`U`, `J`, `a` at the landing) never repeat even with the key held.
 
+### 12.M Smooth transitions (ADR 0015, section 21; F5 label ON)
+
+1. [ ] **Hold Up to hop**: hold `u` through three hops: a new hop starts every 30 f (about 0.5 s), no Neutral blink between them.
+2. [ ] **Land, then tap**: land from a jump and tap `f,f`, `b,b` or `u,u` during the 4 landing frames: the dash / backdash / sidestep starts at the end of the landing, not lost.
+3. [ ] **Guard, then dash**: `b` (Guard), then `f,f` before it ends: Dash_F starts on Guard frame 4.
+4. [ ] **Run, release, attack**: hold `f` in a Run, press `1` and release `f` together: the attack starts on the same step.
+5. [ ] **Rising, jump**: release a full crouch and press `u`: the jump starts at once (Pre_Jump) with no Neutral blink.
+6. [ ] **Roll ends with `d` held**: after a roll the fighter goes straight to Crouch; with `f` held it walks one step later (no special shortcut).
+7. [ ] **Back-turned `b`**: the 11 f turn is still not cancellable (by design).
+
 ## 13. Tunable constants
 
 Tell the engineer "raise X". After changing a sim constant run `make test` and `make framedata`; the golden hash changes only if behaviour on the golden script changes.
@@ -680,12 +739,24 @@ Tell the engineer "raise X". After changing a sim constant run `make test` and `
 | `CROUCH_WALK_SPEED` | 0.030 m/f | `src/sim/fighter.odin:89` | Faster crouch walk |
 | `CROUCH_DASH_FRAMES` / `CROUCH_DASH_SPEED` | 14 f / 0.090 m/f | `src/sim/fighter.odin:90-91` | Longer, farther crouch dash |
 | `CROUCH_DASH_WINDOW` | 12 f (f press to d/f) | `src/sim/fighter.odin:92` | A slower motion still dashes (max 14: the ring is 16 f) |
+| `BT_ENTER_DOT` / `BT_EXIT_DOT` | cos 122 deg = -0.5299 / cos 118 deg = -0.4695 (strict `<` to enter, strict `>` to leave) | `src/sim/fighter.odin:95-96` | Wider / narrower dead band around the 120 deg rule |
+| `BT_WALK_SPEED` | 0.030 m/f | `src/sim/fighter.odin:97` | Faster back-turned walk away |
+| `BT_TURN_FRAMES` / `BT_TURN_COS` / `BT_TURN_SIN` | 11 f / cos 18 deg / sin 18 deg | `src/sim/fighter.odin:98-100` | Slower turn (change the per-frame angle with the length: 10 frames x 18 deg covers 180 deg) |
+| `LANDING_FRAMES` | 4 f | `src/sim/fighter.odin:101` | Longer landing recovery after every jump |
+| `FULL_CROUCH_FRAMES` | 11 f (Tekken 8 sources, unverified) | `src/sim/fighter.odin:102` | Releasing a crouch opens the WS window only after a longer crouch |
+| `WS_WINDOW_FRAMES` (= `RISING_FRAMES`) | 7 f | `src/sim/fighter.odin:103` (alias at `:28`) | Longer rise window after a full crouch |
+| `SIDEWALK_EASE_FRAMES` | 6 f | `src/sim/fighter.odin:104` | Longer ease-out when a held Sidewalk is released |
+| `CROUCH_DASH_CHAIN_FRAME` | 6 | `src/sim/fighter.odin:105` | A Crouch_Dash can chain / cancel later |
+| `GUARD_CANCEL_FRAME` | 4 (of `GUARD_FRAMES` 8) | `src/sim/fighter.odin:107` | Guard takes the buffered movement taps later (4 = from the half) |
+| `LANDING_REJUMP_FROM` | 1 | `src/sim/fighter.odin:108` | A held Up waits longer before the next hop (hop cycle = this + 3 + 26) |
+| `SMOOTH_ROWS` / `SMOOTH_REJUMP` / `SMOOTH_RUN` / `SMOOTH_RECOVER` | `#config` true | `src/sim/fighter.odin:110-113` | Ablation switches for the ADR 0015 differential proof (`-define:SMOOTH_X=false` = old behaviour); never turn off in the game |
+| `LEGACY_ROWS` | 31 | `src/sim/cancel.odin:92` | Rows before it are the old table; rows after it are the 18 `(buf)` rows |
 | `WR_GRACE_FRAMES` | 6 (counter only decrements) | `src/sim/fighter.odin:27` | Reserved for Phase 2 |
 | `HIST_LEN` | 16 f input ring | `src/sim/fighter.odin:48` | Longer look-back (hashed layout changes) |
 | `START_X` | 2.0 m (start separation 4.0 m) | `src/sim/fighter.odin:36` | Fighters start farther apart |
 | `WALL_TOL` | 1/1024 m | `src/sim/fighter.odin:32` | Looser wall overlap convergence (documented bound 1/256 m) |
 | `TECH_ROLL_DISTANCE` | 0.9 m | `src/sim/fighter.odin:70` | Wider tech roll |
-| `KD_STAY_AFTER_ROLL` | 1 (marker value, not a tuning knob) | `src/sim/fighter.odin:94` | marks a post-roll `Wake_Stand` |
+| `KD_STAY_AFTER_ROLL` | 1 (marker value, not a tuning knob) | `src/sim/fighter.odin:114` | marks a post-roll `Wake_Stand` |
 
 Combat constants (attack table, hit/hurt bands, buffer, pushback) live in [combat.md](combat.md) section 7.
 
@@ -722,6 +793,10 @@ All dated 2026-12-22 (one working day), ordered by session.
 | 23 | Quickstand (user, 2026-12-23; ADR 0012): `u` in the 7 f `Kd_Bounce` window skips lying and rises in 12 f with no roll; tech buttons and `b` win on the same frame | `u` there did nothing |
 | 24 | Tap rules summary (decisions 10, 13, 14): `u` tap = jump, `u,u` = sidestep (12 f, late cancel); `d,d` = sidestep; crouch release arms no tap; the first press of u,u / d,d must be a quick tap (<= 6 f); crouch walk `d/f` instant, `d/b` crouch block never moves, crouch dash `f, n, d, d/f` | - |
 | 25 | Tests moved to the top-level `tests/` folder (user, 2026-12-23: "separate the logic from the tests"); `src/sim/testing.odin` / `src/anim/testing.odin` re-export the few private internals; no gameplay change, golden hashes unchanged | tests beside the code in `src/` |
+| 26 | Back-turned stance, landing, crouch-rise window, wall slide, sidewalk ease-out, crouch-dash chain (ADR 0014, user 2026-12-23, details section 22): behind = opponent beyond 120 deg of the facing with a 122 / 118 deg hysteresis; a back-turned fighter cannot guard (reverses "no behind-the-back rules"); `Landing` 4 f after every jump (held `u` re-jumps after it: hop cycle 29 -> 33 f); Rising (7 f) only after a FULL crouch (11 f), a partial crouch goes straight to the held keys; Sidestep / Sidewalk slide along the wall; Crouch_Dash cancels from f6 | Rising after every crouch release (8 f); jump touchdown -> Neutral / Pre_Jump; "no hits-from-behind rules yet" |
+| 27 | Ease out when a held Sidewalk is released (user 2026-12-23: "when I release just make it slower not faster"): 6 f linear ramp to zero, never a lockout; the double-tap Sidestep and the Sidewalk start speed are unchanged | stop dead on release |
+
+| 28 | Smooth, fast, compatible transitions (ADR 0015, user 2026-12-23: "smooth, fast, compatible transitions", the last non-attack item): one end-of-recovery helper `recover_free` (the old `recover_held` is gone), 18 buffered recovery rows (look-back shared with the 6 f cancel buffer), Guard cancellable from frame 4, held Up cancels Landing from frame 1 (hop cycle 30 f), Run release runs the Neutral rules the same step; the wake / knockdown chain and Bt_Turn stay lockouts (ADR 0010; the face must finish turning); audit tool `tools/transitions` | 33 f hop cycle, Landing / Guard / Backdash / Dash_F / Rising dropped taps |
 
 ## 15. What we did so far
 
@@ -743,6 +818,8 @@ All dated 2026-12-22 (one working day), ordered by session.
 13c. **Wakeup pass + facing** (2026-12-23, ADR 0010 and 0011): 13 new states, `WAKE_RULES`, tech rolls, wake attacks (ahead of schedule), rig poses + F5 labels, keys 4 / 5; facing no longer tracks (golden hashes changed, differential proof in ADR 0011). Tests: 288 sim, 26 anim, 3 pace.
 13d. **Crouch movement + roll chaining** (2026-12-23, ADR 0012): `Crouch_Walk` (`d/f`), `Crouch_Dash` (`f, n, d, d/f`), tap-to-roll and double-tap-for-two rolls on the ground (`ROLL_CHAIN_MAX` 2, no new field: `kd_stay` ordinal + `hold_age` queue marker), rig poses + F5 labels, 26 `roll` + 26 `crouch` tests (new files `sim_suite_roll_test.odin`, `sim_suite_crouch_test.odin`), 3 rig tests, both goldens changed with differential proof (ADR 0012). Section 19, 20.
 13e. **Tests moved and docs pass** (2026-12-23): all tests live in `tests/{sim,pace,anim}` ([tests.md](tests.md)), test support wrappers in `src/*/testing.odin`, no gameplay change (353 / 3 / 29 tests, same names, golden hashes unchanged); docs re-synced with the code.
+13f. **Back-turned pass** (2026-12-23, ADR 0014): see section 22 and section 23.
+13g. **Smooth transitions** (2026-12-23, ADR 0015): the audit tool, the buffered recovery rows, one recovery helper, the `trans` tests; section 21. **The non-attack movement set is complete.**
 14. **Next**: play-test movement (section 12) and blocking (combat.md section 8); then per-character moves (JSON), counter-hit/launchers, round logic.
 
 ## 16. Blocking and hit levels
@@ -950,6 +1027,258 @@ Kick buttons win over the direction when pressed in the same chord (the directio
 - **Removed on 2026-12-23 (user)**: hold-to-keep-rolling (the 4-roll chain by holding), `f,f` / `b,b` roll starts, the 8 f pending of plain `u` / `d` on the ground (plain `u` = Wake_Stand, plain `d` = Wake_Crouch), the 7 f hold start of `f` / `b`, the foreground side roll on plain `d`.
 - **Checked per frame**: invariant "roll state has kd_stay in 1 .. ROLL_CHAIN_MAX", `hold_age` in 0 .. 32.
 
-## 21. Last non-attack movement item: smooth, fast, compatible transitions
+## 21. Smooth, fast, compatible transitions (BUILT, ADR 0015)
 
-Queued, and deliberately the LAST non-attack movement item (user, 2026-12-23): every movement state already exists, so the final pass makes every transition between them smooth and fast (no dead frames, no rough edges, competitive feel) and compatible with every other state. Full spec: [movement-next.md](movement-next.md), last section. Not built.
+The last non-attack movement item (user, 2026-12-23: "smooth, fast, compatible transitions"). Every movement state existed already; this pass makes the hand-over between any two of them as short as the rules allow and provable. Decisions: [ADR 0015](../decisions/0015-smooth-transitions.md). The generated matrix of every state x every input class (P1 and P2) is [transitions.md](transitions.md) (`make transitions`); the tests are the category `trans` (section 11.2).
+
+### 21.1 Rules as built
+
+1. **No dead Neutral frame.** Every timed recovery ends through ONE helper, `recover_free(f, c, jump, landing)` (`src/sim/states_ground.odin`): the held keys on the last frame pick the state directly (`u` Pre_Jump, `d/b` Crouch_Block, `b` Guard, `d` Crouch, else Neutral) and the ground rules run the same step. Users: Landing, Wake_Stand / Wake_Crouch / roll / tech-roll / wake-kick ends, Quick_Stand, Bt_Turn; Backdash, Dash_F and the sidesteps end in Neutral inside `update` and the ground rules run the same step (update-then-control). A `Run` that ends on a released key also runs the Neutral ground rules the same step (a buffered attack no longer loses a step). Held `f` no longer shortcuts to Walk_F after Landing (it did only there, now every end behaves the same; `f` is read by the ground rules one step later like everywhere else).
+2. **One look-back per input class.** Attacks `ATTACK_BUFFER_FRAMES` 4, cancel-table rows `CANCEL_BUFFER_FRAMES` 6; the movement edges (taps, crouch motion, jump press) SHARE the 6 f cancel buffer (decision to confirm, 21.4). A consumed input never fires twice (`consume_inputs`, tests `trans_happy_guard_cancels_from_its_window_and_only_once`, `trans_happy_buffered_rows_have_the_cancel_look_back`).
+3. **Cancel windows instead of hard lockouts where Tekken allows it.** 18 buffered recovery rows were appended to `CANCEL_TABLE` (names end in `(buf)`; the 31 older rows are `LEGACY_ROWS`): Landing (at its end) and Guard (from `GUARD_CANCEL_FRAME` = 4) take `u` / `d` Sidestep, `f,f` Dash_F, `b,b` Backdash, the crouch motion and a fresh `u` press; Backdash (at its end) takes `f,f`, the crouch motion and `u`; Dash_F (at its end) takes the crouch motion and `u`; Rising takes `u` from frame 0. A held `u` (no fresh edge) cancels Landing from `LANDING_REJUMP_FROM` = 1.
+4. **Lockouts that stay (each with its reason):** Attack and the stuns (combat reaction, by design); the knockdown / wake chain, rolls and tech rolls (ADR 0010: the chain must play in full; the 8 f tech invulnerability commits the roll); `Bt_Turn` (the face must finish turning, 11 f); `Pre_Jump` / `Jump` (takeoff commits the arc); `Backdash` first 7 f and `Dash_F` first 4 f (the committed hop). The per-state numbers are in the generated table (21.6).
+5. **No stuck state, no flicker.** `trans_happy_every_state_has_a_finite_exit` drives every state under idle and every constant key mask for 700 steps; `trans_happy_no_dead_frame_and_no_flicker_for_any_state_and_input` walks the matrix.
+6. **Unchanged by the smoothing:** facing per state (facing.md), hurt volumes, invulnerability, the 0.90 m pushbox (section 22.1 / 16 / 6). Only timing of the hand-over moved.
+
+### 21.2 Audit findings (before the fix, from the first run of `tools/transitions` on the pre-ADR-0015 tree)
+
+- **1 automatic flag:** DEAD FRAME `Run(1) > Neutral(1) > Attack(1)` (a buffered attack lost a step when the run key was released, because Run is not "walking" in the attack rule). No STUCK, FLICKER or ASYMMETRY flag; P1 / P2 mirrored exactly in every cell.
+- **Matrix gaps (tapped edges lost inside a lockout):** Landing 3 of 8 edge classes (held `u` cost a 33 f hop cycle), Guard 7 (a hard 8 f lockout with no cancel row), Backdash 6, Dash_F 3, Rising 2, Pre_Jump 4, Crouch_Dash 2, Sidestep and Quick_Back_Roll some. After the pass: Guard 0, Landing 0, Rising 0, Jump 0, Crouch_Dash 0, Backdash 1 (`b,b`), Dash_F 1 (`f,f`), Pre_Jump 1. The chain states, Attack, the stuns and Bt_Turn stay at 3-8 by design (21.1 rule 4).
+- **Two helpers** (`recover_held`, now removed, and `recover_free`) behaved differently (`recover_held`'s `d` Crouch and `f` Walk_F shortcuts existed only after Landing). Merged.
+- **`Back_Hold` framedata rows** (Rising > Guard) were reported "n/a"; now verified (`make framedata`: 0 FAIL).
+
+### 21.3 What each reviewed item got
+
+| Item | Decision |
+| --- | --- |
+| (a) held-Up hop cycle after Landing (33 f) | A held `u` with no fresh edge cancels Landing from frame 1: hop cycle **30 f** (29 f before Landing existed). A FRESH `u` press during Landing is a buffered normal 8 f hop at the landing end; `u,u` in Landing is a Sidestep. |
+| (b) crouch-dash chaining quirk | Kept and documented: an `f` press on Crouch_Dash frames 6-10 pairs with the dash's own `d/f` and becomes Dash_F (`test_cdchain_happy_an_f_press_in_frames_6_to_10_is_the_ff_dash_not_the_motion`). |
+| (c) Rising > Guard needs `b` held 2 f | Confirmed: `b` gives Guard with latency 1 and no Neutral frame; `b,b` still backdashes (`trans_happy_rising_guard_and_backdash_have_no_dead_frame`). |
+| (d) Back_Hold framedata row | Verified by the tool (the row shifts its verification window by 1). |
+| (e) 1 f latency budget | Every free state (Neutral, walks, crouches) starts its next state on the press step or 1 f later. The remaining latency over 1 f on a state start is by design: the crouch pending 8 f, the jump takeoff 8 or 3 f, `b` from Rising 1 f. |
+
+### 21.4 Rules I decided that you should confirm
+
+1. Movement edges share the 6 f cancel buffer (not a separate 4).
+2. Guard is cancellable from frame 4 of 8 by taps (`GUARD_CANCEL_FRAME`); held keys still wait for the end. The wake / knockdown chain stays a full lockout (ADR 0010); Bt_Turn stays a lockout.
+3. Held `d` after any wake move enters Crouch at once; `f` no longer shortcuts to Walk_F.
+4. Quick_Back_Roll still ends in Guard.
+5. Attacks are not buffered out of Guard or Rising (attack changes are out of scope).
+6. Golden hashes moved (g900 and combat; KBD unchanged) with a per-frame proof, see ADR 0015.
+
+### 21.5 Compatibility checklist (every state)
+
+(a) entry, (b) exits (timeout target and cancel rows), (c) buffered inputs and look-back, (d) invulnerability, (e) facing rule (facing.md), (f) hurt volume and whether it blocks (stand 1.8 m, crouch 1.0 m, floor 0.3 m), (g) lockout and why, (h) rig pose function (`src/anim/states*.odin`) and the F5 label. A new or changed state is only done when its row is filled.
+
+| State | (a) entry | (b) exits | (c) buffered inputs | (d) invuln | (e) facing | (f) hurt volume / blocks | (g) lockout and why | (h) rig pose; F5 label |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Neutral | no input; end of every timed state | any key (walk, crouch, jump, dash taps, buttons) | attack 4 f, cancel rows 6 f | - | kept (snap only while moving) | stand 1.8 m; no block | none | `neutral_spec`; NEUTRAL |
+| Walk_F | `f` held | release -> Neutral; taps | as Neutral | - | snaps to the opponent | stand 1.8 m; no block | none | `fwd_gait_spec`; WALK F |
+| Walk_B | `b` held | release -> Neutral; Guard rows | as Neutral | - | kept | stand 1.8 m; blocks High / Mid | none | `fwd_gait_spec` back; WALK B |
+| Sidestep | `u,u` / `d,d`, chain press | 18 f -> held key or Neutral; Sidewalk | chain press 6 f | - | snaps (orbit) | stand 1.8 m; no block | 5 f (documented in 10.4) | `side_gait_spec`; SIDESTEP |
+| Sidewalk | Sidestep end with the key held | release: 6 f ease (never a lockout); any other key at once | - | - | snaps (orbit) | stand 1.8 m; no block | none | `side_gait_spec`; SIDEWALK |
+| Dash_F | `f,f` | 14 f -> `recover_free`; rows: Sidestep, Guard (`b`; the first `b` guards, so `b,b` is not a Dash_F exit) | buffered at the end: crouch motion, `u` jump (6 f); `f,f` lost | - | snaps | stand 1.8 m; no block | 4 f (rows after it) | `fwd_gait_spec` DASH; DASH F |
+| Run | `f,f` held through dash frame 12, dist > 2.5 m | release -> Neutral and the ground rules run the SAME step (attack buffer fires); dist <= 1.2 m -> Walk_F | attack 4 f | - | snaps | stand 1.8 m; no block | none | `fwd_gait_spec` RUN; RUN |
+| Backdash | `b,b` | 18 f -> `recover_free` | buffered at the end: `f,f` Dash_F, crouch motion, `u` jump; `b,b` lost | - | kept | stand 1.8 m; no block | 7 f (committed hop) | `backdash_spec`; BACKDASH |
+| Crouch | `d` held 8 f (pending) or from a crouch state | release -> Rising (full) / Neutral (partial) | as Neutral | - | kept | crouch 1.0 m; blocks nothing (Crouch_Block does) | none | `crouch_spec`; CROUCH |
+| Pre_Jump | `u` (8 f), `u/f` `u/b` (3 f), re-jump (3 f) | -> Jump | `u` held decides the direction at entry; taps lost (1 edge) | - | kept then locked at takeoff | stand 1.8 m; no block | 1 f (takeoff commit) | `pre_jump_spec`; PRE JUMP |
+| Jump | end of Pre_Jump | touchdown -> Landing | none (airborne) | - | locked in the air | stand 1.8 m lifted by y; no block | whole flight (26 f), not hit-interrupted | `jump_spec`; JUMP |
+| Crouch_Block | `d/b` | release -> Rising / Guard / Crouch | as Crouch | - | kept | crouch 1.0 m; blocks Low (High whiffs) | none | `crouch_spec(true)`; CROUCH BLOCK |
+| Rising | release of a full crouch (WS window) | 7 f -> Neutral; rows: Dash_F, Backdash, Sidestep, Crouch_Block, Guard (`b` held 2 f), Crouch, jump `u` | 6 f cancel look-back, `u` jump buffered (0) | - | kept | stand 1.8 m; no block | none (cancellable from 0) | lerp crouch -> neutral; RISING |
+| Guard | cancel target (Quick_Back_Roll, Rising, DF), `b` from a crouch release | 8 f -> `recover_free`; cancel rows from frame 4 (`GUARD_CANCEL_FRAME`) | taps (sidestep, dash, backdash, crouch motion, `u` jump) buffered 6 f, fire from frame 4 | - | kept | stand 1.8 m; blocks High / Mid | 3 f then cancellable | `guard_spec`; GUARD |
+| Attack | buttons 1..4 (4 f buffer) | length of the move -> Neutral | none (attack scope, out of this pass) | - | locked at the start | stand 1.8 m (+ the move's hit volume); no block | whole move | `attack_spec`; ATTACK n |
+| Hit_Stun | an unblocked hit | `stun_len` -> Neutral | none | - | kept | stand 1.8 m; no block | whole stun (reaction, by design) | `hit_stun_spec`; HIT STUN |
+| Block_Stun | a blocked hit | `stun_len` -> held key (Walk_B / Crouch_Block) | none | - | kept | stand 1.8 m / crouch 1.0 m; keeps the blocking stance | whole stun (by design) | `block_stun_spec`; BLOCK STUN |
+| Air_Hit | knockdown hit or `force_knockdown` | touchdown -> Kd_Bounce | none | - | locked | stand 1.8 m lifted by y; no block | whole arc (ADR 0010 chain) | `air_hit_spec`; launched |
+| Kd_Bounce | end of Air_Hit | 7 f -> grounded; tech buttons / `b` / `u` cancel in the window | tech buttons read live | - | kept | floor 0.3 m | none for the tech inputs; else 7 f | `kd_bounce_spec`; bounce (tech window) |
+| FUFA | end of Kd_Bounce | 60 f (real hit) -> Wake_Stand; wake inputs (roll, kick, `d`) | wake inputs read while lying | - | kept | floor 0.3 m | none for the wake inputs | `lying_spec`; lying face up, head toward opponent |
+| FDFT | as FUFA | as FUFA | as FUFA | - | kept | floor 0.3 m | as FUFA | `lying_spec`; lying face down, head away |
+| FUFT | as FUFA | as FUFA | as FUFA | - | kept | floor 0.3 m | as FUFA | `lying_spec`; lying face up, head away |
+| FDFA | as FUFA | as FUFA | as FUFA | - | kept | floor 0.3 m | as FUFA | `lying_spec`; lying face down, head toward opponent |
+| Wake_Stand | plain wake from a grounded state; end of a roll | 16 f -> `recover_free` | none (ADR 0010 lockout) | - | kept | stand 1.8 m | 16 f chain lockout (ADR 0010) | `wake_stand_spec`; stand up |
+| Wake_Crouch | `d` / `d/b` while lying | 16 f -> `recover_free` (d held = Crouch at once) | none (lockout) | - | kept | crouch 1.0 m | 16 f chain lockout | `wake_crouch_spec`; rise to crouch |
+| Roll_F | `f` while lying | 24 f -> Wake_Stand; a queued 2nd tap chains | tap watch (`hold_age` marker) | - | kept | floor 0.3 m | chain lockout (taps queued) | `roll_spec`; ROLL forward |
+| Roll_B | `b` while lying | 24 f -> Wake_Stand; chain | tap watch | - | kept | floor 0.3 m | chain lockout | `roll_spec`; ROLL back |
+| Side_Roll_L | `1` / `u` while lying | 22 f -> Wake_Stand; chain | tap watch | - | kept | floor 0.3 m | chain lockout | `roll_spec`; SIDE ROLL background |
+| Side_Roll_R | `d+1` while lying | 22 f -> Wake_Stand; chain | tap watch | - | kept | floor 0.3 m | chain lockout | `roll_spec`; SIDE ROLL foreground |
+| Wake_Backdash | `b` tap then `b` held 7 f | 26 f -> `recover_free` | none | - | kept | floor 0.3 m then stand 1.8 m | chain lockout | `wake_backdash_spec`; kip-up + backdash |
+| Tech_Roll_L | `1 2` in the Kd_Bounce window | 17 f -> `recover_free` | none | 8 f invulnerable (`TECH_INVULN_FRAMES`) | kept | floor 0.3 m; invulnerable first 8 f | 17 f (invulnerable roll commits) | `roll_spec`; TECH ROLL background |
+| Tech_Roll_R | `3 4` in the window | 17 f -> `recover_free` | none | 8 f invulnerable | kept | floor 0.3 m; invulnerable first 8 f | 17 f | `roll_spec`; TECH ROLL foreground |
+| Quick_Back_Roll | `b` in the window | 17 f -> Guard (`b` is the roll key) | none | 8 f invulnerable | kept | floor 0.3 m; invulnerable first 8 f | 17 f | `roll_spec`; TECH quick back roll |
+| Wake_Low_Kick | `3` while lying | 39 f -> `recover_free` | none | - | kept (move locks it) | floor 0.3 m to stand 1.8 m; no block | whole move (attack scope) | `wake_attack_spec`; wake LOW kick (sweep) |
+| Wake_Mid_Kick | `4` while lying | 41 f -> `recover_free` | none | - | kept | floor 0.3 m to stand 1.8 m | whole move | `wake_attack_spec`; wake MID kick |
+| Toe_Kick | `d+3/4` (FUFA / FUFT) | 28 f -> `recover_free` | none | - | kept | floor 0.3 m | whole move | `wake_attack_spec`; TOE kick (low) |
+| Spring_Kick | `b/f+3+4` (FUFA / FDFT) | 28 f -> `recover_free` | none | - | kept | floor 0.3 m to stand 1.8 m | whole move | `wake_attack_spec`; SPRING kick (mid) |
+| Crouch_Walk | `d/f` held | release -> Crouch / Neutral | as Crouch | - | snaps | crouch 1.0 m; plain Crouch for blocking | none | `crouch_walk_spec`; CROUCH WALK (d/f) |
+| Crouch_Dash | `f, n, d, d/f` (12 f) | 14 f -> Rising / `recover_free`; chain rows from frame 6 | buffered 6 f; an `f` press on frames 6-10 pairs with its own `d/f` and becomes Dash_F (documented) | - | snaps | crouch 1.0 m; no block | 5 f then the chain rows | `crouch_dash_spec`; CROUCH DASH (f,n,d,d/f) |
+| Quick_Stand | `u` in the Kd_Bounce window | 12 f -> `recover_free` | none | - | kept | stand 1.8 m | 12 f chain lockout | `quick_stand_spec`; QUICKSTAND |
+| Roll_FL | `u/f` while lying | 24 f -> Wake_Stand; chain | tap watch | - | kept | floor 0.3 m | chain lockout | `roll_spec`; DIAGONAL ROLL forward-background |
+| Roll_FR | `d/f` while lying | 24 f -> Wake_Stand; chain | tap watch | - | kept | floor 0.3 m | chain lockout | `roll_spec`; DIAGONAL ROLL forward-foreground |
+| Bt_Neutral | `bt_gate` when the opponent is beyond 122 deg | `b` Bt_Turn, `f` Bt_Walk_Away, `d` Bt_Crouch, `u,u` / `d,d` Sidestep, auto exit under 118 deg | edge taps read live; no 6 f rows | - | kept (never snapped) | stand 1.8 m; cannot block | none | `bt_neutral_spec`; BACK TURNED (cannot guard) |
+| Bt_Walk_Away | `f` while back-turned | release -> Bt_Neutral | as Bt_Neutral | - | kept | stand 1.8 m; cannot block | none | `bt_neutral_spec` + gait; BACK TURNED walk away (f) |
+| Bt_Turn | `b` while back-turned | 11 f -> `recover_free` before the exact facing is applied | none | - | rotates 18 deg / f, exact at the end | stand 1.8 m; cannot block | 11 f lockout: the face must finish turning (documented, ADR 0015) | `bt_turn_spec`; BACK TURNED turning (b) |
+| Bt_Crouch | `d` while back-turned | release -> Bt_Neutral; auto exit -> Crouch | as Bt_Neutral | - | kept | crouch 1.0 m; cannot block | none | `bt_neutral_spec` crouched; BACK TURNED crouch (d) |
+| Landing | every jump touchdown | 4 f -> `recover_free`; held `u` hops from frame 1; rows at the end | taps buffered 6 f (u,u Sidestep, f,f, b,b, crouch motion, fresh `u` = normal hop at the end) | - | kept | stand 1.8 m; no block | 3 f then cancellable by the held `u` / rows | `landing_spec`; LANDING |
+
+### 21.6 Generated transition summary
+
+<!-- transitions:start -->
+> **Generated by `make transitions` from the real sim (`tools/transitions/main.odin`). Do not edit between the markers.**
+> Regenerate after any change to `src/sim/` states, constants or rules. Full matrix: [transitions.md](transitions.md).
+
+#### Per-state summary (idle duration, lockout, lost taps)
+
+Duration = steps in the state under its baseline input (`-` = leaves only when the held key changes / stable idle). Lockout = steps after the entry step before ANY input class is accepted on its press step (0 = free state). Edge taps lost = of the 8 EDGE classes (`u`, `u/f`, `u/b`, `u,u`, `d,d`, `f,f`, `b,b`, `f,n,d,d/f`) the ones a timed state does not remember at all (no look-back before its first eligible frame) when they are pressed inside the lockout (the buffer gap that ADR 0015 closes for the free movement states; the knockdown / wake chain and the committed turn keep it by design). Lost taps (all) = every class that reacts only while HELD or never (walking and crouching read the held key, so most of these are by design; attacks have their own 4 f buffer).
+
+| State | Duration | Exits to | Lockout | Edge taps lost | Lost taps (all) | Release of the held key |
+| --- | --- | --- | --- | --- | --- | --- |
+| Neutral | - | - | 0 f | 0 | 1 | n/a |
+| Walk_F | - | - | 0 f | 0 | 0 | Neutral (L0) |
+| Walk_B | - | - | 0 f | 0 | 0 | Neutral (L0) |
+| Sidestep | 18 f | Neutral | 5 f | 0 | 15 | n/a |
+| Sidewalk | - | - | 0 f | 0 | 0 | Neutral (L5) |
+| Dash_F | 14 f | Neutral | 4 f | 1 | 13 | n/a |
+| Run | 12 f | Walk_F | 0 f | 0 | 1 | Neutral (L0) |
+| Backdash | 18 f | Neutral | 7 f | 1 | 19 | n/a |
+| Crouch | - | - | 0 f | 0 | 0 | Neutral (L0) |
+| Pre_Jump | 8 f | Jump | 1 f | 1 | 20 | n/a |
+| Jump | 26 f | Landing | 0 f | 0 | 19 | n/a |
+| Crouch_Block | - | - | 0 f | 0 | 0 | Neutral (L0) |
+| Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
+| Guard | 8 f | Neutral | 3 f | 0 | 13 | n/a |
+| Attack | 25 f | Neutral | 24 f | 8 | 21 | n/a |
+| Hit_Stun | 24 f | Neutral | 23 f | 8 | 21 | n/a |
+| Block_Stun | 17 f | Walk_B | 16 f | 2 | 2 | Neutral (L16) |
+| Air_Hit | 23 f | Kd_Bounce | 21 f | 5 | 21 | n/a |
+| Kd_Bounce | 7 f | FUFT | 0 f | 2 | 5 | n/a |
+| FUFA | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |
+| FDFT | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |
+| FUFT | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |
+| FDFA | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |
+| Wake_Stand | 16 f | Neutral | 15 f | 3 | 21 | n/a |
+| Wake_Crouch | 16 f | Neutral | 15 f | 6 | 21 | n/a |
+| Roll_F | 24 f | Wake_Stand | 39 f | 1 | 15 | n/a |
+| Roll_B | 24 f | Wake_Stand | 39 f | 3 | 17 | n/a |
+| Side_Roll_L | 22 f | Wake_Stand | 37 f | 3 | 15 | n/a |
+| Side_Roll_R | 22 f | Wake_Stand | 37 f | 3 | 21 | n/a |
+| Wake_Backdash | 26 f | Neutral | 25 f | 6 | 21 | n/a |
+| Tech_Roll_L | 17 f | Neutral | 16 f | 6 | 21 | n/a |
+| Tech_Roll_R | 17 f | Neutral | 16 f | 6 | 21 | n/a |
+| Quick_Back_Roll | 17 f | Guard | 16 f | 0 | 21 | n/a |
+| Wake_Low_Kick | 39 f | Neutral | 38 f | 6 | 21 | n/a |
+| Wake_Mid_Kick | 41 f | Neutral | 40 f | 6 | 21 | n/a |
+| Toe_Kick | 28 f | Neutral | 27 f | 6 | 21 | n/a |
+| Spring_Kick | 28 f | Neutral | 27 f | 6 | 21 | n/a |
+| Crouch_Walk | - | - | 0 f | 0 | 0 | Neutral (L0) |
+| Crouch_Dash | 14 f | Rising | 5 f | 0 | 13 | n/a |
+| Quick_Stand | 12 f | Neutral | 11 f | 3 | 21 | n/a |
+| Roll_FL | 24 f | Wake_Stand | 39 f | 3 | 21 | n/a |
+| Roll_FR | 24 f | Wake_Stand | 39 f | 2 | 20 | n/a |
+| Bt_Neutral | - | - | 0 f | 0 | 0 | n/a |
+| Bt_Walk_Away | - | - | 0 f | 0 | 0 | Bt_Neutral (L0) |
+| Bt_Turn | 11 f | Neutral | 10 f | 6 | 21 | n/a |
+| Bt_Crouch | - | - | 0 f | 0 | 0 | Bt_Neutral (L0) |
+| Landing | 4 f | Neutral | 3 f | 0 | 5 | n/a |
+
+#### Findings (flags)
+
+No DEAD FRAME, FLICKER, STUCK, ASYMMETRY or RECIPE flags.
+
+<!-- transitions:end -->
+
+### 21.7 Tests
+
+Category `trans` (21 tests, `tests/sim/sim_suite_trans_test.odin`): finite exit for every state, no dead frame / flicker over the whole matrix, the shared recovery helper, held-Up hop, fresh-Up buffered hop, `u,u` in Landing, Guard cancel once, Dash / Backdash buffers, the 6 f look-back, Run release attack, Rising Guard / Backdash, Bt_Turn lockout, P1 / P2 mirror and rollback inside every transition (sync), poison (corrupt buffers), zero (same spot), chaos fuzz reaches every state, fuzz invariants at scale, one helper in the source, and the generated matrix covers every state with no flags. Ablation switches `SMOOTH_ROWS` / `SMOOTH_REJUMP` / `SMOOTH_RUN` / `SMOOTH_RECOVER` (`-define:SMOOTH_X=false`) restore the old behaviour for the differential hash proofs.
+
+### 21.8 Open numbers
+
+`GUARD_CANCEL_FRAME` 4, `LANDING_REJUMP_FROM` 1, `GUARD_FRAMES` 8 (placeholder), the shared 6 f buffer, whether Rising (7 f) and the wake chain become cancellable earlier.
+
+
+## 22. Back-turned, landing, full crouch + rise window, wall slide, sidewalk ease-out, crouch-dash chain (ADR 0014)
+
+Built 2026-12-23 ([ADR 0014](../decisions/0014-back-turned-landing-rise-wall-slide.md); the spec history is section 23). Numbers: section 13; frame data: section 10 (generated); tests: categories `bt land rise wall cdchain ease` (section 11.2). P1 / P2 are symmetric everywhere.
+
+### 22.1 Back-turned stance (`Bt_Neutral`, `Bt_Walk_Away`, `Bt_Turn`, `Bt_Crouch`)
+
+- **Rule:** `dot(face, direction to the opponent)` in 16.16. An idle fighter (`Neutral`, `Walk_B`, `Guard`; crouched: `Crouch`, `Crouch_Block`) becomes back-turned when the dot is STRICTLY below `BT_ENTER_DOT` (cos 122 deg = -0.5299) and a back-turned one leaves the stance when it is STRICTLY above `BT_EXIT_DOT` (cos 118 deg = -0.4695). The 4 deg band is the hysteresis around the 120 deg rule: an opponent oscillating across exactly 120 deg never makes anyone flicker (`test_bt_happy_oscillation_across_the_120_degree_edge_never_flickers`). `bt_gate` (`src/sim/states_back.odin`) runs last in `update_fighter`, also after a cancel. Zero direction / zero or garbage face: nothing is judged (no NaN, the state stays).
+- **Only idle states with a kept facing** are gated: not Jump, Pre_Jump, Landing, Rising, rolls, stun, knockdown, attacks. Walk_F / Crouch_Walk / dashes / Run / Crouch_Dash snap the face to the opponent, so they are never back-turned.
+- **Auto exit never snaps the face:** `Bt_Neutral`, `Bt_Walk_Away` -> `Neutral`; `Bt_Crouch` -> `Crouch` (the crouch-posture counter rides through).
+- **Controls inside the stance (f / b are relative to the FACING here):**
+
+| Input | Result |
+| --- | --- |
+| nothing | `Bt_Neutral` (cannot Guard or Crouch_Block) |
+| `f` (along the facing, away from the opponent) | `Bt_Walk_Away` at 0.030 m/f, stays back-turned |
+| `b` (toward the opponent) | `Bt_Turn` 11 f: the face rotates 18 deg per frame (shortest way), then the held keys pick the next state through `recover_free` (b = Guard, d/b = Crouch_Block, d = Crouch, else Neutral) BEFORE the exact new facing is applied: a held `b` guards the new front, never walks forward or eats a hit, 0 dead frames |
+| `d` | `Bt_Crouch` at once (no 8 f pending); release -> `Bt_Neutral` |
+| `u,u` / `d,d` | Sidestep along the orbit tangent (the same `u` = +z axis as everywhere); the facing is KEPT while back-turned (see 22.7), afterwards the fighter is back-turned again |
+| `u` alone, attack buttons | nothing (no jump, no attack out of the stance) |
+
+- **Blocking (combat.md 16.2 / ADR 0006 amendment):** a back-turned fighter is in none of the guard states, so every level hits it; Absolute is unchanged. A High still passes over `Bt_Crouch` by geometry. Hurt volumes: `Bt_Neutral` / `Bt_Walk_Away` / `Bt_Turn` standing, `Bt_Crouch` crouch.
+- Compatibility checklist (section 21.5): (a) entry from Neutral / Walk_B / Guard (standing) and Crouch / Crouch_Block (crouched); (b) exits: opponent in front, `b` turn, sidestep taps, d; (c) no buffered inputs; (d) no invulnerability; (e) facing kept (turn rotates); (f) standing / crouch cylinder, cannot block; (g) Bt_Turn is a 11 f lockout (committed turn); (h) pose `bt_*_spec`, F5 labels `BACK TURNED ...`.
+
+### 22.2 Landing
+
+Every jump touchdown (plain, `u/f`, `u/b`, re-jump hops) enters `Landing` for `LANDING_FRAMES` = 4. The last frame runs the shared end-of-recovery helper `recover_free`: `u` held = Pre_Jump (3 f re-jump), d/b = Crouch_Block, b = Guard, d = Crouch, else Neutral; since ADR 0015 a held `u` with no fresh edge cancels the landing from frame 1 (hop cycle 30 f), and buffered taps fire through the `(buf)` rows (21.1) (the ground rules run the same step). Taps pressed during the landing are buffered 6 f by the `(buf)` rows (a fresh `u` = a normal hop at the end, `u,u` = Sidestep). The late-cancel rule (second `u` on gaps 9..12 snaps a hop back into a Sidestep) is untouched: it leaves Jump through the interrupt table before touchdown. Compatibility: (a) from Jump only; (b) timeout via `recover_free`; (c) held keys on the last frame; (d) none; (e) facing kept (locked in the air, kept after); (f) standing cylinder, no block; (g) 4 f lockout (landing cost); (h) `landing_spec`, label `LANDING`.
+
+### 22.3 Full crouch and the crouch-rise (WS) window
+
+- **Counter:** `Fighter.hold_age` counts the frames of the crouch POSTURE (`Crouch`, `Crouch_Block`, `Crouch_Walk`, `Crouch_Dash`, `Bt_Crouch`; capped at 32; no new hashed field). It starts at 1 on the first posture frame, rides through every posture -> posture change (d / d/b toggles, Crouch_Dash chains) and is zeroed by the transition into any non-posture state (Landing, Dash_F, Backdash, Rising, a 1 f release ...). `is_full_crouch(f)` = in the posture with 11 or more frames (`FULL_CROUCH_FRAMES`).
+- **Release of `d` / `d/b` / `d/f`:** `b` held -> `Guard` at once (full or partial); full crouch -> `Rising` (the WS window, `WS_WINDOW_FRAMES` 7); partial crouch (10 f or fewer) -> no window: Neutral with the ground rules run the same step (f held = Walk_F, a jump press jumps). 10 posture frames = partial, 11 = full (`test_rise_happy_exactly_11_posture_frames_open_the_window`).
+- **Cancels out of Rising** (CANCEL_TABLE, first eligible row wins): `f,f` Dash_F, `b,b` Backdash, `u,u` / `d,d` Sidestep, then `d/b` Crouch_Block, `b` Guard (`Back_Hold`: b held on this and the previous frame, so a `b,b` tap is not eaten by Guard; latency 1 f), `d` Crouch. Nothing pressed: timeout to Neutral.
+- Compatibility: (a) from the crouch posture after 11 f; (b) timeout Neutral + the rows above; (c) 6 f cancel buffer; (d) none; (e) facing kept; (f) standing cylinder, no block; (g) 7 f lockout except the rows; (h) existing `Rising` pose / label.
+
+### 22.4 Wall slide
+
+A Sidestep / Sidewalk step that ends outside `ARENA_RADIUS` keeps only the tangential part of its velocity (the outward component along the radial normal is removed), the endpoint is re-projected onto the arena circle (chord overshoot) and then the normal pushbox + `WALL_ITERS` solver runs, so 0.90 m is still respected. The normal is only computed when the point is outside the arena (never zero). `wall_slide` in `src/sim/push.odin`; only Sidestep and Sidewalk use it (rolls keep the old radial clamp).
+
+### 22.5 Crouch-dash chain
+
+From `CROUCH_DASH_CHAIN_FRAME` (6) a Crouch_Dash cancels through six appended CANCEL_TABLE rows, priority in this order: `CD>CrouchDash` (the full motion f, n, d, d/f again, parsed from the history ring by `crouch_dash_input_at` with `need_live`), `CD>Dash_F` (f,f), `CD>Sidestep U/D` (u,u / d,d), `CD>CrouchBlock` (d/b), `CD>Guard` (b). A chain restarts the dash at frame 0 (the 6 f window counts from the new dash), keeps realign-facing and the 0.90 m pushbox, and consumes the history (`consume_inputs`) so one motion cannot fire twice. A motion that completes while the dash is still locked (frames 0..5) is buffered (6 f) and chains on frame 6. **Rule to confirm:** a plain `f` press on dash frames 6..10 pairs with the `d/f` press that started the dash in the f,f tracker (10 f window) and is the Dash_F cancel, so a motion whose `f` lands there becomes a Dash_F (`test_cdchain_happy_an_f_press_in_frames_6_to_10_is_the_ff_dash_not_the_motion`).
+
+### 22.6 Sidewalk ease-out
+
+Releasing the held `u` / `d` of a Sidewalk does not stop dead: the orbit speed ramps linearly from 5/6 of the walking speed to 0 over `SIDEWALK_EASE_FRAMES` (6) in the same direction (`hold_age` counts the ease frames 1 .. 6 in Sidewalk; 0 = held). Total travel 2.5 x 0.030 m. It is never a lockout: on any other input the ease ends the same step (a fresh `u` / `d` press re-sidesteps through the chain grace, `b` = Guard, everything else through the ground rules, attack buffer included); holding the key again resumes the walk. Not applied to the double-tap Sidestep (18 f, 1.0 m) or its expiry without a held key. Wall slide and pushbox apply during the ease.
+
+### 22.7 Decisions to confirm (not fixed by the spec)
+
+1. Inside the stance f / b follow the facing (f walks away from the opponent, b turns toward it); u,u / d,d use the orbit tangent, not the perpendicular of the facing.
+2. A back-turned sidestepper keeps its facing until the opponent is back inside 118 deg, then the normal mover snap applies (`realign_facing`); non-back-turned sidesteppers are unchanged.
+3. Attacks and jumps are not available from the back-turned states (nothing in the spec).
+4. Superseded by ADR 0015: Landing buffers taps (21.1); a held `u` re-jumps from landing frame 1 (hop cycle 30 f, was 33 f).
+5. `Crouch_Dash` counts as crouch posture (a dash plus d held reaches a full crouch, so releasing it rises through the window).
+6. `Rising>Guard` needs `b` held two frames (so `b,b` still backdashes from the window); the generic cancel-row tests skip that one row (dedicated test).
+7. Ease-out ends in Neutral (arms the chain grace), `b` during the ease = Guard.
+
+## 23. History of the queued movement spec and review notes
+
+This section keeps what used to be the separate spec page `movement-next.md` (deleted once every item was built; the as-built rules are sections 21 and 22).
+
+**Decisions (user, 2026-12-23):**
+
+1. All four items were wanted, in this order: back-turned stance, landing recovery, crouch-rise buffer + wall slide, crouch-dash chaining. Item 7 (smooth, fast, compatible transitions) was queued as the LAST non-attack item.
+2. **Behind = the opponent is more than 120 degrees from the fighter's facing** (front 240 degrees stays normal, so an ordinary sidestep never flips anyone to back-turned). Built as the 122 / 118 deg hysteresis (section 22.1).
+3. Back-turned **reverses the earlier "no behind-the-back rules yet" decision** (facing.md): a back-turned fighter cannot guard.
+4. Sidewalk ease-out (added during the build): releasing a held Sidewalk eases the orbit speed to zero over 6 f (section 22.6). The hysteresis constants cos 122 / cos 118 replaced the idea of `BT_HYST`.
+5. Smooth transitions: "all movement state transitions should be smooth, not rough, smooth and FAST so competitive play is good; transitions into other states must be compatible with the other states; this is the last non-attack movement item" (section 21).
+
+**Items and where they were built:**
+
+| # | Item | Built in |
+| --- | --- | --- |
+| 1 | Back-turned stance (`Bt_Neutral`, `Bt_Walk_Away`, `Bt_Turn`, `Bt_Crouch`) | 22.1, ADR 0014 |
+| 2 | Landing recovery (`Landing`, `LANDING_FRAMES`) | 22.2, 21 |
+| 3 | Crouch-rise buffer (`Rising` window, `WS_WINDOW_FRAMES`) | 22.3 |
+| 4 | Wall slide | 22.4 |
+| 5 | Crouch-dash chaining | 22.5 |
+| 6 | Full crouch (11 f, `FULL_CROUCH_FRAMES`) and quickstand | 22.3, ADR 0012 (Quick_Stand) |
+| 7 | Smooth transitions | 21, ADR 0015 |
+
+Already built before this pass (not redone): directional jumps, arena clamp, roll-end `d` held = Crouch, `Rising`, `Crouch_Walk` / `Crouch_Dash`, quickstand, diagonal rolls. Still Phase 2 (user scope list): Heat dash / engage, side switching and throw-break swaps, wall splat / carry, character stances, taunts and ki-charge.
+
+**Review notes kept from the spec review (all applied):** the full-crouch counter does not reset when toggling between Crouch and Crouch_Block (only when leaving the crouch posture); from a partial crouch, `d/b` -> `b` goes straight to Guard with no dead frame; the 120 degree back-turned boundary has a tiny hysteresis (strictly greater to enter, smaller to exit) and sync / chaos tests oscillate right on it so nobody flickers between `Bt_Neutral` and `Neutral`.
+
+**Verification asked for every item:** `check_invariants` (y / vy = 0 for grounded states, within arena, 0.90 m pushbox), happy / sad / poison / zero / sync / chaos tests for each item, a golden-hash diff with proof (ADR 0014 and ADR 0015), `make test`, `make framedata`, `make transitions`, all test categories, fuzz, game runs, smoke.
+
+**Spec text of item 7 (kept for the record):** the matrix of every `Fighter_State` x every input class with target, kind (cancels / buffers / ignores), latency and the DEAD FRAME / FLICKER / STUCK / ASYMMETRY flags is generated by `tools/transitions` (21.6, [transitions.md](transitions.md)); the rules 7.3 are section 21.1; the acceptance 7.4 is section 21.7; the compatibility checklist 7.5 is section 21.5; the open numbers 7.6 are section 21.8.

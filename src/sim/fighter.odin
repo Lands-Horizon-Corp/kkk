@@ -25,7 +25,7 @@ DASH_RUN_CHECK_FRAME :: 12 // dash frame where a held 2nd press is evaluated ONC
 RUN_MIN_DIST :: FIXED_ONE * 5 / 2 // 2.5: Run only if farther than this at the check
 RUN_STOP_DIST :: FIXED_ONE * 12 / 10 // 1.2: Run auto-exits at/below this
 WR_GRACE_FRAMES :: 6 // counter set on Run auto-exit; decrements, no rule reads it yet (Phase 2)
-RISING_FRAMES :: 8 // Crouch/Crouch_Block release -> Rising -> Neutral
+RISING_FRAMES :: WS_WINDOW_FRAMES // release of a FULL crouch -> Rising (the WS window) -> Neutral
 VERT_PENDING_DOWN :: 8 // first Down press from standing: crouch starts only after Down held this long
 PUSHBOX_RADIUS :: FIXED_ONE * 45 / 100 // 0.45 (0.90 m apart)
 PUSHBOX_MIN_DIST :: PUSHBOX_RADIUS * 2
@@ -91,6 +91,26 @@ CROUCH_DASH_FRAMES :: 14
 CROUCH_DASH_SPEED :: FIXED_ONE * 90 / 1000 // 0.090 m/frame, a low forward slide (dash_f is 0.108)
 CROUCH_DASH_WINDOW :: 12 // f, n, d, d/f: from the f press to the d/f frame, at most this many frames
 QUICK_STAND_FRAMES :: 12 // Quick_Stand (u in the tech window): shorter than WAKE_STAND_FRAMES (16)
+// ---- Back-turned stance, landing, crouch-rise window, crouch-dash chain (ADR 0014): placeholders, all tunable. ----
+BT_ENTER_DOT :: Fixed(-34728) // cos 122 deg (16.16): an idle fighter turns back-turned when dot(face, toward opponent) is strictly below this
+BT_EXIT_DOT :: Fixed(-30767) // cos 118 deg: a back-turned fighter leaves the stance when the dot is strictly above this (the 4 deg band is the hysteresis around the 120 deg rule)
+BT_WALK_SPEED :: FIXED_ONE * 30 / 1000 // 0.030 m/frame, Bt_Walk_Away along the facing (walk_b is 0.035)
+BT_TURN_FRAMES :: 11 // Bt_Turn length (10-12); the face rotates BT_TURN_STEP per frame and is exact on the last one
+BT_TURN_COS :: 62328 // cos 18 deg (16.16): the face turns 18 deg per frame (10 frames cover 180 deg)
+BT_TURN_SIN :: 20252 // sin 18 deg
+LANDING_FRAMES :: 4 // Landing after every jump (3-5), then recover_free
+FULL_CROUCH_FRAMES :: 11 // posture time of a FULL crouch (Tekken 8 sources say 11 f, unverified); counted in Fighter.hold_age
+WS_WINDOW_FRAMES :: 7 // the rise window after releasing a full crouch (Rising)
+SIDEWALK_EASE_FRAMES :: 6 // releasing a held Sidewalk ramps the orbit speed linearly to zero over this many frames (never a lockout)
+CROUCH_DASH_CHAIN_FRAME :: 6 // a Crouch_Dash can be cancelled (chain / dash / sidestep / guard) from this frame
+// ---- Smooth transitions (ADR 0015): placeholders, all tunable. ----
+GUARD_CANCEL_FRAME :: 4 // Guard (GUARD_FRAMES 8) is cancellable from this frame by the buffered movement rows (taps, crouch dash, jump)
+LANDING_REJUMP_FROM :: 1 // a held Up cancels Landing into the next Pre_Jump from this frame (hop spam keeps its pace)
+// Ablation switches for the differential proofs (ADR 0015): `-define:SMOOTH_X=false` restores the pre-ADR-0015 behaviour of that change.
+SMOOTH_ROWS :: #config(SMOOTH_ROWS, true) // the buffered recovery rows at the end of CANCEL_TABLE
+SMOOTH_REJUMP :: #config(SMOOTH_REJUMP, true) // held Up cancels Landing from LANDING_REJUMP_FROM
+SMOOTH_RUN :: #config(SMOOTH_RUN, true) // a Run that ends on a released key runs the Neutral ground rules the same step
+SMOOTH_RECOVER :: #config(SMOOTH_RECOVER, true) // one end-of-recovery helper for every timed state (no f shortcut, d = Crouch everywhere)
 KD_STAY_AFTER_ROLL :: 1 // kd_stay value of a Wake_Stand that follows a roll (the rig rises from a crouch, not from lying)
 
 #assert(PREJUMP_FRAMES > 0)
@@ -142,6 +162,12 @@ Fighter_State :: enum i32 {
 	Quick_Stand, // u in the Kd_Bounce tech window (can_tech): QUICK_STAND_FRAMES rise with no roll, lockout, then recover_free
 	Roll_FL, // diagonal roll forward + background (u/f while lying): ROLL_FRAMES, then Wake_Stand
 	Roll_FR, // diagonal roll forward + foreground (d/f while lying)
+	// ---- back-turned stance and landing (ADR 0014). Appended: older state numbers do not move. ----
+	Bt_Neutral, // opponent more than ~120 deg from the facing: idle with the back turned, cannot guard
+	Bt_Walk_Away, // f while back-turned: slow walk along the facing, stays back-turned
+	Bt_Turn, // b while back-turned: BT_TURN_FRAMES rotating the face to the opponent, then recover_free
+	Bt_Crouch, // d while back-turned: crouch facing away, cannot crouch-block
+	Landing, // LANDING_FRAMES after a jump touches down, then recover_free
 }
 
 // Last tap direction for double-tap detection (Fighter.tap_dir).
@@ -164,7 +190,7 @@ Fighter :: struct {
 	vy:          Fixed, // vertical speed per frame (Jump only)
 	jump_d:      Vec2, // horizontal velocity locked at takeoff (Jump only)
 	wr_grace_frames: i32, // set on Run auto-exit; decrements; Phase 2 while-running window
-	hold_age:    i32, // frames the 2nd press of a double-tap has been held (0 = not tracking); on Roll_F / Roll_B: > 0 = a 2nd tap queued one more roll
+	hold_age:    i32, // frames the 2nd press of a double-tap has been held (0 = not tracking); in the crouch posture states = frames in the posture (full crouch); in Sidewalk 0 = held, > 0 = frames since release (ease-out); on Roll_F / Roll_B: > 0 = a 2nd tap queued one more roll
 	prejump_len: i32, // takeoff delay chosen at the Up press (PREJUMP_FRAMES or PREJUMP_DIAG_FRAMES)
 	side_chain:  i32, // grace counter armed on leaving Sidestep/Sidewalk; >0 = chain active
 	down_held:   i32, // consecutive frames Down held, capped at VERT_PENDING_DOWN

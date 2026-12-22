@@ -17,6 +17,8 @@ Cancel_Input :: enum u8 {
 	Press_U_F, // single Up press edge made while forward was held (Dash_F with f held = Run candidate)
 	Press_D_F, // single Down press edge made while forward was held
 	Back_Raw, // raw back press edge: wins over a still-held forward (SOCD ignored); Run stop
+	Crouch_Motion, // f, n, d, d/f completed inside the buffer window and not consumed (Crouch_Dash chain)
+	Back_Hold, // back press edge in the buffer AND back held on this frame and the one before: a b,b tap is not a guard (Rising)
 }
 
 Cancel_Row :: struct {
@@ -52,7 +54,42 @@ CANCEL_TABLE :: [?]Cancel_Row {
 	// appended last: same source as the DF rows above (they keep priority), indices of older rows unchanged
 	{"DF(f held)>Sidestep U", .Dash_F, 5, .Sidestep, .Press_U_F},
 	{"DF(f held)>Sidestep D", .Dash_F, 5, .Sidestep, .Press_D_F},
+	// rise window of a full crouch (ADR 0014): taps (rows above) win, then d/b, b, d
+	{"Rising>CrouchBlock", .Rising, 0, .Crouch_Block, .Down_Back},
+	{"Rising>Guard", .Rising, 0, .Guard, .Back_Hold},
+	{"Rising>Crouch", .Rising, 0, .Crouch, .Press_D},
+	// Crouch_Dash chain (ADR 0014), from CROUCH_DASH_CHAIN_FRAME: the motion again, then f,f / u,u / d,d, then d/b and b
+	{"CD>CrouchDash", .Crouch_Dash, CROUCH_DASH_CHAIN_FRAME, .Crouch_Dash, .Crouch_Motion},
+	{"CD>Dash_F", .Crouch_Dash, CROUCH_DASH_CHAIN_FRAME, .Dash_F, .Tap_F},
+	{"CD>Sidestep U", .Crouch_Dash, CROUCH_DASH_CHAIN_FRAME, .Sidestep, .Tap_U},
+	{"CD>Sidestep D", .Crouch_Dash, CROUCH_DASH_CHAIN_FRAME, .Sidestep, .Tap_D},
+	{"CD>CrouchBlock", .Crouch_Dash, CROUCH_DASH_CHAIN_FRAME, .Crouch_Block, .Down_Back},
+	{"CD>Guard", .Crouch_Dash, CROUCH_DASH_CHAIN_FRAME, .Guard, .Back_Press},
+	// ---- buffered recovery rows (ADR 0015): from the frame a timed state hands over (or, for Guard / Rising, earlier) the
+	// movement edges pressed up to CANCEL_BUFFER_FRAMES before it fire at once: u,u / d,d Sidestep, f,f Dash_F, b,b Backdash,
+	// f,n,d,d/f Crouch_Dash, and a single u press (jump). Only the free movement states have them (Landing, Guard, Backdash,
+	// Dash_F, Rising); the knockdown / wake chain stays a lockout without cancel rows (ADR 0010, test wake_happy_no_cancel_row...). ----
+	{"Landing>Sidestep U (buf)", .Landing, LANDING_FRAMES, .Sidestep, .Tap_U},
+	{"Landing>Sidestep D (buf)", .Landing, LANDING_FRAMES, .Sidestep, .Tap_D},
+	{"Landing>Dash_F (buf)", .Landing, LANDING_FRAMES, .Dash_F, .Tap_F},
+	{"Landing>Backdash (buf)", .Landing, LANDING_FRAMES, .Backdash, .Tap_B},
+	{"Landing>CrouchDash (buf)", .Landing, LANDING_FRAMES, .Crouch_Dash, .Crouch_Motion},
+	{"Landing>Jump (buf)", .Landing, LANDING_FRAMES, .Pre_Jump, .Press_U},
+	{"Guard>Sidestep U (buf)", .Guard, GUARD_CANCEL_FRAME, .Sidestep, .Tap_U},
+	{"Guard>Sidestep D (buf)", .Guard, GUARD_CANCEL_FRAME, .Sidestep, .Tap_D},
+	{"Guard>Dash_F (buf)", .Guard, GUARD_CANCEL_FRAME, .Dash_F, .Tap_F},
+	{"Guard>Backdash (buf)", .Guard, GUARD_CANCEL_FRAME, .Backdash, .Tap_B},
+	{"Guard>CrouchDash (buf)", .Guard, GUARD_CANCEL_FRAME, .Crouch_Dash, .Crouch_Motion},
+	{"Guard>Jump (buf)", .Guard, GUARD_CANCEL_FRAME, .Pre_Jump, .Press_U},
+	{"Backdash>Dash_F (buf)", .Backdash, BACKDASH_FRAMES, .Dash_F, .Tap_F},
+	{"Backdash>CrouchDash (buf)", .Backdash, BACKDASH_FRAMES, .Crouch_Dash, .Crouch_Motion},
+	{"Backdash>Jump (buf)", .Backdash, BACKDASH_FRAMES, .Pre_Jump, .Press_U},
+	{"Dash_F>CrouchDash (buf)", .Dash_F, DASH_FRAMES, .Crouch_Dash, .Crouch_Motion},
+	{"Dash_F>Jump (buf)", .Dash_F, DASH_FRAMES, .Pre_Jump, .Press_U},
+	{"Rising>Jump (buf)", .Rising, 0, .Pre_Jump, .Press_U},
 }
+
+LEGACY_ROWS :: 31 // rows before ADR 0015; SMOOTH_ROWS = false stops the table there
 
 @(private)
 cancel_input_ok :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps, c: Cancel_Input) -> bool {
@@ -79,6 +116,10 @@ cancel_input_ok :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps, c: Can
 		return buffered_press_fwd(f, idx, .Down)
 	case .Back_Raw:
 		return buffered_raw_back(f, idx)
+	case .Crouch_Motion:
+		return buffered_crouch_dash(f, idx)
+	case .Back_Hold:
+		return buffered_press(f, idx, .Back) && held_for(f, idx, .Back, 2)
 	}
 	return false
 }
@@ -88,13 +129,20 @@ cancel_input_ok :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps, c: Can
 try_cancel :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps) -> bool {
 	rows := CANCEL_TABLE
 	for row, i in rows {
+		if !SMOOTH_ROWS && i >= LEGACY_ROWS {break}
 		if f.state != row.from || f.state_frame < row.from_frame {continue}
 		if !cancel_input_ok(f, idx, taps, row.input) {continue}
-		f.hold_age = 0 // Sidestep / Dash_F re-arm it in their enter hooks
+		if !is_crouch_posture(f.state) {
+			f.hold_age = 0 // Sidestep / Dash_F re-arm it in their enter hooks; the crouch-posture counter rides through posture -> posture cancels
+		}
 		if row.to == .Sidestep {
 			f.side_dir = (row.input == .Tap_U || row.input == .Press_U || row.input == .Press_U_F) ? 1 : -1
 		}
 		enter_state(f, row.to)
+		if row.to == .Pre_Jump { // a buffered jump press: the same takeoff delay a press on the ground would get
+			d := read_dirs(idx, hist_input(f, 0))
+			f.prejump_len = (d.fwd || d.back) ? PREJUMP_DIAG_FRAMES : PREJUMP_FRAMES
+		}
 		consume_inputs(f)
 		f.last_cancel = i32(i + 1)
 		f.cancel_n = f.hist_n

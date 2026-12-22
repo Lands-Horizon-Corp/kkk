@@ -62,16 +62,17 @@ STEP_STAGES :: [?]string{"read_input", "cancel_table", "interrupt_table", "state
 //   5   interrupt table   (inline cancels; the step continues)
 //   6   state.update      (timers / physics of the CURRENT state)
 //   7   state.control     (input decisions of the state update left behind; ground rule list)
+//   8   bt_gate           (idle states <-> back-turned states, hysteresis; runs after a cancel too)
 @(private)
 update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: Fixed, toward: Vec2) {
 	c := read_step_input(f, idx, inp, dist)
 	c.toward = toward
-	if try_cancel(f, idx, c.taps) {
-		return
+	if !try_cancel(f, idx, c.taps) {
+		try_interrupt(f, &c)
+		run_update(f, &c)
+		run_control(f, &c)
 	}
-	try_interrupt(f, &c)
-	run_update(f, &c)
-	run_control(f, &c)
+	bt_gate(f, &c)
 }
 
 // Hostile / corrupted state (bad snapshot, bad packet, memory damage) is clamped back into the documented
@@ -92,6 +93,9 @@ sanitize :: proc "contextless" (f: ^Fighter) {
 	f.side_chain = clamp(f.side_chain, 0, SIDEWAYS_CHAIN_FRAMES + 1)
 	f.down_held = clamp(f.down_held, 0, VERT_PENDING_DOWN)
 	f.wr_grace_frames = clamp(f.wr_grace_frames, 0, WR_GRACE_FRAMES)
+	if is_crouch_posture(f.state) && f.hold_age == 0 {
+		f.hold_age = 1 // hostile / hand-built crouch with no counter: start counting
+	}
 	f.side_dir = clamp(f.side_dir, -1, 1)
 	if f.hist_n < 0 || f.hist_n > HIST_N_CAP {
 		f.hist_n = 0
@@ -147,6 +151,9 @@ step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 		p := vec2_add(old[i], d)
 		if orbit {
 			p = orbit_project(old[i], old[1 - i], p)
+			if f.state == .Sidestep || f.state == .Sidewalk {
+				p = wall_slide(old[i], p)
+			}
 		}
 		np[i] = p
 	}

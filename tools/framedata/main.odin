@@ -147,7 +147,7 @@ row_press :: proc(c: sim.Cancel_Input) -> (inp: Input, double: bool) {
 		return {.Up}, true
 	case .Tap_D:
 		return {.Down}, true
-	case .Back_Press, .Back_Raw:
+	case .Back_Press, .Back_Raw, .Back_Hold:
 		return {.Left}, false
 	case .Down_Back:
 		return {.Down, .Left}, false
@@ -159,6 +159,8 @@ row_press :: proc(c: sim.Cancel_Input) -> (inp: Input, double: bool) {
 		return {.Up, .Right}, false
 	case .Press_D_F:
 		return {.Down, .Right}, false
+	case .Crouch_Motion:
+		return {.Down, .Right}, false // the last frame of f, n, d, d/f (row_fires adds the earlier frames)
 	}
 	return {}, false
 }
@@ -187,6 +189,10 @@ input_name :: proc(c: sim.Cancel_Input) -> string {
 		return "d (single, f held)"
 	case .Back_Raw:
 		return "b (press, f may be held)"
+	case .Crouch_Motion:
+		return "f,n,d,d/f"
+	case .Back_Hold:
+		return "b (held 2 f)"
 	}
 	return "?"
 }
@@ -205,7 +211,20 @@ row_fires :: proc(row: sim.Cancel_Row, early: int) -> bool {
 	fired_at := -1
 	for k in 1 ..= CANCEL_E + 2 {
 		inp: Input
-		if k == last || (dbl && k == last - 2) {inp = pinp}
+		if row.input == .Crouch_Motion {
+			switch k - last {
+			case 0:
+				inp = pinp
+			case -1:
+				inp = {.Down}
+			case -3:
+				inp = {.Right}
+			}
+		} else if row.input == .Back_Hold {
+			if k >= last - 1 {inp = pinp} // b held on this frame and the one before: down from the frame before `last` on
+		} else if k == last || (dbl && k == last - 2) {
+			inp = pinp
+		}
 		sim.step(&s, {inp, {}})
 		if fired_at < 0 && s.fighters[0].state == row.to && s.fighters[0].last_cancel != 0 {fired_at = k}
 	}
@@ -240,7 +259,11 @@ main :: proc() {
 	out("| TAP_MAX_FRAMES | %d f |\n", sim.TAP_MAX_FRAMES)
 	out("| UP_DOUBLETAP_WINDOW / VERT_PENDING_DOWN | %d / %d f |\n", sim.UP_DOUBLETAP_WINDOW, sim.VERT_PENDING_DOWN)
 	out("| PREJUMP_FRAMES / PREJUMP_DIAG_FRAMES / RE_JUMP_FRAMES | %d / %d / %d f |\n", sim.PREJUMP_FRAMES, sim.PREJUMP_DIAG_FRAMES, sim.RE_JUMP_FRAMES)
-	out("| RISING_FRAMES / GUARD_FRAMES | %d / %d f |\n", sim.RISING_FRAMES, sim.GUARD_FRAMES)
+	out("| RISING_FRAMES (= WS_WINDOW_FRAMES) / GUARD_FRAMES | %d / %d f |\n", sim.RISING_FRAMES, sim.GUARD_FRAMES)
+	out("| LANDING_FRAMES / FULL_CROUCH_FRAMES | %d / %d f |\n", sim.LANDING_FRAMES, sim.FULL_CROUCH_FRAMES)
+	out("| BT_ENTER_DOT / BT_EXIT_DOT (cos 122 / cos 118 deg) | %.4f / %.4f |\n", fm(sim.BT_ENTER_DOT), fm(sim.BT_EXIT_DOT))
+	out("| BT_TURN_FRAMES / BT_WALK_SPEED | %d f / %.4f m/f |\n", sim.BT_TURN_FRAMES, fm(sim.BT_WALK_SPEED))
+	out("| SIDEWALK_EASE_FRAMES / CROUCH_DASH_CHAIN_FRAME | %d f / f%d |\n", sim.SIDEWALK_EASE_FRAMES, sim.CROUCH_DASH_CHAIN_FRAME)
 	out("| SIDEWAYS_CHAIN_FRAMES | %d f |\n", sim.SIDEWAYS_CHAIN_FRAMES)
 	out("| CANCEL_BUFFER_FRAMES / HIST_LEN | %d / %d f |\n", sim.CANCEL_BUFFER_FRAMES, sim.HIST_LEN)
 	out("| DASH_RUN_CHECK_FRAME / RUN_MIN_DIST / RUN_STOP_DIST | %d f / %.2f m / %.2f m |\n", sim.DASH_RUN_CHECK_FRAME, fm(sim.RUN_MIN_DIST), fm(sim.RUN_STOP_DIST))
@@ -553,10 +576,14 @@ main :: proc() {
 	out("| Pre_Jump (u) | %d | 0 | 0 | `u` from a free ground state | takeoff; 2nd `u` within it -> Sidestep |\n", pj_u.frames)
 	out("| Pre_Jump (u/f, u/b) | %d | 0 | 0 | `u` pressed with `f`/`b` already held | takeoff (no sidestep cancel) |\n", pj_f.frames)
 	out("| Pre_Jump (re-jump) | %d | 0 | 0 | landing with `u` still held | takeoff |\n", rejump.frames)
-	out("| Jump (u) | %d | up %.3f | - | after Pre_Jump | landing -> Neutral / re-jump |\n", jump_u.frames, jump_u.max_y)
+	out("| Jump (u) | %d | up %.3f | - | after Pre_Jump | landing -> Landing (then Neutral / re-jump) |\n", jump_u.frames, jump_u.max_y)
 	out("| Jump (u/f) | %d | fwd %.3f, up %.3f | %.4f | | |\n", jump_f.frames, jump_f.dx, jump_f.max_y, jump_f.dx / f64(jump_f.frames))
 	out("| Jump (u/b) | %d | back %.3f, up %.3f | %.4f | | |\n", jump_b.frames, jump_b.dx, jump_b.max_y, jump_b.dx / f64(jump_b.frames))
-	out("| Guard | %d | 0 | 0 | cancel rows only (b press) | timeout |\n\n", guard.frames)
+	out("| Guard | %d | 0 | 0 | cancel rows only (b press) | timeout |\n", guard.frames)
+	out("| Landing | %d | 0 | 0 | every jump touchdown | last frame: held keys pick Guard / Crouch_Block / Crouch / Walk_F / Pre_Jump / Neutral (no dead frame) |\n", sim.LANDING_FRAMES)
+	out("| Bt_Neutral / Bt_Walk_Away / Bt_Crouch | while back-turned | Bt_Walk_Away %.4f m/f along the facing | %.4f | opponent beyond 122 deg of the facing (idle / Walk_B / Guard / crouch) | opponent back inside 118 deg: Neutral / Crouch, no face snap |\n", fm(sim.BT_WALK_SPEED), fm(sim.BT_WALK_SPEED))
+	out("| Bt_Turn | %d | 0 | 0 | b while back-turned | rotates the face 18 deg / f, last frame: held keys (b = Guard) then the exact new facing |\n", sim.BT_TURN_FRAMES)
+	out("| Sidewalk ease-out | %d | %.3f m in total (speed ramps from 5/6 of the walking speed to 0) | | release of the held u / d | any other input leaves it the same frame (chain grace, Guard, ground rules) |\n\n", sim.SIDEWALK_EASE_FRAMES, fm(sim.SIDEWALK_SPEED) * 2.5)
 
 	out("### 10.3 Derived numbers\n\n")
 	out("| Quantity | Value |\n| --- | --- |\n")
@@ -569,7 +596,7 @@ main :: proc() {
 	out("| Walk_F / Walk_B per 60 f | %.2f / %.2f m |\n", walk_f.last_speed * 60, walk_b.last_speed * 60)
 	out("| Jump airtime / apex | %d f / %.3f m |\n", jump_u.frames, jump_u.max_y)
 	out("| Jump horizontal distance u / u,f / u,b | %.3f / %.3f / %.3f m |\n", jump_u.dx, jump_f.dx, jump_b.dx)
-	out("| Hop cycle (Up held) | %d f (= %d re-jump + %d air) |\n", hop_cycle, rejump.frames, jump_u.frames)
+	out("| Hop cycle (Up held) | %d f (= %d landing + %d re-jump + %d air) |\n", hop_cycle, sim.LANDING_FRAMES, rejump.frames, jump_u.frames)
 	out("| Pre-jump latency (press -> airborne, press frame = 0) | u: %d f, u/f u/b: %d f |\n", pj_u.frames, pj_f.frames)
 	out("| Crouch delay (press -> Crouch, press frame = 0) | d: %d f, d/b: %d f |\n", crouch_at, cb_at)
 	out("| Double-tap window, press-to-press (measured max gap) | f,f %d, b,b %d, u,u %d, d,d %d, crouch-release re-tap %d (0 = none: d after a crouch release never sidesteps) |\n", win_f, win_b, win_u, win_d, win_cr)
@@ -596,6 +623,8 @@ main :: proc() {
 			src_len, skipped = fmt.tprintf("%d", sim.DASH_FRAMES), fmt.tprintf("%d", sim.DASH_FRAMES - int(row.from_frame))
 		case .Rising:
 			src_len, skipped = fmt.tprintf("%d", sim.RISING_FRAMES), fmt.tprintf("%d", sim.RISING_FRAMES - int(row.from_frame))
+		case .Crouch_Dash:
+			src_len, skipped = fmt.tprintf("%d", sim.CROUCH_DASH_FRAMES), fmt.tprintf("%d", sim.CROUCH_DASH_FRAMES - int(row.from_frame))
 		case:
 			src_len, skipped = "open", "-"
 		}
@@ -609,12 +638,16 @@ main :: proc() {
 			target = fmt.tprintf("%d", sim.BACKDASH_FRAMES)
 		case .Guard:
 			target = fmt.tprintf("%d", sim.GUARD_FRAMES)
+		case .Crouch_Dash:
+			target = fmt.tprintf("%d", sim.CROUCH_DASH_FRAMES)
 		case:
 			target = "while held"
 		}
 		verified := "n/a"
 		if row.from != .Run && row.from != .Crouch && row.from != .Crouch_Block {
-			ok := row_fires(row, 0) && row_fires(row, sim.CANCEL_BUFFER_FRAMES) && !row_fires(row, sim.CANCEL_BUFFER_FRAMES + 3)
+			// Back_Hold needs b down on the frame before the eligible one too (latency 1), so its window is shifted by one
+			sh := row.input == .Back_Hold ? 1 : 0
+			ok := row_fires(row, 0) && row_fires(row, sim.CANCEL_BUFFER_FRAMES - sh) && !row_fires(row, sim.CANCEL_BUFFER_FRAMES + 3 - sh)
 			verified = ok ? "yes" : "FAIL"
 		}
 		out("| %d | %s | %v @ %d | %v | %s | %s | %s | %s | yes (%d f) | %s |\n", i + 1, row.name, row.from, row.from_frame, row.to, input_name(row.input), src_len, skipped, target, sim.CANCEL_BUFFER_FRAMES, verified)

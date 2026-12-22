@@ -126,6 +126,45 @@ crouch_spec :: proc "contextless" (low_guard: bool) -> (s: Spec) {
 	return
 }
 
+// Back-turned idle: relaxed, hands low and open, no guard (it cannot block).
+@(private)
+bt_neutral_spec :: proc "contextless" (sf: i32) -> Spec {
+	s := neutral_spec(sf)
+	s.lean_f = 0.02
+	set_hands(&s, [Side]V3{.L = {0.14, 0.17, -0.20}, .R = {0.12, -0.17, -0.20}})
+	return s
+}
+
+// Bt_Turn: a quick pivot, shoulders lead the hips (the whole figure is rotated by the sim facing, 18 deg per frame).
+@(private)
+bt_turn_spec :: proc "contextless" (sf: i32) -> Spec {
+	t := clamp(f32(sf) / f32(sim.BT_TURN_FRAMES), 0, 1)
+	k := math.sin(math.PI * t)
+	s := bt_neutral_spec(sf)
+	s.twist = 0.55 * k
+	s.pelvis.z = STAND_H - 0.04 * k
+	s.lean_f = 0.02 + 0.10 * k
+	set_hands(&s, lerp_hands(HAND_GUARD, [Side]V3{.L = {0.14, 0.17, -0.20}, .R = {0.12, -0.17, -0.20}}, 1 - t))
+	return s
+}
+
+@(private)
+lerp_hands :: proc "contextless" (a, b: [Side]V3, t: f32) -> [Side]V3 {
+	return {.L = lerp(a[.L], b[.L], t), .R = lerp(a[.R], b[.R], t)}
+}
+
+// Landing: knees absorb the touchdown, then the body comes back up over LANDING_FRAMES.
+@(private)
+landing_spec :: proc "contextless" (sf: i32) -> Spec {
+	t := clamp(f32(sf) / f32(sim.LANDING_FRAMES), 0, 1)
+	dip := 0.20 * (1 - smooth(t))
+	s := neutral_spec(sf)
+	s.pelvis.z = STAND_H - dip
+	s.lean_f = 0.06 + 1.2 * dip
+	set_hands(&s, HAND_GUARD)
+	return s
+}
+
 @(private)
 backdash_spec :: proc "contextless" (sf: i32) -> Spec {
 	return hop_spec(clamp(f32(sf) / sim.BACKDASH_FRAMES, 0, 1), sf)
@@ -440,6 +479,16 @@ build_spec :: proc "contextless" (f: ^sim.Fighter, who: int) -> Spec {
 		s = reach_ok(crouch_dash_spec(sf))
 	case .Quick_Stand:
 		s = quick_stand_spec(f, sf)
+	case .Bt_Neutral:
+		s = bt_neutral_spec(sf)
+	case .Bt_Walk_Away:
+		s = fwd_gait_spec(sf, WALK_B_GAIT, fx(sim.BT_WALK_SPEED), 0, 1, 0.80, 0.04, 0.03, -0.04, 5)
+	case .Bt_Turn:
+		s = bt_turn_spec(sf)
+	case .Bt_Crouch:
+		s = crouch_spec(false)
+	case .Landing:
+		s = landing_spec(sf)
 	}
 	return s
 }

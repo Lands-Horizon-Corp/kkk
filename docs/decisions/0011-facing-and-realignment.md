@@ -21,5 +21,8 @@
 - Existing tests edited: `test_air_facing_lock`, `test_block_facing_locked_during_attack` (the premise "idle fighters track" is gone), the three golden constants.
 - Behind-the-back hit rules stay backlog. A fighter that has not realigned is drawn looking away (the rig draws along `face`) and can still be hit (cylinder hurt volume).
 
+## Amendment (ADR 0014, 2026-12-23)
+The "no hits-from-behind rules" decision is reversed: a fighter whose facing is more than 120 degrees from the opponent is back-turned (4 new states) and cannot guard. A Sidestep / Sidewalk fighter that is back-turned (dot at or below `BT_EXIT_DOT`) keeps its facing instead of snapping every step; every other realign rule is unchanged.
+
 ## Update (docs pass 2026-12-23)
-`realign_facing` also snaps for `Crouch_Walk` and `Crouch_Dash` (ADR 0012). Back-turned rules (the "no hits-from-behind rules" decision) are queued to be reversed: [movement-next.md](../systems/movement-next.md).
+`realign_facing` also snaps for `Crouch_Walk` and `Crouch_Dash` (ADR 0012). Back-turned rules (the "no hits-from-behind rules" decision) were reversed by [ADR 0014](0014-back-turned-landing-rise-wall-slide.md) ([movement.md](../systems/movement.md) section 22.1).

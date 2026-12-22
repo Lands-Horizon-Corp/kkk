@@ -7,7 +7,7 @@ import "core:fmt"
 import "core:log"
 import "core:testing"
 
-GOLDEN_KBD_HASH: u64 : 0xbc59aded461c65df // (layout change only: Fighter 156 -> 164 B, kd_orient + kd_stay; this script has no attack bits; old 0xa918e557069d6d7f) kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
+GOLDEN_KBD_HASH: u64 : 0x6626591fe40ec77 // ADR 0015: UNCHANGED (per-frame dump identical to the pre-ADR-0015 tree with all four switches on). ADR 0014: every field except the new crouch-posture counter (hold_age counts the posture frames now) is identical for all frames of the script (per-frame diff vs the pre-ADR-0014 tree with hold_age zeroed in the crouch states: 0 differing lines), so only the hash value changes. Old 0xbc59aded461c65df. (layout change only: Fighter 156 -> 164 B, kd_orient + kd_stay; this script has no attack bits; old 0xa918e557069d6d7f) kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
 
 @(test)
 test_smoke_init_spawn :: proc(t: ^testing.T) {
@@ -65,14 +65,16 @@ test_smoke_every_state_reachable :: proc(t: ^testing.T) {
 	sg(&scripts[.Crouch_Dash], {}, 2)
 	sg(&scripts[.Crouch_Dash], KD, 2)
 	sg(&scripts[.Crouch_Dash], Input{.Down, .Right}, 3)
-	sg(&scripts[.Rising], KD, 12)
+	sg(&scripts[.Rising], KD, 24) // a FULL crouch (11 posture frames) opens the window
 	sg(&scripts[.Rising], {}, 2)
 	e := pre_dash(&scripts[.Guard])
 	sg_at(&scripts[.Guard], e + 5, BACK)
 	sg(&scripts[.Guard], {}, 3)
 	sg(&scripts[.Attack], {.B1}, 3)
+	sg(&scripts[.Landing], KU, 40)
 	for st in Fighter_State {
 		if st == .Hit_Stun || st == .Block_Stun || is_knockdown_state(st) {continue} // need an opponent: see test_block_* / test_kd_* reachability
+		if st == .Bt_Neutral || st == .Bt_Walk_Away || st == .Bt_Turn || st == .Bt_Crouch {continue} // need the opponent behind the fighter: test_bt_*
 		tr: Tr
 		sc := scripts[st]
 		_ = su_exec(&sc, &tr)

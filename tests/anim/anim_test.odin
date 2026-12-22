@@ -54,7 +54,7 @@ rnd_unit :: proc(r: ^Rnd) -> f32 {
 rand_fighter :: proc(r: ^Rnd) -> sim.Fighter {
 	states := [?]sim.Fighter_State {
 		.Neutral, .Walk_F, .Walk_B, .Sidestep, .Sidewalk, .Dash_F, .Run, .Backdash, .Crouch, .Pre_Jump, .Jump,
-		.Crouch_Block, .Rising, .Guard, .Attack, .Hit_Stun, .Block_Stun, .Crouch_Walk, .Crouch_Dash,
+		.Crouch_Block, .Rising, .Guard, .Attack, .Hit_Stun, .Block_Stun, .Crouch_Walk, .Crouch_Dash, .Bt_Neutral, .Bt_Walk_Away, .Bt_Turn, .Bt_Crouch, .Landing,
 	}
 	f := mk(rand_state(r, states[:]), i32(rnd_below(r, 80)), i32(1 + rnd_below(r, 4)))
 	a := rnd_unit(r) * 2 * math.PI
@@ -133,6 +133,7 @@ ALL_STATES :: [?]sim.Fighter_State {
 	.Crouch_Block, .Rising, .Guard, .Attack, .Hit_Stun, .Block_Stun, .Air_Hit, .Kd_Bounce, .FUFA, .FDFT, .FUFT,
 	.FDFA, .Wake_Stand, .Wake_Crouch, .Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Wake_Backdash, .Tech_Roll_L,
 	.Tech_Roll_R, .Quick_Back_Roll, .Wake_Low_Kick, .Wake_Mid_Kick, .Toe_Kick, .Spring_Kick, .Crouch_Walk, .Crouch_Dash, .Quick_Stand,
+	.Bt_Neutral, .Bt_Walk_Away, .Bt_Turn, .Bt_Crouch, .Landing,
 }
 
 // ---- tests ----
@@ -880,6 +881,14 @@ test_anim_crouch_dash_lunges_low_and_returns_to_the_crouch :: proc(t: ^testing.T
 test_anim_state_notes_cover_the_crouch_movement_states :: proc(t: ^testing.T) {
 	for st in ([?]sim.Fighter_State{.Crouch_Walk, .Crouch_Dash}) {
 		f := mk(st, 3)
+		testing.expectf(t, len(state_note(&f)) > 0, "%v has no on-screen note", st)
+	}
+}
+
+@(test)
+test_anim_state_notes_cover_the_back_turned_and_landing_states :: proc(t: ^testing.T) {
+	for st in ([?]sim.Fighter_State{.Bt_Neutral, .Bt_Walk_Away, .Bt_Turn, .Bt_Crouch, .Landing}) {
+		f := mk(st, 0, 1)
 		testing.expectf(t, len(state_note(&f)) > 0, "%v has no on-screen note", st)
 	}
 }
