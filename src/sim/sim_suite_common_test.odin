@@ -3,7 +3,7 @@ package sim
 // Shared helpers for the categorized movement suite (sim_suite_*_test.odin).
 // Categories are encoded in the test name prefix: test_happy_, test_sad_, test_poison_,
 // test_chaos_, test_integ_, test_smoke_, test_sync_, test_zero_, test_ladder_.
-// See docs/systems/movement-tests.md.
+// See docs/systems/movement.md (section 11).
 
 import "core:fmt"
 import "core:testing"
@@ -135,7 +135,7 @@ state_valid :: proc(st: Fighter_State) -> bool {
 // steps < 0: "loose" mode for poisoned / hand-built states (bounds only, no counter equalities).
 check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 	TOL :: FIXED_ONE / 256
-	OVERLAP_TOL :: FIXED_ONE / 64 // wall-pinned glancing contacts leave up to ~4 mm of overlap (see movement-tests.md)
+	OVERLAP_TOL :: FIXED_ONE / 256 // documented tolerance; wall resolution converges within the step (WALL_ITERS)
 	exact := steps >= 0
 	if exact && int(s.frame) != steps {return "frame counter != steps"}
 	d := dist(s)
@@ -164,7 +164,6 @@ check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 		if f.cancel_mark < 0 || f.cancel_mark > f.hist_n {return "cancel_mark out of range"}
 		if f.cancel_n < 0 || f.cancel_n > f.hist_n {return "cancel_n out of range"}
 		if f.last_cancel < 0 || f.last_cancel > i32(len(table)) {return "last_cancel out of table range"}
-		if f.down_dirty != 0 && f.down_dirty != 1 {return "down_dirty not 0/1"}
 		if f.side_dir < -1 || f.side_dir > 1 {return "side_dir out of range"}
 		if f.prev_input & ~u32(ALL_BUTTONS_MASK) != 0 {return "prev_input has junk bits"}
 		for h in f.input_hist {

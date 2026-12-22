@@ -9,7 +9,7 @@ Draws the sim state as a graybox 3D scene and a text HUD. Read-only on `sim.Game
 
 ## Public API
 - `setup()` — `sg`/`sgl`/`sdtx` setup (sample count from `sapp`); call from sokol init.
-- `draw(state, prev: ^sim.Game_State, alpha: f32)` — whole frame: begin pass, scene, HUD, end pass, commit.
+- `draw(state, prev: ^sim.Game_State, alpha: f32, dbg: ^Debug)` — whole frame (`alpha` is forced to 1 when `dbg.low_latency`): begin pass, scene, HUD, end pass, commit.
 - `reset_camera()` — snap the camera on the next draw. `main.reset_interp()` (prev = game, acc = 0, reset_camera) is the hook for round reset / future side swap; call it whenever the sim state is discontinuous.
 - `shutdown()`
 
@@ -26,7 +26,15 @@ Floor disc + 1 m grid clipped to the arena circle + gold ring (`ARENA_RADIUS`); 
 - `dist = clamp(4.5 + 0.9*separation, 6, 15)`, eye height `1.6 + 0.22*dist`. Right vector and dist are exponentially smoothed (`CAM_SMOOTH`=10/s).
 
 ## HUD (sokol_debugtext)
-Frame number, `state_hash` hex, FPS, distance, per fighter: state, state_frame, pos, hp; y, controls hint (Up jump, Down crouch, 2x Up/Down sidestep, hold = sidewalk).
+Frame number, `state_hash` hex, FPS, distance, per fighter: state, state_frame, pos, hp; y, controls hint (Up jump, Down crouch, 2x Up/Down sidestep, hold = sidewalk, F1/F2) and the active view mode line.
+
+## Render mode and latency (F2)
+- `Debug.low_latency` (default **true**, set in `init_cb`; `F2` toggles): LOW LATENCY draws fighters from the latest sim state (alpha = 1, no prev/current blend). SMOOTH lerps prev -> current by `acc / SIM_DT` and is up to one tick (16.7 ms) behind. Camera smoothing is unchanged in both modes (not gameplay). HUD shows the active mode.
+- Honest budget: input event -> sampled at the next sim tick (0..1 tick, avg 8 ms) -> `sim.step` (~1 us) -> draw in the same frame (LOW LATENCY) -> display scanout (about 1 frame at 60 Hz). Worst case ~2 frames (33 ms) at 60 Hz; SMOOTH adds up to 1 tick.
+- `sapp.run` desc sets no `swap_interval`: the sokol default is 1 (vsync; on Metal `displaySyncEnabled` stays true unless `disable_display_sync`). Left unchanged. On a 120/144 Hz display about half the frames run 0 ticks (visible in the pacing readout; harmless).
+
+## Pacing readout (F1)
+`src/pace` (pure, tested): `main.frame_cb` calls `pace.record(&dbg.pace, dt, ticks, was_clamped)` once per render frame. The F1 overlay prints last frame dt (ms), max dt over the last 120 frames, ticks run this frame, count of 0-tick and multi-tick frames in the last 120 (judder), and the total number of clamped-dt events (raw dt > `MAX_FRAME_DT` 0.1 s). `F1` itself is wired in `event_cb` (it was documented before but never bound). No sim state is touched.
 
 ## Main loop (src/main.odin)
 60 Hz accumulator, dt clamped to 0.1 s, input latched per tick. Keys: P1 WASD + U/I/J/K, P2 arrows + numpad 7/8/4/5. `-frames=N` quits after N frames. See architecture.md.

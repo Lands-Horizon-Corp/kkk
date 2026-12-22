@@ -1,0 +1,564 @@
+// Dev tooling (not game code): drives the REAL sim (src/sim) with scripted inputs and prints the movement
+// frame-data sheet as markdown on stdout. `make framedata` (scripts/framedata.py) writes it to
+// docs/systems/movement.md (section 10). Nothing here is hand-typed except the scripts and the spec references.
+package framedata
+
+import "core:fmt"
+import "core:math"
+import sim "../../src/sim"
+
+Fixed :: sim.Fixed
+Input :: sim.Input
+State :: sim.Fighter_State
+
+FWD :: Input{.Right}
+BACK :: Input{.Left}
+KU :: Input{.Up}
+KD :: Input{.Down}
+DB :: Input{.Down, .Left}
+
+fm :: proc(x: Fixed) -> f64 {
+	return f64(x) / 65536.0
+}
+
+// ---- script + trace ----
+Seg :: struct {
+	inp: Input,
+	n:   int,
+}
+Script :: struct {
+	a: [96]Seg,
+	n: int,
+}
+
+add :: proc(sc: ^Script, i: Input, n := 1) {
+	sc.a[sc.n] = {i, n}
+	sc.n += 1
+}
+
+steps_of :: proc(sc: ^Script) -> (n: int) {
+	for g in sc.a[:sc.n] {n += g.n}
+	return
+}
+
+// Idle until the next queued step is `at`.
+until :: proc(sc: ^Script, at: int) {
+	if at > steps_of(sc) {add(sc, {}, at - steps_of(sc))}
+}
+
+TR_N :: 600
+Rec :: struct {
+	st: State,
+	sf: i32,
+	p:  sim.Vec2,
+	y:  Fixed,
+	lc: i32,
+}
+Trace :: struct {
+	n:      int,
+	start:  [2]sim.Vec2,
+	r:      [2][TR_N]Rec,
+	end:    sim.Game_State,
+}
+
+// P1 plays `sc`, P2 plays `p2` (idle by default). P1 at x=-p1x_abs.. both on the x axis, mirrored about 0.
+play :: proc(sc: ^Script, half_dist: Fixed = 2 * sim.FIXED_ONE, tr: ^Trace, p2: Input = {}) {
+	s: sim.Game_State
+	sim.init(&s)
+	s.fighters[0].pos = {sim.fixed_neg(half_dist), 0}
+	s.fighters[1].pos = {half_dist, 0}
+	tr.start = {s.fighters[0].pos, s.fighters[1].pos}
+	tr.n = 0
+	for g in sc.a[:sc.n] {
+		for _ in 0 ..< g.n {
+			sim.step(&s, {g.inp, p2})
+			if tr.n < TR_N {
+				for i in 0 ..< 2 {
+					f := &s.fighters[i]
+					tr.r[i][tr.n] = {f.state, f.state_frame, f.pos, f.y, f.last_cancel}
+				}
+				tr.n += 1
+			}
+		}
+	}
+	tr.end = s
+}
+
+// First run of `st` at or after `from`: (start step, length). start = -1 if never.
+run_of :: proc(tr: ^Trace, st: State, from := 0) -> (start, length: int) {
+	start = -1
+	for i in from ..< tr.n {
+		if tr.r[0][i].st == st {
+			start = i
+			for j := i; j < tr.n && tr.r[0][j].st == st; j += 1 {length += 1}
+			return
+		}
+	}
+	return
+}
+
+pos_before :: proc(tr: ^Trace, who, i: int) -> sim.Vec2 {
+	return i == 0 ? tr.start[who] : tr.r[who][i - 1].p
+}
+
+Run_Stats :: struct {
+	start, frames: int,
+	dx, dz:        f64, // total displacement over the run (x = radial for P1, z = lateral)
+	arc:           f64, // summed per-frame path length
+	last_speed:    f64, // last frame's step length (steady-state speed)
+	max_y:         f64,
+}
+
+stats :: proc(tr: ^Trace, st: State, from := 0) -> (rs: Run_Stats) {
+	rs.start, rs.frames = run_of(tr, st, from)
+	if rs.start < 0 {return}
+	b := pos_before(tr, 0, rs.start)
+	e := tr.r[0][rs.start + rs.frames - 1].p
+	rs.dx, rs.dz = fm(e.x - b.x), fm(e.z - b.z)
+	for i in rs.start ..< rs.start + rs.frames {
+		pb := pos_before(tr, 0, i)
+		p := tr.r[0][i].p
+		dx, dz := fm(p.x - pb.x), fm(p.z - pb.z)
+		sl := math.sqrt(dx * dx + dz * dz)
+		rs.arc += sl
+		rs.last_speed = sl
+		rs.max_y = max(rs.max_y, fm(tr.r[0][i].y))
+	}
+	return
+}
+
+// ---- reusable scripts ----
+dtap :: proc(sc: ^Script, d: Input, gap: int, hold2 := 1) {
+	add(sc, d)
+	if gap > 1 {add(sc, {}, gap - 1)}
+	add(sc, d, hold2)
+}
+
+CANCEL_E :: 12 // step at which an injected cancel row first becomes eligible (1-based, as in the test suite)
+
+// Press mapping of a cancel input (mirrors the test suite's harness).
+row_press :: proc(c: sim.Cancel_Input) -> (inp: Input, double: bool) {
+	switch c {
+	case .Tap_F:
+		return {.Right}, true
+	case .Tap_B:
+		return {.Left}, true
+	case .Tap_U:
+		return {.Up}, true
+	case .Tap_D:
+		return {.Down}, true
+	case .Back_Press, .Back_Raw:
+		return {.Left}, false
+	case .Down_Back:
+		return {.Down, .Left}, false
+	case .Press_U:
+		return {.Up}, false
+	case .Press_D:
+		return {.Down}, false
+	case .Press_U_F:
+		return {.Up, .Right}, false
+	case .Press_D_F:
+		return {.Down, .Right}, false
+	}
+	return {}, false
+}
+
+input_name :: proc(c: sim.Cancel_Input) -> string {
+	switch c {
+	case .Tap_F:
+		return "f,f"
+	case .Tap_B:
+		return "b,b"
+	case .Tap_U:
+		return "u,u"
+	case .Tap_D:
+		return "d,d"
+	case .Back_Press:
+		return "b (press)"
+	case .Down_Back:
+		return "d/b"
+	case .Press_U:
+		return "u (single press)"
+	case .Press_D:
+		return "d (single press)"
+	case .Press_U_F:
+		return "u (single, f held)"
+	case .Press_D_F:
+		return "d (single, f held)"
+	case .Back_Raw:
+		return "b (press, f may be held)"
+	}
+	return "?"
+}
+
+// Inject row.from at frame row.from_frame-CANCEL_E, press `early` frames before CANCEL_E; returns true if the
+// row fired exactly at CANCEL_E (and not earlier).
+row_fires :: proc(row: sim.Cancel_Row, early: int) -> bool {
+	s: sim.Game_State
+	sim.init(&s)
+	for &f in s.fighters {
+		f.state = row.from
+		f.state_frame = row.from_frame - CANCEL_E
+	}
+	pinp, dbl := row_press(row.input)
+	last := CANCEL_E - early
+	fired_at := -1
+	for k in 1 ..= CANCEL_E + 2 {
+		inp: Input
+		if k == last || (dbl && k == last - 2) {inp = pinp}
+		sim.step(&s, {inp, {}})
+		if fired_at < 0 && s.fighters[0].state == row.to && s.fighters[0].last_cancel != 0 {fired_at = k}
+	}
+	return fired_at == CANCEL_E
+}
+
+out :: fmt.printf
+
+// Earliest from_frame of any CANCEL_TABLE row leaving `st`.
+min_from :: proc(st: State) -> i32 {
+	best := i32(max(i32))
+	rows := sim.CANCEL_TABLE
+	for r in rows {
+		if r.from == st {best = min(best, r.from_frame)}
+	}
+	return best
+}
+
+main :: proc() {
+	tr: Trace
+	sc: Script
+
+	out("### 10.1 Constants (read from `src/sim/sim.odin` at build time)\n\n")
+	out("| Constant | Value |\n| --- | --- |\n")
+	out("| WALK_F_SPEED / WALK_B_SPEED | %.4f / %.4f m/f |\n", fm(sim.WALK_F_SPEED), fm(sim.WALK_B_SPEED))
+	out("| DASH_FRAMES / DASH_SPEED | %d / %.4f m/f |\n", sim.DASH_FRAMES, fm(sim.DASH_SPEED))
+	out("| BACKDASH_FRAMES / BACKDASH_SPEED | %d / %.4f m/f |\n", sim.BACKDASH_FRAMES, fm(sim.BACKDASH_SPEED))
+	out("| RUN_SPEED | %.4f m/f |\n", fm(sim.RUN_SPEED))
+	out("| SIDESTEP_FRAMES / SIDESTEP_DISTANCE | %d / %.3f m |\n", sim.SIDESTEP_FRAMES, fm(sim.SIDESTEP_DISTANCE))
+	out("| SIDEWALK_SPEED | %.4f m/f |\n", fm(sim.SIDEWALK_SPEED))
+	out("| DOUBLE_TAP_WINDOW / DOUBLE_TAP_WINDOW_VERT | %d / %d f |\n", sim.DOUBLE_TAP_WINDOW, sim.DOUBLE_TAP_WINDOW_VERT)
+	out("| TAP_MAX_FRAMES | %d f |\n", sim.TAP_MAX_FRAMES)
+	out("| UP_DOUBLETAP_WINDOW / VERT_PENDING_DOWN | %d / %d f |\n", sim.UP_DOUBLETAP_WINDOW, sim.VERT_PENDING_DOWN)
+	out("| PREJUMP_FRAMES / PREJUMP_DIAG_FRAMES / RE_JUMP_FRAMES | %d / %d / %d f |\n", sim.PREJUMP_FRAMES, sim.PREJUMP_DIAG_FRAMES, sim.RE_JUMP_FRAMES)
+	out("| RISING_FRAMES / GUARD_FRAMES | %d / %d f |\n", sim.RISING_FRAMES, sim.GUARD_FRAMES)
+	out("| SIDEWAYS_CHAIN_FRAMES | %d f |\n", sim.SIDEWAYS_CHAIN_FRAMES)
+	out("| CANCEL_BUFFER_FRAMES / HIST_LEN | %d / %d f |\n", sim.CANCEL_BUFFER_FRAMES, sim.HIST_LEN)
+	out("| DASH_RUN_CHECK_FRAME / RUN_MIN_DIST / RUN_STOP_DIST | %d f / %.2f m / %.2f m |\n", sim.DASH_RUN_CHECK_FRAME, fm(sim.RUN_MIN_DIST), fm(sim.RUN_STOP_DIST))
+	out("| PUSHBOX_RADIUS / PUSHBOX_MIN_DIST | %.2f / %.2f m |\n", fm(sim.PUSHBOX_RADIUS), fm(sim.PUSHBOX_MIN_DIST))
+	out("| PUSH_DEFENDER_PCT | %d %% |\n", sim.PUSH_DEFENDER_PCT)
+	out("| ARENA_RADIUS | %.1f m |\n", fm(sim.ARENA_RADIUS))
+	out("| GRAVITY / JUMP_VY | %.5f / %.5f m/f(^2) |\n\n", fm(sim.GRAVITY), fm(sim.JUMP_VY))
+
+	// ------------------------------------------------------------------ measurements
+	// Walk
+	sc = {}
+	add(&sc, FWD, 30)
+	play(&sc, 4 * sim.FIXED_ONE, &tr)
+	walk_f := stats(&tr, .Walk_F)
+	sc = {}
+	add(&sc, BACK, 30)
+	play(&sc, 2 * sim.FIXED_ONE, &tr)
+	walk_b := stats(&tr, .Walk_B)
+
+	// Dash_F (tap)
+	sc = {}
+	add(&sc, FWD)
+	add(&sc, {})
+	add(&sc, FWD)
+	add(&sc, {}, 40)
+	play(&sc, 4 * sim.FIXED_ONE, &tr)
+	dash := stats(&tr, .Dash_F)
+
+	// Run: f,f(hold) from 8 m
+	sc = {}
+	add(&sc, FWD)
+	add(&sc, {})
+	add(&sc, FWD, 120)
+	play(&sc, 4 * sim.FIXED_ONE, &tr)
+	runs := stats(&tr, .Run)
+	run_exit_frame := runs.start + runs.frames // first step after Run
+	run_total_m := fm(tr.r[0][run_exit_frame - 1].p.x - tr.start[0].x)
+
+	// Backdash
+	sc = {}
+	add(&sc, BACK)
+	add(&sc, {})
+	add(&sc, BACK)
+	add(&sc, {}, 40)
+	play(&sc, 2 * sim.FIXED_ONE, &tr)
+	bd := stats(&tr, .Backdash)
+
+	// Sidestep (u,u tap) at 3 m
+	sc = {}
+	dtap(&sc, KU, 2)
+	add(&sc, {}, 40)
+	play(&sc, 3 * sim.FIXED_ONE / 2, &tr)
+	ss_u := stats(&tr, .Sidestep)
+	sc = {}
+	dtap(&sc, KD, 2)
+	add(&sc, {}, 40)
+	play(&sc, 3 * sim.FIXED_ONE / 2, &tr)
+	ss_d := stats(&tr, .Sidestep)
+
+	// Sidewalk (u,u hold)
+	sc = {}
+	dtap(&sc, KU, 2, 60)
+	play(&sc, 3 * sim.FIXED_ONE / 2, &tr)
+	sw := stats(&tr, .Sidewalk)
+	sw_ss, _ := run_of(&tr, .Sidestep)
+	sw_entry := sw.start - sw_ss
+
+	// Crouch delay / Rising / Crouch_Block / Guard
+	sc = {}
+	add(&sc, KD, 20)
+	add(&sc, {}, 20)
+	play(&sc, 2 * sim.FIXED_ONE, &tr)
+	crouch_at, _ := run_of(&tr, .Crouch)
+	rising := stats(&tr, .Rising)
+	sc = {}
+	add(&sc, DB, 12)
+	play(&sc, 2 * sim.FIXED_ONE, &tr)
+	cb_at, _ := run_of(&tr, .Crouch_Block)
+	sc = {}
+	dtap(&sc, KU, 2)
+	until(&sc, 2 + 6)
+	add(&sc, BACK)
+	add(&sc, {}, 20)
+	play(&sc, 2 * sim.FIXED_ONE, &tr)
+	guard := stats(&tr, .Guard)
+
+	// Jumps
+	sc = {}
+	add(&sc, KU)
+	add(&sc, {}, 60)
+	play(&sc, 2 * sim.FIXED_ONE, &tr)
+	pj_u := stats(&tr, .Pre_Jump)
+	jump_u := stats(&tr, .Jump)
+	sc = {}
+	add(&sc, FWD + KU)
+	add(&sc, FWD, 40)
+	play(&sc, 4 * sim.FIXED_ONE, &tr)
+	pj_f := stats(&tr, .Pre_Jump)
+	jump_f := stats(&tr, .Jump)
+	sc = {}
+	add(&sc, BACK + KU)
+	add(&sc, BACK, 40)
+	play(&sc, 2 * sim.FIXED_ONE, &tr)
+	pj_b := stats(&tr, .Pre_Jump)
+	_ = pj_b
+	jump_b := stats(&tr, .Jump)
+	// hop cycle: Up held
+	sc = {}
+	add(&sc, KU, 200)
+	play(&sc, 2 * sim.FIXED_ONE, &tr)
+	j1, _ := run_of(&tr, .Jump)
+	j2, _ := run_of(&tr, .Jump, j1 + 27)
+	hop_cycle := j2 - j1
+	rejump := stats(&tr, .Pre_Jump, j1 + 20)
+
+	// Window probes (press-to-press gap), tap vs hold, pending
+	probe_dt :: proc(d: Input, want: State, gap: int, hold2 := 1) -> bool {
+		sc: Script
+		tr: Trace
+		dtap(&sc, d, gap, hold2)
+		add(&sc, {}, 4)
+		play(&sc, 2 * sim.FIXED_ONE, &tr)
+		s, _ := run_of(&tr, want)
+		return s >= 0
+	}
+	max_gap :: proc(d: Input, want: State) -> int {
+		g := 0
+		for gap in 2 ..= 16 {
+			if probe_dt(d, want, gap) {g = gap}
+		}
+		return g
+	}
+	win_f := max_gap(FWD, .Dash_F)
+	win_b := max_gap(BACK, .Backdash)
+	win_u := max_gap(KU, .Sidestep)
+	win_d := max_gap(KD, .Sidestep)
+	// crouch-release re-tap: REMOVED (user: not Tekken-like); measured to prove it stays 0
+	win_cr := 0
+	for g in 1 ..= 16 {
+		sc = {}
+		add(&sc, KD, 10)
+		add(&sc, {}, g)
+		add(&sc, KD, 2)
+		add(&sc, {}, 4)
+		play(&sc, 2 * sim.FIXED_ONE, &tr)
+		s, _ := run_of(&tr, .Sidestep)
+		if s >= 0 {win_cr = g}
+	}
+	// hold threshold: smallest 2nd-press hold that yields Sidewalk (u,u) / smallest down-hold giving Crouch
+	hold_sw := 0
+	for h in 1 ..= 12 {
+		sc = {}
+		dtap(&sc, KU, 2, h)
+		add(&sc, {}, 30)
+		play(&sc, 3 * sim.FIXED_ONE / 2, &tr)
+		s, _ := run_of(&tr, .Sidewalk)
+		if s >= 0 {hold_sw = h;break}
+	}
+	hold_crouch := 0
+	for h in 1 ..= 12 {
+		sc = {}
+		add(&sc, KD, h)
+		add(&sc, {}, 6)
+		play(&sc, 2 * sim.FIXED_ONE, &tr)
+		s, _ := run_of(&tr, .Crouch)
+		if s >= 0 {hold_crouch = h;break}
+	}
+	// chain grace: after Sidestep ends (step e = first non-Sidestep), plain Up at e+g re-sidesteps?
+	chain_max := 0
+	{
+		sc = {}
+		dtap(&sc, KU, 2)
+		add(&sc, {}, 40)
+		play(&sc, 3 * sim.FIXED_ONE / 2, &tr)
+		st0, len0 := run_of(&tr, .Sidestep)
+		e := st0 + len0
+		for g in 1 ..= 16 {
+			sc = {}
+			dtap(&sc, KU, 2)
+			until(&sc, e + g)
+			add(&sc, KU)
+			add(&sc, {}, 4)
+			play(&sc, 3 * sim.FIXED_ONE / 2, &tr)
+			// a chained re-sidestep enters Sidestep exactly on the press step
+			if tr.r[0][e + g].st == .Sidestep && tr.r[0][e + g - 1].st != .Sidestep {chain_max = g}
+		}
+	}
+	// cancel buffer: how many frames BEFORE eligibility may the input be pressed
+	buf_max := 0
+	{
+		rows := sim.CANCEL_TABLE
+		for row in rows {
+			if row.name == "BD>CrouchBlock (KBD)" {
+				for n in 0 ..= 12 {
+					if row_fires(row, n) {buf_max = n}
+				}
+			}
+		}
+	}
+	// body push split: P1 (Walk_F) walks into touching idle P2
+	push_def, push_walk: f64
+	{
+		s: sim.Game_State
+		sim.init(&s)
+		s.fighters[0].pos = {sim.fixed_neg(sim.PUSHBOX_RADIUS), 0}
+		s.fighters[1].pos = {sim.PUSHBOX_RADIUS, 0}
+		b0, b1 := s.fighters[0].pos, s.fighters[1].pos
+		sim.step(&s, {FWD, {}})
+		w := fm(s.fighters[0].pos.x - b0.x)
+		d := fm(s.fighters[1].pos.x - b1.x)
+		step_len := fm(sim.WALK_F_SPEED) // the walker advanced this far into the overlap before resolution
+		push_def, push_walk = d / step_len * 100, (step_len - w) / step_len * 100
+	}
+
+	// ------------------------------------------------------------------ output
+	out("### 10.2 State sheet (measured)\n\n")
+	out("Frame convention: `state_frame` is 0 on the entry step; durations count steps spent in the state. Displacement = position change over the whole run incl. the entry step (x = toward/away from the opponent, z = lateral). Speeds are per frame (60 Hz); x60 = m/s.\n\n")
+	out("| State | Duration (f) | Displacement (m) | Speed (m/f) | Entry | Exit |\n| --- | --- | --- | --- | --- | --- |\n")
+	out("| Neutral | until input | 0 | 0 | no input; auto-faces opponent | any input |\n")
+	out("| Walk_F | while `f` held | %.3f over %d f | %.4f | `f` held | release / SOCD |\n", walk_f.dx, walk_f.frames, walk_f.last_speed)
+	out("| Walk_B | while `b` held | %.3f over %d f | %.4f | `b` held | release |\n", walk_b.dx, walk_b.frames, walk_b.last_speed)
+	out("| Dash_F | %d | %.3f | %.4f | `f,f` (2nd press <= %d f after 1st) | timeout; cancel from f%d |\n", dash.frames, dash.dx, dash.last_speed, win_f, min_from(.Dash_F))
+	out("| Run | while `f` held and dist > %.1f m | steady %.3f / 60 f | %.4f | `f,f` held through dash f%d, dist > %.1f m | `f` release, dist <= %.1f m, cancel row |\n", fm(sim.RUN_STOP_DIST), runs.last_speed * 60, runs.last_speed, sim.DASH_RUN_CHECK_FRAME, fm(sim.RUN_MIN_DIST), fm(sim.RUN_STOP_DIST))
+	out("| Backdash | %d | %.3f | %.4f | `b,b` (<= %d f) | timeout; cancel from f%d |\n", bd.frames, bd.dx, bd.last_speed, win_b, min_from(.Backdash))
+	out("| Sidestep (u) | %d | lateral %.3f, x %.3f, arc %.3f | %.4f | `u,u` (<= %d f) or chain press | timeout (-> Sidewalk if direction held) |\n", ss_u.frames, ss_u.dz, ss_u.dx, ss_u.arc, ss_u.last_speed, win_u)
+	out("| Sidestep (d) | %d | lateral %.3f, x %.3f, arc %.3f | %.4f | `d,d` (<= %d f) or chain press | same, opposite side |\n", ss_d.frames, ss_d.dz, ss_d.dx, ss_d.arc, ss_d.last_speed, win_d)
+	out("| Sidewalk | while vertical held | %.3f / 60 f (arc) | %.4f | 2nd press held >= %d f, or direction held at Sidestep end | release |\n", sw.last_speed * 60, sw.last_speed, hold_sw)
+	out("| Crouch | while `d` held | 0 | 0 | `d` held %d f (no pending with d/b) | release -> Rising |\n", hold_crouch)
+	out("| Crouch_Block | while `d/b` held | 0 | 0 | `d/b` (first frame) | release -> Rising |\n")
+	out("| Rising | %d | 0 | 0 | release of Crouch / Crouch_Block | timeout; cancels from f0 |\n", rising.frames)
+	out("| Pre_Jump (u) | %d | 0 | 0 | `u` from a free ground state | takeoff; 2nd `u` within it -> Sidestep |\n", pj_u.frames)
+	out("| Pre_Jump (u/f, u/b) | %d | 0 | 0 | `u` pressed with `f`/`b` already held | takeoff (no sidestep cancel) |\n", pj_f.frames)
+	out("| Pre_Jump (re-jump) | %d | 0 | 0 | landing with `u` still held | takeoff |\n", rejump.frames)
+	out("| Jump (u) | %d | up %.3f | - | after Pre_Jump | landing -> Neutral / re-jump |\n", jump_u.frames, jump_u.max_y)
+	out("| Jump (u/f) | %d | fwd %.3f, up %.3f | %.4f | | |\n", jump_f.frames, jump_f.dx, jump_f.max_y, jump_f.dx / f64(jump_f.frames))
+	out("| Jump (u/b) | %d | back %.3f, up %.3f | %.4f | | |\n", jump_b.frames, jump_b.dx, jump_b.max_y, jump_b.dx / f64(jump_b.frames))
+	out("| Guard | %d | 0 | 0 | cancel rows only (b press) | timeout |\n\n", guard.frames)
+
+	out("### 10.3 Derived numbers\n\n")
+	out("| Quantity | Value |\n| --- | --- |\n")
+	out("| Dash distance | %.3f m in %d f (%.3f m/s) |\n", dash.dx, dash.frames, dash.dx * 60 / f64(dash.frames))
+	out("| Backdash distance | %.3f m in %d f |\n", -bd.dx, bd.frames)
+	out("| Sidestep arc length / lateral offset / x change along the start line (at 3.0 m; the orbit keeps the distance constant) | %.3f / %.3f / %.3f m |\n", ss_u.arc, ss_u.dz, ss_u.dx)
+	out("| Sidewalk speed | %.4f m/f = %.2f m/s |\n", sw.last_speed, sw.last_speed * 60)
+	out("| Run speed / distance per 60 f | %.4f m/f / %.2f m |\n", runs.last_speed, runs.last_speed * 60)
+	out("| Dash + Run from 8.0 m to auto-exit | %d f, %.2f m travelled (Run %d f) |\n", run_exit_frame, run_total_m, runs.frames)
+	out("| Walk_F / Walk_B per 60 f | %.2f / %.2f m |\n", walk_f.last_speed * 60, walk_b.last_speed * 60)
+	out("| Jump airtime / apex | %d f / %.3f m |\n", jump_u.frames, jump_u.max_y)
+	out("| Jump horizontal distance u / u,f / u,b | %.3f / %.3f / %.3f m |\n", jump_u.dx, jump_f.dx, jump_b.dx)
+	out("| Hop cycle (Up held) | %d f (= %d re-jump + %d air) |\n", hop_cycle, rejump.frames, jump_u.frames)
+	out("| Pre-jump latency (press -> airborne, press frame = 0) | u: %d f, u/f u/b: %d f |\n", pj_u.frames, pj_f.frames)
+	out("| Crouch delay (press -> Crouch, press frame = 0) | d: %d f, d/b: %d f |\n", crouch_at, cb_at)
+	out("| Double-tap window, press-to-press (measured max gap) | f,f %d, b,b %d, u,u %d, d,d %d, crouch-release re-tap %d (0 = none: d after a crouch release never sidesteps) |\n", win_f, win_b, win_u, win_d, win_cr)
+	out("| Tap/hold threshold (2nd press held at least) | %d f -> Sidewalk, starts %d f after the Sidestep entry |\n", hold_sw, sw_entry)
+	out("| Sidestep chain grace (plain u/d press after leaving Sidestep) | %d f |\n", chain_max)
+	out("| Cancel input buffer (press this many f before eligibility still fires) | %d f |\n", buf_max)
+	out("| Body push split (Walk_F into idle, defender / walker) | %.1f %% / %.1f %% |\n", push_def, push_walk)
+	out("| Pushbox distance | %.2f m (radius %.2f each) |\n", fm(sim.PUSHBOX_MIN_DIST), fm(sim.PUSHBOX_RADIUS))
+	out("| Arena radius | %.1f m (start separation %.1f m) |\n\n", fm(sim.ARENA_RADIUS), fm(sim.START_X) * 2)
+
+	out("### 10.4 Cancel windows (CANCEL_TABLE, verified by driving the sim)\n\n")
+	out("A row fires on the first step where `state_frame >= from_frame` and its input was pressed up to %d f earlier (unconsumed). Lockout left = source duration - from_frame (the part of the source skipped). `verified` = the row fired exactly on its from_frame when injected (and %d f early); `n/a` = source state runs ground logic every frame (dedicated tests).\n\n", sim.CANCEL_BUFFER_FRAMES, sim.CANCEL_BUFFER_FRAMES)
+	out("| # | Row | From @ frame | To | Input | Source length | Frames skipped | Target lockout | Buffered | Verified |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	rows := sim.CANCEL_TABLE
+	for row, i in rows {
+		src_len: string
+		skipped: string
+		#partial switch row.from {
+		case .Backdash:
+			src_len, skipped = fmt.tprintf("%d", sim.BACKDASH_FRAMES), fmt.tprintf("%d", sim.BACKDASH_FRAMES - int(row.from_frame))
+		case .Sidestep:
+			src_len, skipped = fmt.tprintf("%d", sim.SIDESTEP_FRAMES), fmt.tprintf("%d", sim.SIDESTEP_FRAMES - int(row.from_frame))
+		case .Dash_F:
+			src_len, skipped = fmt.tprintf("%d", sim.DASH_FRAMES), fmt.tprintf("%d", sim.DASH_FRAMES - int(row.from_frame))
+		case .Rising:
+			src_len, skipped = fmt.tprintf("%d", sim.RISING_FRAMES), fmt.tprintf("%d", sim.RISING_FRAMES - int(row.from_frame))
+		case:
+			src_len, skipped = "open", "-"
+		}
+		target: string
+		#partial switch row.to {
+		case .Sidestep:
+			target = fmt.tprintf("%d", sim.SIDESTEP_FRAMES)
+		case .Dash_F:
+			target = fmt.tprintf("%d", sim.DASH_FRAMES)
+		case .Backdash:
+			target = fmt.tprintf("%d", sim.BACKDASH_FRAMES)
+		case .Guard:
+			target = fmt.tprintf("%d", sim.GUARD_FRAMES)
+		case:
+			target = "while held"
+		}
+		verified := "n/a"
+		if row.from != .Run && row.from != .Crouch && row.from != .Crouch_Block {
+			ok := row_fires(row, 0) && row_fires(row, sim.CANCEL_BUFFER_FRAMES) && !row_fires(row, sim.CANCEL_BUFFER_FRAMES + 3)
+			verified = ok ? "yes" : "FAIL"
+		}
+		out("| %d | %s | %v @ %d | %v | %s | %s | %s | %s | yes (%d f) | %s |\n", i + 1, row.name, row.from, row.from_frame, row.to, input_name(row.input), src_len, skipped, target, sim.CANCEL_BUFFER_FRAMES, verified)
+	}
+	out("\nBuffering: edge inputs pressed after a state is entered count up to %d f early; plain ground actions (dash/jump/crouch started from Neutral/Walk) are NOT buffered (they need a live edge on the frame).\n\n", sim.CANCEL_BUFFER_FRAMES)
+
+	out("### 10.5 Reaction / feel flags\n\n")
+	out("Numbers likely to be felt as sluggish in play. Reference = our own spec history (docs/systems/movement.md decision log), not any other game. `SLOW?` = candidate to lower when play-testing; `ok` = matches our spec.\n\n")
+	out("| Number | Now | Our spec reference | Flag |\n| --- | --- | --- | --- |\n")
+	out("| Jump latency (u -> airborne) | %d f | spec v1: 6 f; v2 answer: 8 f; user: 8 f kept, u,u window decoupled (late cancel) | tuning knob |\n", pj_u.frames)
+	out("| Diagonal jump latency (u/f, u/b) | %d f | addendum: default 3 (interpretation, tunable) | ok |\n", pj_f.frames)
+	out("| Crouch delay (d -> Crouch) | %d f standing first | spec v1: immediate; patch: VERT_PENDING_DOWN 8 f, 'feel risk' noted | tuning knob (lower VERT_PENDING_DOWN alone if sluggish) |\n", crouch_at)
+	out("| Crouch_Block (d/b) | %d f | patch: d/b bypasses pending, instant | ok |\n", cb_at)
+	out("| Rising (release -> Neutral) | %d f | v2: 8 f | ok |\n", rising.frames)
+	out("| Sidestep length | %d f | v2: 18 f | ok |\n", ss_u.frames)
+	out("| Sidestep -> Sidewalk threshold | %d f hold | v2: tap <= 6, hold >= 7 | ok |\n", hold_sw)
+	out("| Dash_F | %d f | v2: 14 f | ok |\n", dash.frames)
+	out("| Backdash | %d f | v2: 18 f | ok |\n", bd.frames)
+	out("| Backdash recovery before cancel | f%d of %d | spec: backdash cancel 8+ | ok |\n", min_from(.Backdash), sim.BACKDASH_FRAMES)
+	out("| Double-tap window f,f / b,b | %d f | v2: 10 f | ok |\n", win_f)
+	out("| Double-tap window d,d | %d f | v1: 12 f, v2: 10 f, user picked 12 f | ok |\n", win_d)
+	out("| Double-tap window u,u | %d f | user: decoupled from jump startup (UP_DOUBLETAP_WINDOW 12; late cancel snaps a hop back) | ok |\n", win_u)
+	out("| Guard lockout | %d f | none in spec (placeholder stance) | placeholder |\n", guard.frames)
+	out("| Sidestep chain grace | %d f | addendum: continuous sideways rule | ok |\n", chain_max)
+	out("| Run start (2nd `f` press -> Run) | %d f | v2: RUN checked once at dash f%d | ok |\n", runs.start - 2, sim.DASH_RUN_CHECK_FRAME)
+}

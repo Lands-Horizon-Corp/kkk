@@ -33,15 +33,17 @@ First playable match: **José Rizal vs. Emilio Aguinaldo**, stage: Luneta.
 | Input | Action |
 | :--- | :--- |
 | `f` / `b` | Walk forward / backward (**auto-blocks HIGH & MID**) |
-| `u` (tap) | **Jump** (about 6f pre-jump; a second `u` tap inside that window becomes a sidestep) |
-| `d` (hold) | **Crouch** |
-| `u~u` / `d~d` (double-tap) | **Sidestep** into background / foreground (Z-axis) |
+| `u` (tap) | **Jump** (12f pre-jump; a second `u` inside it becomes a sidestep; `u/f`, `u/b` jump after only 3f; hold `u` = keeps hopping) |
+| `d` (hold 8f) | **Crouch** (starts after 8f so `d,d` can sidestep first; release = 8f rising) |
+| `u~u` / `d~d` (double-tap, <= 12f apart, no other direction between) | **Sidestep** into background / foreground (Z-axis) |
 | `u~u` / `d~d` then hold the direction | **Sidewalk** (continuous lateral orbit); releasing stops it |
-| `d/b` | **Crouch block** (ducks HIGH, blocks LOW) |
-| `d` | Crouch in place |
+| `d/b` | **Crouch block** (instant; ducks HIGH, blocks LOW) |
+| `u` or `d` while **Run** | Immediate sidestep (no jump from Run); `b` in Run = guard stop |
 | `f, f` (hold) | **Forward dash**, into **Run** (`wr`) |
-| `b, b` | **Backdash** (cancelable into `d/b` or `u`/`d` for simplified KBD) |
-| `u/f`, `u`, `u/b` | Jump forward / up / back (evades LOW) |
+| `b, b` | **Backdash** (cancel from frame 8 into `d/b` or `u,u`/`d,d`; KBD) |
+| `u/f`, `u`, `u/b` | Jump forward / up / back (26f air, evades LOW) |
+
+Full rules, frame data and the play-test checklist: [docs/systems/movement.md](docs/systems/movement.md). In game: `F1` debug overlay, `F2` render mode (LOW LATENCY / SMOOTH).
 
 ### Attacks & keybindings
 | Button | Role | P1 Keyboard | P2 Keyboard | Gamepad (Xbox / PS) |

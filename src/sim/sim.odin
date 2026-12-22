@@ -16,22 +16,24 @@ BACKDASH_FRAMES :: 18
 BACKDASH_SPEED :: FIXED_ONE * 91 / 1000 // 0.091 = 2.6x walk_b
 RUN_SPEED :: FIXED_ONE * 126 / 1000 // 0.126 = 2.8x walk_f
 DOUBLE_TAP_WINDOW :: 10 // frames between the two presses (inclusive) for f,f / b,b
-DOUBLE_TAP_WINDOW_VERT :: 12 // d,d and crouch-release->d window (u,u = PREJUMP_FRAMES = VERT_PENDING_UP)
+DOUBLE_TAP_WINDOW_VERT :: 12 // d,d and crouch-release->d window (press-to-press)
+UP_DOUBLETAP_WINDOW :: 12 // u,u window (press-to-press); independent of PREJUMP_FRAMES (late cancel snaps a hop back)
 TAP_MAX_FRAMES :: 6 // 2nd press held <= 6 frames = tap, >= 7 = hold (sidestep vs sidewalk, dash vs run)
 DASH_RUN_CHECK_FRAME :: 12 // dash frame where a held 2nd press is evaluated ONCE for Run
 RUN_MIN_DIST :: FIXED_ONE * 5 / 2 // 2.5: Run only if farther than this at the check
 RUN_STOP_DIST :: FIXED_ONE * 12 / 10 // 1.2: Run auto-exits at/below this
 WR_GRACE_FRAMES :: 6 // counter set on Run auto-exit; reserved for Phase 2 (decrements, no effect)
 RISING_FRAMES :: 8 // Crouch/Crouch_Block release -> Rising -> Neutral
-VERT_PENDING_UP :: 12 // first Up press: pending window == pre-jump length; 2nd press cancels to Sidestep
 VERT_PENDING_DOWN :: 8 // first Down press from standing: crouch starts only after Down held this long
 PUSHBOX_RADIUS :: FIXED_ONE * 45 / 100 // 0.45 (0.90 m apart)
 PUSHBOX_MIN_DIST :: PUSHBOX_RADIUS * 2
+WALL_TOL :: FIXED_ONE / 1024 // later wall passes stop once overlap <= this (documented tolerance is 1/256 m)
+WALL_ITERS :: 6 // bounded clamp/separate passes after the pushbox step (wall overlap convergence)
 PUSH_DEFENDER_PCT :: 85 // share of the overlap a Walk_F shove puts on the non-walking fighter (pusher gets the rest)
 ARENA_RADIUS :: FIXED_ONE * 8 // 8.0
 START_X :: FIXED_ONE * 2 // fighters start at x = -2 / +2
 START_HEALTH :: 100
-PREJUMP_FRAMES :: VERT_PENDING_UP // grounded frames before takeoff (= Up pending window)
+PREJUMP_FRAMES :: 8 // grounded frames before takeoff of a plain Up (tuning knob; not coupled to the u,u window)
 SIDEWAYS_CHAIN_FRAMES :: 12 // after leaving Sidestep/Sidewalk, a plain Up/Down press this soon re-Sidesteps (no pending)
 PREJUMP_DIAG_FRAMES :: 3 // pre-jump length when f/b is already held on the Up press frame (no sidestep cancel)
 GRAVITY :: FIXED_ONE * 64 / 10000 // 0.00640 per frame^2
@@ -47,7 +49,7 @@ JUMP_Y_CAP :: FIXED_ONE * 2 // sanitize bound for y in Jump (real apex ~0.54 m)
 STATE_FRAME_FLOOR :: -64 // sanitize lower bound (tests inject slightly negative frames to land on a chosen frame)
 HIST_N_CAP :: 0x3FFFFFFF // sanitize bound for hist_n (~207 days of frames)
 
-#assert(PREJUMP_FRAMES == VERT_PENDING_UP)
+#assert(PREJUMP_FRAMES > 0)
 
 Button :: enum u8 {
 	Up,
@@ -110,7 +112,6 @@ Fighter :: struct {
 	cancel_mark: i32, // hist_n value when a cancel/dash/sidestep last consumed buffered inputs
 	last_cancel: i32, // 1 + CANCEL_TABLE index of the last cancel taken (0 = none); debug/tests
 	cancel_n:    i32, // hist_n of the step that cancel happened on (debug overlay marks it)
-	down_dirty:  i32, // 1 = another direction was pressed while Down was held (a crouch release then arms no d,d tap)
 }
 
 Game_State :: struct {
@@ -119,8 +120,8 @@ Game_State :: struct {
 	fighters: [2]Fighter,
 }
 
-#assert(size_of(Fighter) == 132)
-#assert(size_of(Game_State) == 272)
+#assert(size_of(Fighter) == 128)
+#assert(size_of(Game_State) == 264)
 
 RNG_DEFAULT_SEED :: 0x9E3779B9
 
@@ -197,7 +198,14 @@ register_tap :: proc "contextless" (f: ^Fighter, dir: i32) -> bool {
 		return true
 	}
 	f.tap_dir = dir
-	f.tap_timer = (dir == TAP_UP || dir == TAP_DOWN) ? DOUBLE_TAP_WINDOW_VERT : DOUBLE_TAP_WINDOW
+	switch dir {
+	case TAP_UP:
+		f.tap_timer = UP_DOUBLETAP_WINDOW
+	case TAP_DOWN:
+		f.tap_timer = DOUBLE_TAP_WINDOW_VERT
+	case:
+		f.tap_timer = DOUBLE_TAP_WINDOW
+	}
 	return false
 }
 
@@ -321,6 +329,26 @@ double_tap :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, window: int
 	return false
 }
 
+// The first press of an Up/Down pair must have been a TAP: the key was released within
+// TAP_MAX_FRAMES of its press edge and before the second press. `k2` / `k` = frames ago of the
+// first / second press edge. A held key (crouch, hop) is never the first tap of u,u / d,d.
+@(private)
+first_tap_quick :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, k2, k: int) -> bool {
+	for j in max(k + 1, k2 - TAP_MAX_FRAMES) ..< k2 {
+		if !rel_active(idx, hist_input(f, j), d) {return true}
+	}
+	return false
+}
+
+// Live second press of Up/Down this frame: the tracker pair must also have a quick first tap.
+@(private)
+vert_pair_ok :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, window: int) -> bool {
+	for k2 in 1 ..= window {
+		if dir_pressed_at(f, idx, d, k2) {return first_tap_quick(f, idx, d, k2, 0)}
+	}
+	return false // tracker claims a pair but the ring shows no first press (corrupt / injected state)
+}
+
 // ---- Cancel buffering: events that happened up to CANCEL_BUFFER_FRAMES ago and were not consumed. ----
 @(private)
 live :: proc "contextless" (f: ^Fighter, ago: int) -> bool {
@@ -341,7 +369,10 @@ buffered_double_tap :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, wi
 	for k in 0 ..= CANCEL_BUFFER_FRAMES {
 		if !live(f, k) || !dir_pressed_at(f, idx, d, k) {continue}
 		for k2 in k + 1 ..= k + window {
-			if live(f, k2) && dir_pressed_at(f, idx, d, k2) && no_other_press(f, idx, d, k, k2) {return true}
+			if live(f, k2) && dir_pressed_at(f, idx, d, k2) && no_other_press(f, idx, d, k, k2) {
+				if (d == .Up || d == .Down) && !first_tap_quick(f, idx, d, k2, k) {continue}
+				return true
+			}
 		}
 	}
 	return false
@@ -360,6 +391,25 @@ buffered_down_back :: proc "contextless" (f: ^Fighter, idx: int) -> bool {
 	return false
 }
 
+// Buffered press edge of `d` that happened while forward was held (the Run / dash-hold candidate).
+@(private)
+buffered_press_fwd :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir) -> bool {
+	for k in 0 ..= CANCEL_BUFFER_FRAMES {
+		if live(f, k) && dir_pressed_at(f, idx, d, k) && rel_active(idx, hist_input(f, k), .Fwd) {return true}
+	}
+	return false
+}
+
+// Raw back button newly down (SOCD ignored: still counts while forward is held).
+@(private)
+buffered_raw_back :: proc "contextless" (f: ^Fighter, idx: int) -> bool {
+	b := rel_button(idx, .Back)
+	for k in 0 ..= CANCEL_BUFFER_FRAMES {
+		if live(f, k) && b in hist_input(f, k) && b not_in hist_input(f, k + 1) {return true}
+	}
+	return false
+}
+
 @(private)
 consume_inputs :: proc "contextless" (f: ^Fighter) {
 	f.cancel_mark = f.hist_n
@@ -374,6 +424,11 @@ Cancel_Input :: enum u8 {
 	Tap_D, // d,d
 	Back_Press, // back press edge (standing guard)
 	Down_Back, // d/b held, or pressed inside the buffer window
+	Press_U, // single Up press edge (buffered); used by Run, where Up never jumps
+	Press_D, // single Down press edge (buffered)
+	Press_U_F, // single Up press edge made while forward was held (Dash_F with f held = Run candidate)
+	Press_D_F, // single Down press edge made while forward was held
+	Back_Raw, // raw back press edge: wins over a still-held forward (SOCD ignored); Run stop
 }
 
 Cancel_Row :: struct {
@@ -397,15 +452,18 @@ CANCEL_TABLE :: [?]Cancel_Row {
 	{"DF>Sidestep D", .Dash_F, 5, .Sidestep, .Tap_D},
 	{"DF>CrouchBlock", .Dash_F, 5, .Crouch_Block, .Down_Back},
 	{"DF>Guard", .Dash_F, 5, .Guard, .Back_Press},
-	{"Run>Sidestep U", .Run, 0, .Sidestep, .Tap_U},
-	{"Run>Sidestep D", .Run, 0, .Sidestep, .Tap_D},
-	{"Run>Guard", .Run, 0, .Guard, .Back_Press},
+	{"Run>Sidestep U", .Run, 0, .Sidestep, .Press_U},
+	{"Run>Sidestep D", .Run, 0, .Sidestep, .Press_D},
+	{"Run>Guard", .Run, 0, .Guard, .Back_Raw},
 	{"CB>Backdash (KBD)", .Crouch_Block, 0, .Backdash, .Tap_B},
 	{"Crouch>Backdash (KBD)", .Crouch, 0, .Backdash, .Tap_B},
 	{"Rising>Backdash (KBD)", .Rising, 0, .Backdash, .Tap_B},
 	{"Rising>Dash_F", .Rising, 0, .Dash_F, .Tap_F},
 	{"Rising>Sidestep U", .Rising, 0, .Sidestep, .Tap_U},
 	{"Rising>Sidestep D", .Rising, 0, .Sidestep, .Tap_D},
+	// appended last: same source as the DF rows above (they keep priority), indices of older rows unchanged
+	{"DF(f held)>Sidestep U", .Dash_F, 5, .Sidestep, .Press_U_F},
+	{"DF(f held)>Sidestep D", .Dash_F, 5, .Sidestep, .Press_D_F},
 }
 
 // Live double-tap flags from the tracker (also cover the synthetic d tap armed by a crouch release).
@@ -422,13 +480,23 @@ cancel_input_ok :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps, c: Can
 	case .Tap_B:
 		return taps.b || buffered_double_tap(f, idx, .Back, DOUBLE_TAP_WINDOW)
 	case .Tap_U:
-		return taps.u || buffered_double_tap(f, idx, .Up, DOUBLE_TAP_WINDOW_VERT)
+		return taps.u || buffered_double_tap(f, idx, .Up, UP_DOUBLETAP_WINDOW)
 	case .Tap_D:
 		return taps.d || buffered_double_tap(f, idx, .Down, DOUBLE_TAP_WINDOW_VERT)
 	case .Back_Press:
 		return buffered_press(f, idx, .Back)
 	case .Down_Back:
 		return buffered_down_back(f, idx)
+	case .Press_U:
+		return buffered_press(f, idx, .Up)
+	case .Press_D:
+		return buffered_press(f, idx, .Down)
+	case .Press_U_F:
+		return buffered_press_fwd(f, idx, .Up)
+	case .Press_D_F:
+		return buffered_press_fwd(f, idx, .Down)
+	case .Back_Raw:
+		return buffered_raw_back(f, idx)
 	}
 	return false
 }
@@ -443,7 +511,7 @@ try_cancel :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps) -> bool {
 		f.hold_age = 0
 		#partial switch row.to {
 		case .Sidestep:
-			f.side_dir = row.input == .Tap_U ? 1 : -1
+			f.side_dir = (row.input == .Tap_U || row.input == .Press_U || row.input == .Press_U_F) ? 1 : -1
 			f.hold_age = 1
 		case .Dash_F:
 			f.hold_age = 1
@@ -520,18 +588,24 @@ update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: F
 	dash_b := back_edge && register_tap(f, TAP_BACK)
 	up_dbl := up_edge && register_tap(f, TAP_UP)
 	down_dbl := down_edge && register_tap(f, TAP_DOWN)
+	// A held first press (hop / crouch) is not a tap: this press becomes the new first tap.
+	if up_dbl && !vert_pair_ok(f, idx, .Up, UP_DOUBLETAP_WINDOW) {
+		up_dbl = false
+		f.tap_dir = TAP_UP
+		f.tap_timer = UP_DOUBLETAP_WINDOW
+	}
+	if down_dbl && !vert_pair_ok(f, idx, .Down, DOUBLE_TAP_WINDOW_VERT) {
+		down_dbl = false
+		f.tap_dir = TAP_DOWN
+		f.tap_timer = DOUBLE_TAP_WINDOW_VERT
+	}
 	// A chord (two direction presses on one frame) is never part of a double-tap: it voids
 	// any pending tap and starts none.
-	other_edge := fwd_edge || back_edge || up_edge
 	if int(fwd_edge) + int(back_edge) + int(up_edge) + int(down_edge) > 1 {
 		dash_f, dash_b, up_dbl, down_dbl = false, false, false, false
 		f.tap_dir = TAP_NONE
 		f.tap_timer = 0
 	}
-	// Any non-Down press edge while Down is held (or on the release frame) spoils the
-	// crouch-release d,d re-tap; it is remembered until Down is let go.
-	dirty := f.down_dirty != 0 || other_edge
-	f.down_dirty = cur.down && dirty ? 1 : 0
 
 	// Cancel table: buffered inputs may fire the first eligible frame; a cancel ends this step's logic.
 	if try_cancel(f, idx, Taps{dash_f, dash_b, up_dbl, down_dbl}) {
@@ -541,6 +615,20 @@ update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: F
 	// A second Up press during Pre_Jump cancels the jump into a +z Sidestep.
 	// Checked before the pre-jump expires, so the last pre-jump frame still counts.
 	if f.state == .Pre_Jump && up_dbl && f.prejump_len == PREJUMP_FRAMES {
+		f.side_dir = 1
+		f.hold_age = 1
+		enter(f, .Sidestep)
+		consume_inputs(f)
+	}
+	// Late cancel: the 2nd Up press landed after a plain hop already took off (gap
+	// PREJUMP_FRAMES+1 ..= UP_DOUBLETAP_WINDOW). Snap back to the ground and Sidestep.
+	// prejump_len stays == PREJUMP_FRAMES through a plain Up jump as the marker (diagonal /
+	// re-jump hops keep their own length and are never snapped).
+	if f.state == .Jump && up_dbl && f.prejump_len == PREJUMP_FRAMES && f.state_frame <= UP_DOUBLETAP_WINDOW - PREJUMP_FRAMES {
+		f.y = 0
+		f.vy = 0
+		f.jump_d = {}
+		f.prejump_len = 0
 		f.side_dir = 1
 		f.hold_age = 1
 		enter(f, .Sidestep)
@@ -593,7 +681,10 @@ update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: F
 		}
 	case .Pre_Jump:
 		if f.state_frame >= f.prejump_len {
-			f.prejump_len = 0
+			// a plain hop keeps prejump_len as the late-cancel marker until it lands
+			if f.prejump_len != PREJUMP_FRAMES {
+				f.prejump_len = 0
+			}
 			// Direction is captured here from what is held; velocity is locked.
 			f.jump_d = {}
 			if cur.fwd {
@@ -611,6 +702,7 @@ update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: F
 			f.y = 0
 			f.vy = 0
 			f.jump_d = {}
+			f.prejump_len = 0
 			if cur.up {
 				// Held Up keeps hopping: short grounded Pre_Jump, no pending, no sidestep cancel.
 				f.prejump_len = RE_JUMP_FRAMES
@@ -642,12 +734,7 @@ update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: F
 		}
 		crouching := st == .Crouch || st == .Crouch_Block
 		if crouching && !cur.down {
-			// Releasing Down acts as the first tap of a d,d: re-press within the
-			// window sidesteps (during or after Rising).
-			if !dirty {
-				f.tap_dir = TAP_DOWN
-				f.tap_timer = DOUBLE_TAP_WINDOW_VERT
-			}
+			// Releasing Down arms no tap: a d press after a crouch follows the normal pending rules.
 			enter(f, .Rising)
 			return
 		}
@@ -813,14 +900,13 @@ sanitize :: proc "contextless" (f: ^Fighter) {
 	if f.tap_dir < TAP_NONE || f.tap_dir > TAP_DOWN {
 		f.tap_dir = TAP_NONE
 	}
-	f.tap_timer = clamp(f.tap_timer, 0, DOUBLE_TAP_WINDOW_VERT)
+	f.tap_timer = clamp(f.tap_timer, 0, max(DOUBLE_TAP_WINDOW_VERT, UP_DOUBLETAP_WINDOW))
 	f.hold_age = clamp(f.hold_age, 0, 32)
 	f.prejump_len = clamp(f.prejump_len, 0, PREJUMP_FRAMES)
 	f.side_chain = clamp(f.side_chain, 0, SIDEWAYS_CHAIN_FRAMES + 1)
 	f.down_held = clamp(f.down_held, 0, VERT_PENDING_DOWN)
 	f.wr_grace_frames = clamp(f.wr_grace_frames, 0, WR_GRACE_FRAMES)
 	f.side_dir = clamp(f.side_dir, -1, 1)
-	f.down_dirty = f.down_dirty != 0 ? 1 : 0
 	if f.hist_n < 0 || f.hist_n > HIST_N_CAP {
 		f.hist_n = 0
 	}
@@ -885,16 +971,22 @@ step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 	case:
 		separate(&np[0], &np[1], 1, 1)
 	}
-	np[0] = clamp_arena(np[0])
-	np[1] = clamp_arena(np[1])
-	l0 := vec2_length(np[0])
-	l1 := vec2_length(np[1])
-	if l0 < l1 {
-		separate(&np[0], &np[1], 2, 0)
-	} else if l1 < l0 {
-		separate(&np[0], &np[1], 0, 2)
-	} else {
-		separate(&np[0], &np[1], 1, 1)
+	// Wall re-creation: bounded clamp/separate loop (the fighter nearer the center absorbs the
+	// overlap; both at the same radius split it). Converges to <= 1/256 m in the same step.
+	for iter in 0 ..< WALL_ITERS {
+		np[0] = clamp_arena(np[0])
+		np[1] = clamp_arena(np[1])
+		// 1st pass always runs (as before); later passes only while overlap remains beyond the tolerance
+		if iter > 0 && vec2_length(vec2_sub(np[1], np[0])) >= Fixed(PUSHBOX_MIN_DIST) - WALL_TOL {break}
+		l0 := vec2_length(np[0])
+		l1 := vec2_length(np[1])
+		if l0 < l1 {
+			separate(&np[0], &np[1], 2, 0)
+		} else if l1 < l0 {
+			separate(&np[0], &np[1], 0, 2)
+		} else {
+			separate(&np[0], &np[1], 1, 1)
+		}
 	}
 	np[0] = clamp_arena(np[0])
 	np[1] = clamp_arena(np[1])

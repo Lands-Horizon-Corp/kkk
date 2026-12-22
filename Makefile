@@ -6,7 +6,7 @@ ARGS ?=
 .DEFAULT_GOAL := help
 FUZZ_ITERS ?= 2000000
 CAT ?= happy
-.PHONY: help setup version check test fuzz test-cat build run smoke shaders
+.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
@@ -17,17 +17,20 @@ setup: ## install/build pinned third-party deps (once per machine)
 version: ## show pinned vs installed Odin
 	@echo "pinned:    $$(cat .odin-version)"; echo "installed: $$(odin version)"
 
-check: ## type-check + vet src/sim and src
+check: ## type-check + vet src/sim, src/pace, tools/framedata and src
 	$(PY) scripts/build.py check src/sim -no-entry-point
+	$(PY) scripts/build.py check src/pace -no-entry-point
+	$(PY) scripts/build.py check tools/framedata
 	@if ls src/*.odin >/dev/null 2>&1; then $(PY) scripts/build.py check src; fi
 
-test: ## run sim tests
+test: ## run sim + pace tests
 	$(PY) scripts/build.py test src/sim
+	$(PY) scripts/build.py test src/pace
 
 fuzz: ## heavy sim fuzz (FUZZ_ITERS=2000000; categories chaos/poison/sync/integ scale with it)
 	$(PY) scripts/build.py test src/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
 
-test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder
+test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin
 	$(PY) scripts/test_cat.py $(CAT)
 
 build: ## build the game into bin/
@@ -41,3 +44,6 @@ smoke: ## verify the whole third-party stack links and runs
 
 shaders: ## compile assets/shaders/*.glsl
 	$(PY) scripts/shaders.py
+
+framedata: ## regenerate the frame-data section of docs/systems/movement.md from the real sim
+	$(PY) scripts/framedata.py

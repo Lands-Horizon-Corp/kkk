@@ -3,7 +3,7 @@ package sim
 import "core:log"
 import "core:testing"
 
-GOLDEN_HASH_900: u64 : 0xfeab5a072f3a91f2
+GOLDEN_HASH_900: u64 : 0x7e4ca56d855d49bd // plain-Up takeoff 12f -> 8f (PREJUMP_FRAMES); Fighter.down_dirty removed (bytes hashed)
 
 mirror :: proc(i: Input) -> Input {
 	o := i - {.Left, .Right}
@@ -149,7 +149,7 @@ test_sidestep :: proc(t: ^testing.T) {
 	// second Up too late (after pre-jump ended): jump, no sidestep
 	init(&s)
 	run(&s, {.Up}, {}, 1)
-	run(&s, {}, {}, PREJUMP_FRAMES + 1)
+	run(&s, {}, {}, UP_DOUBLETAP_WINDOW)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Jump)
 	run(&s, {.Up}, {}, 1)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Jump)
@@ -291,19 +291,22 @@ run_segs :: proc(s: ^Game_State, segs: []Seg) -> (seen: bit_set[Fighter_State]) 
 
 @(test)
 test_crouch_release_sidestep :: proc(t: ^testing.T) {
-	// crouched, release, tap d again `gap` steps after the release step
-	for gap in 1 ..= DOUBLE_TAP_WINDOW_VERT + 1 {
-		s: Game_State
-		init(&s)
-		run(&s, {.Down}, {}, 20) // crouched
-		run(&s, {}, {}, 1) // release step
-		run(&s, {}, {}, gap - 1)
-		run(&s, {.Down}, {}, 1)
-		if gap <= DOUBLE_TAP_WINDOW_VERT {
-			testing.expectf(t, s.fighters[0].state == .Sidestep, "gap %d: got %v", gap, s.fighters[0].state)
-			testing.expect_value(t, s.fighters[0].side_dir, i32(-1))
-		} else {
-			testing.expectf(t, s.fighters[0].state != .Sidestep, "gap %d must not sidestep", gap)
+	// crouched, release, press d again `gap` steps after the release step: NEVER a sidestep
+	// (user: not Tekken-like). Plain d = normal pending (8 f) then Crouch again; d/b = Crouch_Block.
+	for gap in 1 ..= DOUBLE_TAP_WINDOW_VERT + 3 {
+		for held in ([2]int{9, 20}) {
+			s: Game_State
+			init(&s)
+			run(&s, {.Down}, {}, held) // crouched
+			run(&s, {}, {}, 1) // release step
+			run(&s, {}, {}, gap - 1)
+			any_side := false
+			for _ in 0 ..< 40 {
+				step(&s, {{.Down}, {}})
+				if s.fighters[0].state == .Sidestep {any_side = true}
+			}
+			testing.expectf(t, !any_side, "held %d gap %d: sidestepped", held, gap)
+			testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch)
 		}
 	}
 }
@@ -812,12 +815,13 @@ test_jump_cancel_to_sidestep :: proc(t: ^testing.T) {
 	run(&s, {.Up}, {}, 1)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Sidestep)
 
-	// one frame later: jump already left the ground
+	// one frame later: the hop already left the ground; late cancel snaps it back to a Sidestep
 	init(&s)
 	run(&s, {.Up}, {}, 1)
 	run(&s, {}, {}, PREJUMP_FRAMES)
 	run(&s, {.Up}, {}, 1)
-	testing.expect_value(t, s.fighters[0].state, Fighter_State.Jump)
+	testing.expect_value(t, s.fighters[0].state, Fighter_State.Sidestep)
+	testing.expect_value(t, s.fighters[0].y, Fixed(0))
 
 	// double-tap Down: first press stays standing, second cancels to -z sidestep
 	init(&s)
@@ -828,13 +832,13 @@ test_jump_cancel_to_sidestep :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Sidestep)
 	testing.expect_value(t, s.fighters[0].side_dir, i32(-1))
 
-	// Up pending boundary: 2nd press at gap 8 cancels, gap 9 does not
-	for gap in PREJUMP_FRAMES - 1 ..= PREJUMP_FRAMES + 2 {
+	// Up window boundary: 2nd press at gap 12 sidesteps (late cancel), gap 13 does not
+	for gap in UP_DOUBLETAP_WINDOW - 1 ..= UP_DOUBLETAP_WINDOW + 2 {
 		init(&s)
 		run(&s, {.Up}, {}, 1)
 		run(&s, {}, {}, gap - 1)
 		run(&s, {.Up}, {}, 1)
-		if gap <= PREJUMP_FRAMES {
+		if gap <= UP_DOUBLETAP_WINDOW {
 			testing.expect_value(t, s.fighters[0].state, Fighter_State.Sidestep)
 		} else {
 			testing.expect_value(t, s.fighters[0].state, Fighter_State.Jump)
@@ -1152,11 +1156,11 @@ test_realistic_double_tap_table :: proc(t: ^testing.T) {
 					}
 				}
 				at := s.fighters[0].state
-				limit := key == .Up ? PREJUMP_FRAMES : DOUBLE_TAP_WINDOW_VERT
+				limit := key == .Up ? UP_DOUBLETAP_WINDOW : DOUBLE_TAP_WINDOW_VERT
 				if gap <= limit {
 					want := hold2 >= 7 ? Fighter_State.Sidewalk : Fighter_State.Sidestep
 					testing.expectf(t, at == want, "%v gap %d hold %d: %v", key, gap, hold2, at)
-					testing.expect(t, .Jump not_in seen && .Crouch not_in seen)
+					testing.expect(t, (key == .Up || .Jump not_in seen) && .Crouch not_in seen)
 				} else if key == .Up {
 					testing.expectf(t, at == .Jump, "Up gap %d: %v", gap, at)
 				} else {
@@ -1170,15 +1174,27 @@ test_realistic_double_tap_table :: proc(t: ^testing.T) {
 
 @(test)
 test_late_second_down_after_crouch_started :: proc(t: ^testing.T) {
-	// first Down held 9f (Crouch already started at 8), released, 2nd press 12f after the first -> Sidestep
+	// first Down held 9f (Crouch already started at 8) is not a tap: released, 2nd press 12f after
+	// the first press is NOT a sidestep (held first press / crouch release is not a d,d)
 	s: Game_State
 	init(&s)
 	run(&s, {.Down}, {}, 9)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch)
 	run(&s, {}, {}, 2)
 	run(&s, {.Down}, {}, 1)
+	testing.expect(t, s.fighters[0].state != .Sidestep)
+	// a first press held exactly TAP_MAX_FRAMES then released still pairs (gap 8)
+	init(&s)
+	run(&s, {.Down}, {}, TAP_MAX_FRAMES)
+	run(&s, {}, {}, 2)
+	run(&s, {.Down}, {}, 1)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Sidestep)
-	testing.expect_value(t, s.fighters[0].side_dir, i32(-1))
+	// held TAP_MAX_FRAMES + 1 does not
+	init(&s)
+	run(&s, {.Down}, {}, TAP_MAX_FRAMES + 1)
+	run(&s, {}, {}, 2)
+	run(&s, {.Down}, {}, 1)
+	testing.expect(t, s.fighters[0].state != .Sidestep)
 }
 
 // Press gap (steps after the step that LEFT Sidestep/Sidewalk) vs SIDEWAYS_CHAIN_FRAMES.
@@ -1346,6 +1362,16 @@ row_press :: proc(c: Cancel_Input) -> (inp: Input, double: bool) {
 		return {.Left}, false
 	case .Down_Back:
 		return {.Down, .Left}, false
+	case .Press_U:
+		return {.Up}, false
+	case .Press_D:
+		return {.Down}, false
+	case .Press_U_F:
+		return {.Up, .Right}, false
+	case .Press_D_F:
+		return {.Down, .Right}, false
+	case .Back_Raw:
+		return {.Left}, false
 	}
 	return {}, false
 }
@@ -1707,12 +1733,11 @@ test_double_tap_needs_no_intervening_direction :: proc(t: ^testing.T) {
 	testing.expect(t, .Sidestep not_in a && .Sidestep not_in b)
 	a, b = seen_p1({{{.Down}, 20}, {{.Down, .Right}, 3}, {{}, 3}, {{.Down}, 3}, {{}, 10}})
 	testing.expect(t, .Sidestep not_in a && .Sidestep not_in b)
-	// controls: crouch -> release -> d again within the window still sidesteps
+	// crouch -> release -> d again never sidesteps (crouch-release synthetic tap removed)
 	a, b = seen_p1({{{.Down}, 20}, {{}, 5}, {{.Down}, 3}, {{}, 10}})
-	testing.expect(t, .Sidestep in a && .Sidestep in b)
-	// ... also when Right was pressed BEFORE Down and released before the crouch release
+	testing.expect(t, .Sidestep not_in a && .Sidestep not_in b)
 	a, b = seen_p1({{{.Right}, 3}, {{}, 3}, {{.Down}, 20}, {{}, 5}, {{.Down}, 3}, {{}, 10}})
-	testing.expect(t, .Sidestep in a)
+	testing.expect(t, .Sidestep not_in a)
 
 	// matrix: kind x other direction x gap x position of the other press (separate and rolled)
 	kinds := [4]Input{{.Right}, {.Left}, {.Up}, {.Down}}

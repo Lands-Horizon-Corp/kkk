@@ -16,7 +16,7 @@ test_sad_double_tap_one_frame_past_window :: proc(t: ^testing.T) {
 		window: int,
 		result: Fighter_State,
 	}
-	kinds := [?]Kind{{"f,f", FWD, DOUBLE_TAP_WINDOW, .Dash_F}, {"b,b", BACK, DOUBLE_TAP_WINDOW, .Backdash}, {"d,d", KD, DOUBLE_TAP_WINDOW_VERT, .Sidestep}, {"u,u", KU, PREJUMP_FRAMES, .Sidestep}}
+	kinds := [?]Kind{{"f,f", FWD, DOUBLE_TAP_WINDOW, .Dash_F}, {"b,b", BACK, DOUBLE_TAP_WINDOW, .Backdash}, {"d,d", KD, DOUBLE_TAP_WINDOW_VERT, .Sidestep}, {"u,u", KU, UP_DOUBLETAP_WINDOW, .Sidestep}}
 	for k in kinds {
 		for gap in 2 ..= k.window + 3 {
 			b: Segs
@@ -33,7 +33,7 @@ test_sad_double_tap_one_frame_past_window :: proc(t: ^testing.T) {
 	}
 	// u,u gap 13: the jump has already taken off, the 2nd Up is ignored in the air
 	b: Segs
-	sg_dtap(&b, KU, PREJUMP_FRAMES + 1)
+	sg_dtap(&b, KU, UP_DOUBLETAP_WINDOW + 1)
 	sg(&b, {}, 40)
 	tr: Tr
 	_ = su_exec(&b, &tr)

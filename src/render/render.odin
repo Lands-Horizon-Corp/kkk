@@ -11,6 +11,7 @@ import sgl "sokol:gl"
 import sglue "sokol:glue"
 import slog "sokol:log"
 
+import "../pace"
 import "../sim"
 
 Vec3 :: [3]f32
@@ -228,6 +229,8 @@ Transition :: struct {
 // F1 debug overlay data. Owned by main; filled each sim tick; render only reads it.
 Debug :: struct {
 	show:   bool,
+	low_latency: bool, // F2: draw the latest sim state (alpha = 1) instead of lerping prev -> current
+	pace:   pace.Stats, // frame pacing readout (filled by main every render frame)
 	inputs: [2]sim.Input, // raw input bits of the last sim tick
 	log:    [DEBUG_LOG_LEN]Transition, // oldest first
 	count:  int,
@@ -273,6 +276,18 @@ hex_digit :: proc(v: u8) -> u8 {
 draw_debug :: proc(state: ^sim.Game_State, d: ^Debug) {
 	sdtx.color3b(255, 220, 120)
 	sdtx.puts("\n[F1 debug]\n")
+	{
+		zero, multi := pace.judder(&d.pace)
+		sdtx.printf(
+			"pacing: dt %.1f ms  max/120f %.1f ms  ticks this frame %d  0-tick %d  multi-tick %d (last 120f)  clamped %d (total)\n",
+			d.pace.last_dt * 1000,
+			pace.max_dt(&d.pace) * 1000,
+			pace.last_ticks(&d.pace),
+			zero,
+			multi,
+			d.pace.clamped,
+		)
+	}
 	for i in 0 ..< 2 {
 		f := &state.fighters[i]
 		letters := input_letters(d.inputs[i])
@@ -318,7 +333,9 @@ draw_debug :: proc(state: ^sim.Game_State, d: ^Debug) {
 	}
 }
 
-draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha: f32, dbg: ^Debug) {
+draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha_in: f32, dbg: ^Debug) {
+	// LOW LATENCY: fighters are drawn from the latest sim state, never from a blend with the previous tick.
+	alpha := dbg.low_latency ? f32(1) : alpha_in
 	w, h := sapp.widthf(), sapp.heightf()
 	dt := f32(sapp.frame_duration())
 	if dt > 0 {
@@ -413,7 +430,14 @@ draw_hud :: proc(state: ^sim.Game_State, sep: f32, dbg: ^Debug) {
 	sdtx.color3b(170, 170, 170)
 	sdtx.puts("\nP1: WASD move, U I J K = LP RP LK RK   P2: arrows, numpad 7 8 4 5   Esc quits\n")
 	sdtx.puts("Up = jump (+fwd/back = u/f u/b), Down = crouch, 2x fwd/back = dash/backdash\n")
-	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk   F1 = debug overlay\n")
+	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk   F1 = debug overlay   F2 = view mode\n")
+	if dbg.low_latency {
+		sdtx.color3b(120, 255, 160)
+		sdtx.puts("view: LOW LATENCY (latest sim state, no interpolation)\n")
+	} else {
+		sdtx.color3b(255, 200, 120)
+		sdtx.puts("view: SMOOTH (interpolated, up to 1 tick behind)\n")
+	}
 	if dbg.show {
 		draw_debug(state, dbg)
 	}

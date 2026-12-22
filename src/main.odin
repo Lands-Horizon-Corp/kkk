@@ -10,6 +10,7 @@ import sapp "sokol:app"
 import slog "sokol:log"
 import stm "sokol:time"
 
+import "pace"
 import "render"
 import "sim"
 
@@ -65,6 +66,7 @@ init_cb :: proc "c" () {
 	render.setup()
 	sim.init(&app.game)
 	reset_interp()
+	app.dbg.low_latency = true // competitive default; F2 toggles SMOOTH
 	app.last_ticks = stm.now()
 }
 
@@ -72,10 +74,12 @@ frame_cb :: proc "c" () {
 	context = app_ctx
 
 	now := stm.now()
+	was_clamped := stm.sec(stm.diff(now, app.last_ticks)) > MAX_FRAME_DT
 	dt := min(stm.sec(stm.diff(now, app.last_ticks)), MAX_FRAME_DT)
 	app.last_ticks = now
 	app.acc += dt
 
+	ticks := 0
 	for app.acc >= SIM_DT {
 		inputs := [2]sim.Input{sample_input(P1_KEYS), sample_input(P2_KEYS)}
 		app.latch = {}
@@ -83,7 +87,9 @@ frame_cb :: proc "c" () {
 		sim.step(&app.game, inputs)
 		render.debug_record(&app.dbg, &app.prev, &app.game, inputs)
 		app.acc -= SIM_DT
+		ticks += 1
 	}
+	pace.record(&app.dbg.pace, dt, ticks, was_clamped)
 
 	render.draw(&app.game, &app.prev, f32(app.acc / SIM_DT), &app.dbg)
 
@@ -103,6 +109,12 @@ event_cb :: proc "c" (e: ^sapp.Event) {
 		if e.key_code == .ESCAPE {
 			sapp.request_quit()
 			return
+		}
+		if e.key_code == .F1 && !e.key_repeat {
+			app.dbg.show = !app.dbg.show
+		}
+		if e.key_code == .F2 && !e.key_repeat {
+			app.dbg.low_latency = !app.dbg.low_latency
 		}
 		if i, ok := key_index(e.key_code); ok {
 			if !e.key_repeat {

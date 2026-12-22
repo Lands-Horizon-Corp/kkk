@@ -2,7 +2,7 @@
 """Run one category of the sim test suite.
 
   python3 scripts/test_cat.py <cat> [odin args]
-cat = happy | sad | poison | chaos | integ | smoke | sync | zero | ladder
+cat = happy | sad | poison | chaos | integ | smoke | sync | zero | ladder | upwin
 Tests are selected by the `test_<cat>_` name prefix in src/sim/sim_suite_*_test.odin
 (odin test filters with -define:ODIN_TEST_NAMES=<pkg>.<name>,...).
 """
@@ -11,7 +11,7 @@ import sys
 
 from common import *  # noqa
 
-CATS = ("happy", "sad", "poison", "chaos", "integ", "smoke", "sync", "zero", "ladder")
+CATS = ("happy", "sad", "poison", "chaos", "integ", "smoke", "sync", "zero", "ladder", "upwin")
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in CATS:

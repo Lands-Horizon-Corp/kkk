@@ -7,7 +7,7 @@ import "core:fmt"
 import "core:log"
 import "core:testing"
 
-GOLDEN_KBD_HASH: u64 : 0xfd7b3c862209abb7 // kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
+GOLDEN_KBD_HASH: u64 : 0xe63dbd695c9d0407 // kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
 
 @(test)
 test_smoke_init_spawn :: proc(t: ^testing.T) {
@@ -125,7 +125,7 @@ lad_noob :: proc() -> (l: Lad_Script) {
 		lad_dtap(&l, BACK, DOUBLE_TAP_WINDOW + 2) // b,b gap 12: too slow, just two walks
 		lad_put(&l, {}, 14)
 		lad_put(&l, BACK, 14) // hold back (walks)
-		lad_dtap(&l, KU, PREJUMP_FRAMES + 1) // u,u gap 13: a jump
+		lad_dtap(&l, KU, UP_DOUBLETAP_WINDOW + 1) // u,u gap 13: a jump
 		lad_put(&l, {}, 20)
 	}
 	return

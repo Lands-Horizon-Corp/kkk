@@ -125,7 +125,6 @@ poison_mutations :: proc() -> [dynamic]Mutation {
 	add(&m, "cancel_n=MAX", proc(f: ^Fighter) {f.cancel_n = max(i32)})
 	add(&m, "last_cancel=-1", proc(f: ^Fighter) {f.last_cancel = -1})
 	add(&m, "last_cancel=9999", proc(f: ^Fighter) {f.last_cancel = 9999})
-	add(&m, "down_dirty=7", proc(f: ^Fighter) {f.down_dirty = 7})
 	add(&m, "side_dir=MAX", proc(f: ^Fighter) {f.side_dir = max(i32)})
 	add(&m, "side_dir=MIN", proc(f: ^Fighter) {f.side_dir = min(i32)})
 	add(&m, "side_dir=0 Sidewalk", proc(f: ^Fighter) {f.side_dir = 0; f.state = .Sidewalk})
@@ -341,7 +340,7 @@ test_zero_no_pointers_in_game_state :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, no_indirection(type_info_of(Bad6), "Bad6") != "")
 	// and the total size is the documented flat layout
-	testing.expect_value(t, size_of(Game_State), 272)
+	testing.expect_value(t, size_of(Game_State), 264)
 }
 
 // Snapshot is a value copy: no aliasing between the original, the snapshot and a restore.

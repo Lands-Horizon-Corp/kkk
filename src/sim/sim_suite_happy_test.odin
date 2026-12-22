@@ -172,10 +172,10 @@ test_happy_run_to_sidewalk :: proc(t: ^testing.T) {
 	_ = su_exec(&b, &tr)
 	run_at := su_first(&tr, .Run)
 	testing.expect_value(t, run_at, 14)
-	// Run>Sidestep D: row index 12 -> last_cancel 13, fires on the second d
-	expect_entry(t, &tr, .Sidestep, 20, "Run>Sidestep D")
-	testing.expect_value(t, tr.lc[20], i32(13))
-	// held 2nd press: Sidewalk exactly when hold_age reaches 7 (6 Sidestep frames after entry)
+	// Run>Sidestep D: row index 12 -> last_cancel 13, fires on the FIRST d (single press; Run never crouches/jumps)
+	expect_entry(t, &tr, .Sidestep, 18, "Run>Sidestep D")
+	testing.expect_value(t, tr.lc[18], i32(13))
+	// the 2nd d (step 20) re-triggers the arc and, held, makes Sidewalk exactly when its hold_age reaches 7
 	expect_entry(t, &tr, .Sidewalk, 26, "Sidestep->Sidewalk")
 }
 
@@ -197,19 +197,47 @@ test_happy_crouch_release_ff :: proc(t: ^testing.T) {
 	testing.expect_value(t, tr.lc[13], i32(18))
 }
 
-// PRO SEQUENCE: crouch -> release -> d again within 12f (gap 1 and gap 12) -> Sidestep -z immediately.
+// PRO SEQUENCE: crouch -> release -> d again (any time, also during Rising) crouches again (pending 8 f
+// for plain d, instant Crouch_Block for d/b), never a sidestep. A real d,d from Neutral still sidesteps.
 @(test)
-test_happy_crouch_to_sidestep :: proc(t: ^testing.T) {
+test_happy_crouch_release_recrouch :: proc(t: ^testing.T) {
 	for gap in ([?]int{1, 6, DOUBLE_TAP_WINDOW_VERT}) {
 		b: Segs
 		sg(&b, KD, 10)
-		sg_at(&b, 10 + gap, KD)
-		sg(&b, {}, 30)
+		sg_at(&b, 10 + gap, KD, 20)
 		tr: Tr
 		s := su_exec(&b, &tr)
-		expect_entry(t, &tr, .Sidestep, 10 + gap, "crouch>Sidestep")
-		testing.expect(t, s.fighters[0].pos.z < 0)
+		testing.expect_value(t, su_first(&tr, .Sidestep), -1)
+		testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch)
+		testing.expect_value(t, s.fighters[0].pos.z, Fixed(0))
+		// d/b pressed after the release: Crouch_Block (instant once Rising has ended)
+		b2: Segs
+		sg(&b2, KD, 10)
+		sg_at(&b2, 10 + gap, DB, 20)
+		tr2: Tr
+		s2 := su_exec(&b2, &tr2)
+		testing.expect_value(t, su_first(&tr2, .Sidestep), -1)
+		testing.expect_value(t, s2.fighters[0].state, Fighter_State.Crouch_Block)
 	}
+	// a fresh d,d tapped inside Rising (two quick taps after the release) is a real double-tap: sidestep
+	br: Segs
+	sg(&br, KD, 10)
+	sg(&br, {}, 1)
+	sg(&br, KD, 1)
+	sg(&br, {}, 2)
+	sg(&br, KD, 1)
+	sg(&br, {}, 30)
+	trr: Tr
+	_ = su_exec(&br, &trr)
+	testing.expect(t, su_first(&trr, .Sidestep) > 0)
+	// control: real d,d from Neutral still sidesteps -z
+	b: Segs
+	sg_dtap(&b, KD, 4)
+	sg(&b, {}, 30)
+	tr: Tr
+	s := su_exec(&b, &tr)
+	expect_entry(t, &tr, .Sidestep, 4, "d,d")
+	testing.expect(t, s.fighters[0].pos.z < 0)
 }
 
 // PRO SEQUENCE: u,u hold -> Sidewalk for 120 frames keeps distance (orbit) and advances +z steadily.
@@ -234,17 +262,18 @@ test_happy_sidewalk_orbit_keeps_distance :: proc(t: ^testing.T) {
 	testing.expect(t, s.fighters[0].pos.z > FIXED_ONE * 3 / 2)
 }
 
-// PRO SEQUENCE: u,u on any gap 2..12 -> Sidestep with no jump; gap 13 is the jump (see sad tests).
+// PRO SEQUENCE: u,u on any gap 2..12 -> Sidestep (gap 9..12 = late cancel of an already-airborne hop); gap 13 is the jump (see sad tests).
 @(test)
 test_happy_prejump_uu_to_sidestep :: proc(t: ^testing.T) {
-	for gap in 2 ..= PREJUMP_FRAMES {
+	for gap in 2 ..= UP_DOUBLETAP_WINDOW {
 		b: Segs
 		sg_dtap(&b, KU, gap)
 		sg(&b, {}, 30)
 		tr: Tr
 		s := su_exec(&b, &tr)
 		expect_entry(t, &tr, .Sidestep, gap, "u,u")
-		testing.expect_value(t, su_frames_in(&tr, {.Jump}), 0)
+		// gaps 9..12 land after takeoff: the hop is visible for gap-8 frames, then snaps back
+		testing.expect_value(t, su_frames_in(&tr, {.Jump}), max(0, gap - PREJUMP_FRAMES))
 		testing.expect_value(t, s.fighters[0].y, Fixed(0))
 	}
 }
