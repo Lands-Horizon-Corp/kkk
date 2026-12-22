@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "odin-lang": {
+      "commit": "f5c223d907950af52346b5d6d7d5fafd3596a10d",
+      "computedHash": "eefdcd2c2d42c08c609c171a52d3fa2422fb1a994fbf125025451854df80d8cd",
+      "skillPath": "skills/odin-lang/SKILL.md",
+      "source": "4fuu/odin-lang-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
