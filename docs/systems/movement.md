@@ -263,7 +263,7 @@ Numbers likely to be felt as sluggish in play. Reference = our own spec history 
 
 ## 11. Test documentation
 
-- **Package:** `src/sim`: `sim_test.odin` (46 original tests), `sim_suite_*_test.odin` (61 categorized tests) and `sim_suite_movefix_test.odin` (11 tests of the perfection pass). **133 sim tests**, default `make test` about 1.5 s, plus 3 pure pacing tests in `src/pace` (`make test` runs both).
+- **Package:** `src/sim`: `sim_test.odin` (original tests), `sim_suite_*_test.odin` (categorized tests, incl. `sim_suite_movefix_test.odin` and `sim_suite_upwindow_test.odin`). **133 sim tests** (counts per category in 11.2), default `make test` about 1.5 s, plus 3 pure pacing tests in `src/pace` (`make test` runs both).
 - Tests run the REAL sim (no mocks), pure and contextless; they use `core:testing`, `core:thread` and `base:runtime` type info.
 
 ### 11.1 How to run
@@ -271,7 +271,7 @@ Numbers likely to be felt as sluggish in play. Reference = our own spec history 
 | Goal | Command |
 | --- | --- |
 | everything (fast) | `make test` |
-| one category | `make test-cat CAT=happy` (`happy sad poison chaos integ smoke sync zero ladder`) |
+| one category | `make test-cat CAT=happy` (`happy sad poison chaos integ smoke sync zero ladder upwin`) |
 | heavy fuzz | `make fuzz` (= `-define:FUZZ_ITERS=2000000`, about 95 s) or `make fuzz FUZZ_ITERS=500000` |
 | one category, heavy | `python3 scripts/test_cat.py chaos -define:FUZZ_ITERS=1000000` |
 | one test | `python3 scripts/build.py test src/sim -define:ODIN_TEST_NAMES=sim.test_happy_kbd_loop_4_cycles` |
@@ -577,9 +577,9 @@ All dated 2026-12-22 (one working day), ordered by session.
 | 9 | Vertical windows raised to 12 f (`VERT_PENDING_UP`/pre-jump 12, `d,d` 12; the 12 f pre-jump was later split, decision 13); held `u` keeps hopping (3 f re-jump); sideways chain grace 12 f | 8 f up window, 10 f `d,d` |
 | 10 | Double-tap must contain no other direction press (Tekken-style: down-right-down does not sidestep) | any same-direction pair within the window |
 | 11 | Movement perfection pass: Run + vertical = single-press Sidestep (no jump from Run); `b` press in Run wins over held `f`; wall overlap converges within the step (<= 1/256 m) | Run `u,u` unreachable (diagonal jump); Run>Guard needing `f` released; 1/64 m tolerance |
-| 14 | Crouch-release sidestep removed (user: not Tekken-like): releasing Crouch/Crouch_Block arms no tap, so `d` after a crouch crouches again; the first press of u,u / d,d must be a tap (released within 6 f) so a held Up/Down is never a first tap; `Fighter.down_dirty` removed (Fighter 128 B, Game_State 264 B) | decision 4 crouch->release->`d` sidestep; 12 f crouch-release re-tap |
-| 13 | Decouple `u,u` from jump startup: `PREJUMP_FRAMES` 8 (takeoff), `UP_DOUBLETAP_WINDOW` 12 (press-to-press); a 2nd Up in gaps 9..12 after takeoff is a LATE CANCEL (hop snaps to ground, Sidestep starts). `VERT_PENDING_UP` removed. Crouch 8 f / jump 8 f are explicit tuning knobs (user) | 12 f jump latency coupled to the window (decision 9) |
 | 12 | Competitive latency: default render mode LOW LATENCY (draw the latest sim state, no interpolation); F2 toggles SMOOTH; pacing readout in F1 | Always-interpolated drawing (up to 1 tick behind) |
+| 13 | Decouple `u,u` from jump startup: `PREJUMP_FRAMES` 8 (takeoff), `UP_DOUBLETAP_WINDOW` 12 (press-to-press); a 2nd Up in gaps 9..12 after takeoff is a LATE CANCEL (hop snaps to ground, Sidestep starts). `VERT_PENDING_UP` removed. Crouch 8 f / jump 8 f are explicit tuning knobs (user) | 12 f jump latency coupled to the window (decision 9) |
+| 14 | Crouch-release sidestep removed (user: not Tekken-like): releasing Crouch/Crouch_Block arms no tap, so `d` after a crouch crouches again; the first press of u,u / d,d must be a tap (released within 6 f) so a held Up/Down is never a first tap; `Fighter.down_dirty` removed (Fighter 128 B, Game_State 264 B) | decision 4 crouch->release->`d` sidestep; 12 f crouch-release re-tap |
 
 ## 15. What we did so far
 
