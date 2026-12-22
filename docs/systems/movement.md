@@ -113,14 +113,16 @@ Measured note: KBD x3 retreats ~2.95 m vs ~4.75 m for four raw `b,b` (`test_kbd_
 | SSL/SSR poke cancels, WR moves, instant-WS checks | cancel a poke / use `wr_grace_frames` / Rising as a bridge | attacks |
 | Tuning UI | ImGui sliders for the constants | ImGui wiring |
 
-## 9. Open questions
+## 9. Open questions (signed off by the user, 2026-12-22)
 
-1. Are the crouch (8 f, `VERT_PENDING_DOWN`) and jump (8 f, `PREJUMP_FRAMES`) startups acceptable? Both are graybox tuning knobs, not final. If plain `d` feels sluggish, lower `VERT_PENDING_DOWN` on its own (`d/b` stays instant). The `u,u` window (`UP_DOUBLETAP_WINDOW` 12) is decoupled from jump startup, so tightening the hop does not shrink the sidestep window. Decide after play-testing (section 10.5).
-2. Is crouch starting only after 8 f (7 standing frames) acceptable for ducking HIGH?
-3. `wr_grace_frames` (6 f): behaviour undefined until attacks exist.
-4. Diagonal jump latency 3 f is an interpretation of the spec; confirm by feel.
-5. "Anchored/braced" defender for the body push (100 % shove) is undefined; ignored.
-6. Spec labels Up as `-t` and Down as `+t`; the sim defines Up = +z. Label only, behaviour identical.
+All six answered. Decisions stay tunable after play-testing (section 12, constants in section 13).
+
+1. **Crouch (`VERT_PENDING_DOWN` 8 f) and jump (`PREJUMP_FRAMES` 8 f) startups: OK as graybox knobs.** `UP_DOUBLETAP_WINDOW` stays 12 and decoupled from jump startup. If plain `d` feels sluggish, lower `VERT_PENDING_DOWN` on its own (`d/b` stays instant, frame 1).
+2. **Crouch starting after 8 f (7 standing frames) for ducking HIGH: OK to test now.** Tune independently if sluggish.
+3. **`wr_grace_frames` (6 f): keep decrementing as a no-op in Phase 1.** Behaviour defined when attacks exist.
+4. **Diagonal jump latency 3 f: OK, judge by feel.**
+5. **"Anchored/braced" defender (100 % shove): ignored for now.**
+6. **Spec labels Up as `-t` and Down as `+t`; the sim keeps Up = +z.** Label-only difference, behaviour identical.
 
 ## 10. Frame data (generated)
 
