@@ -1,8 +1,8 @@
 # System: sim
 
-- **Package:** `src/sim` (files: `fighter.odin`, `input.odin`, `state.odin`, `cancel.odin`, `states_*.odin`, `combat.odin` (hit/hurt/blocking, see [combat.md](combat.md)), `push.odin`, `sim.odin`, `fixed.odin`; file map below; tests: `sim_test.odin` + `sim_suite_*_test.odin` = categorized suite, see [movement.md](movement.md) section 11)
-- **Status:** movement graybox (walk/dash/sidestep/sidewalk/crouch/jump) + Phase 2 input ring buffer and data-driven cancel table (KBD etc.) + combat blocking-only pass (4 attack levels, blocking, hitstun/blockstun, pushback; no health, damage or KO; see [combat.md](combat.md)) implemented and tested
-- **Owner doc updated:** 2026-12-22 (state-pattern refactor, ADR 0007)
+- **Package:** `src/sim` (files: file map below). Tests are NOT in this package: they live in `tests/sim` ([tests.md](tests.md)); `src/sim/testing.odin` is the only test-support file (public `test_*` wrappers of a few private internals).
+- **Status:** movement graybox (walk / dash / sidestep / sidewalk / crouch / jump / crouch walk / crouch dash) + input ring buffer and data-driven cancel table (KBD etc.) + blocking (4 attack levels, hitstun / blockstun, pushback; no health, damage or KO; [combat.md](combat.md)) + knockdown loop and wakeup (rolls, tech rolls, quickstand, wake attacks; [grounded.md](grounded.md)) + facing rules ([facing.md](facing.md)), all implemented and tested. The rules themselves are in [movement.md](movement.md); this page is the implementation reference.
+- **Owner doc updated:** 2026-12-23 (docs pass)
 
 ## Purpose
 
@@ -38,7 +38,7 @@ State_Handlers :: struct {
 | 4 | `state_update` | `STATE_TABLE[state].update`: timeouts, jump arc, Sidestep restart / Sidewalk switch |
 | 5 | `state_control` | `STATE_TABLE[state].control` on the state left by stage 4: the ground rule list |
 
-The `step` around it: sanitize both fighters -> mask input -> per fighter `update_fighter`, `motion` (+ pushback), orbit projection -> `resolve_bodies` (pushbox, wall loop) -> `resolve_combat` -> facing -> `frame += 1`.
+The `step` around it: sanitize both fighters -> mask input -> per fighter `update_fighter`, `motion` (+ pushback), orbit projection -> `resolve_bodies` (pushbox, wall loop) -> `resolve_combat` -> `realign_facing` -> `frame += 1`.
 
 Interrupt rows (stage 3, first match, at most one can match):
 
@@ -54,19 +54,55 @@ Ground rules (stage 5, for `ground_control`, first applicable wins; Run, Crouch 
 | 1 | `attack_start` | walking or crouching AND an unconsumed attack press within `ATTACK_BUFFER_FRAMES` | start the move (beats every movement input) |
 | 2 | `dash_f` | f,f tap AND walking (Neutral/Walk) | Dash_F |
 | 3 | `backdash` | b,b tap AND (walking or Run) | Backdash |
-| 4 | `chain_up` | sideways chain grace > 0, Up edge, no f/b held | Sidestep +z (no pending, no jump) |
-| 5 | `chain_down` | grace > 0, Down edge, no f/b held | Sidestep -z |
-| 6 | `sidestep_down` | d,d tap | Sidestep -z |
-| 7 | `sidestep_up` | u,u tap | Sidestep +z |
-| 8 | `jump` | Up edge | Pre_Jump (`PREJUMP_DIAG_FRAMES` if f/b held, else `PREJUMP_FRAMES`) |
-| 9 | `crouch_block` | Down and Back held | Crouch_Block (no pending window) |
-| 10 | `crouch` | Down held AND (already crouched OR held `VERT_PENDING_DOWN` frames) | Crouch |
-| 11 | `run_hold` | in Run AND forward held | stay in Run |
-| 12 | `walk_f` | forward held | Walk_F |
-| 13 | `walk_b` | back held | Walk_B |
-| 14 | `idle` | always (must stay last) | Neutral |
+| 4 | `crouch_dash` | walking or crouching AND `f, n, d, d/f` read from the history ring (`crouch_dash_input`, window `CROUCH_DASH_WINDOW`) | Crouch_Dash (consumes the buffered inputs) |
+| 5 | `chain_up` | sideways chain grace > 0, Up edge, no f/b held | Sidestep +z (no pending, no jump) |
+| 6 | `chain_down` | grace > 0, Down edge, no f/b held | Sidestep -z |
+| 7 | `sidestep_down` | d,d tap | Sidestep -z |
+| 8 | `sidestep_up` | u,u tap | Sidestep +z |
+| 9 | `jump` | Up edge | Pre_Jump (`PREJUMP_DIAG_FRAMES` if f/b held, else `PREJUMP_FRAMES`) |
+| 10 | `crouch_block` | Down and Back held | Crouch_Block (no pending window) |
+| 11 | `crouch_walk` | Down and Forward held, not in Run | Crouch_Walk (no pending window, like d/b) |
+| 12 | `crouch` | Down held AND (already crouched OR held `VERT_PENDING_DOWN` frames) | Crouch |
+| 13 | `run_hold` | in Run AND forward held | stay in Run |
+| 14 | `walk_f` | forward held | Walk_F |
+| 15 | `walk_b` | back held | Walk_B |
+| 16 | `idle` | always (must stay last) | Neutral |
 
 Stage 2 rows are listed with frame data in [movement.md](movement.md) section 10.4. Gates before the list: `crouch_control` (Down released -> Rising), `running_control` (`dist <= RUN_STOP_DIST` -> Neutral + `wr_grace_frames`), `sidewalk_control` (held Up/Down keeps orbiting, else chain grace + Neutral + the list). Rising and Guard have no `control`: they are locked until their timer ends.
+
+**Knockdown / wakeup chain in the priority tables (ADR 0009, 0010):** `Air_Hit` and `Kd_Bounce` have no `control`; they run their `update` (`air_hit_update`: arc, then `Kd_Bounce`; `kd_bounce_update`: the 7 f tech window, frames 0..6 call `try_tech`, then the orientation state in `kd_orientation`). The four grounded states (`FUFA FDFT FUFT FDFA`) have a `control` (`grounded_control`) that runs `WAKE_RULES`; all the other wake states (`Wake_Stand`, `Wake_Crouch`, the rolls, tech rolls, `Quick_Back_Roll`, `Wake_Backdash`, the four wake attacks) have an `update` only. None of them has a row in `CANCEL_TABLE`, `INTERRUPT_TABLE` or `GROUND_RULES` (stages 2 and 3 never fire for them, no dash / sidestep / cancel can start from a roll). `is_knockdown_state` = the whole chain (`kd_orient` / `kd_stay` ride along, `transition` wipes them when the fighter leaves it); `is_lockout_state` = `Air_Hit`, `Kd_Bounce`, the grounded four, `Wake_Stand`, `Wake_Crouch` (hits on these are recorded only, no reaction); rolls, `Wake_Backdash` and wake attacks are NOT lockouts (a hit interrupts them, geometry decides what can hit: 0.3 m volume). Hits (`resolve_combat` pass B, in order): blocked -> Block_Stun; defender is a lockout -> recorded only; row has `knockdown` -> `knock_down` (-> `Air_Hit`, `tech = row.can_tech`); otherwise Hit_Stun (a Jump victim: recorded only).
+
+### Wakeup rules (`WAKE_RULES`, `states_wake.odin`, ADR 0010)
+
+`grounded_control` runs these rows first-applicable-wins, then (no row applied) `state_frame >= kd_stay` -> `Wake_Stand`. Priority, highest first (checked against this list by `test_wake_happy_wake_rules_match_documented_priority`): wake attacks beat `d/b` and the rolls.
+
+| # | Row | Input (P1 style, P2 mirrored) | Result |
+| --- | --- | --- | --- |
+| 1 | `spring_kick` | b or f held now / 1 f ago + 3+4 chord, only FUFA / FDFT | Spring_Kick |
+| 2 | `toe_kick` | d held now / 1 f ago + 3 or 4, only FUFA / FUFT | Toe_Kick |
+| 3 | `wake_low_kick` | 3 | Wake_Low_Kick |
+| 4 | `wake_mid_kick` | 4 | Wake_Mid_Kick |
+| 5 | `side_roll_r` | d+1 (the `1` press with d held, no delay) | Side_Roll_R (foreground, -z) |
+| 6 | `roll_fl` | u and f recent (both down now or 1 f ago), no d | Roll_FL (diagonal forward + background) |
+| 7 | `roll_fr` | d and f recent, no u | Roll_FR (diagonal forward + foreground) |
+| 8 | `side_roll_l` | `1`, or u alone (also u/b) one frame after its press | Side_Roll_L (background, +z) |
+| 9 | `wake_crouch` | d or d/b alone (not d/f) one frame after its press | Wake_Crouch |
+| 10 | `roll_f` | f alone one frame after its press (no u / d recent) | Roll_F |
+| 11 | `roll_b` | b alone one frame after its press (no u / d recent) | Roll_B |
+
+**Direction timing:** a direction is *recent* when it is down now or was down 1 f ago. A plain u / d / f / b fires one frame after its press edge (`dir_fire`: held and not freshly pressed, or its edge was 1 f ago; a key already down when the body settles fires at once), which is the time the second key of a diagonal has to arrive. A diagonal fires on the first frame both keys are recent. So two keys within 1 f = the diagonal, 2+ f apart = the first key's plain move and the second does nothing.
+
+The direction rows also wait one frame while a 3 / 4 press is still maturing (`kick_maturing`), so `f+3+4` and `d+3` read as the spring / toe kick and not as a roll.
+
+No pending buffer on the ground any more (ADR 0012): a plain `u` / `d` / `f` / `b` rolls on the press. With no row applying the fighter lies until `kd_stay` and rises on its own (`Wake_Stand`). End of recovery (one helper, `recover_free`): `u` held at the end of a `Wake_Stand` -> `Pre_Jump`, `d/b` -> `Crouch_Block`, `b` -> `Guard`, otherwise `Neutral` with the ground rules running in the same step (so `d` held -> `Crouch`, no dead frame).
+
+**Roll taps (ADR 0012):** `roll_update` (shared by the six rolls) runs `roll_tap_watch` every frame: a 2nd press of the roll's direction during the first roll (<= `DOUBLE_TAP_WINDOW` frames in) sets `hold_age = 1` (queued; `second_press_held` keeps it counting in roll states); on the final frame a queued tap restarts the same roll (`enter_state`, no dead frame) if `roll_chain_ok` finds room. `kd_stay` holds the roll ordinal (1 .. `ROLL_CHAIN_MAX` = 2, clamped by `sanitize_knockdown`), so a 3rd tap changes nothing. Holding never chains. On `Roll_B` a 2nd `b` held 7 frames cancels into `Wake_Backdash`. Crouch_Walk / Crouch_Dash: `crouch_dash_input` (`input.odin`), `crouch_dash_update` (`states_dash.odin`), `is_walker` (push.odin: Crouch_Walk shoves like Walk_F).
+
+**Motion hooks** use the radial axis (`toward`, passed to every `motion` hook), never `face`: `Roll_F` / `Roll_B` 1.1 m, `Roll_FL` / `Roll_FR` (diagonals: `motion_roll_diag`, 0.707 x ROLL_SPEED on the radial and the tangent axis, no orbit projection), `Side_Roll_*` / `Tech_Roll_*` orbit the opponent (distance kept), `Quick_Back_Roll` 0.8 m, `Wake_Backdash` 1.0 m after a 10 f rise, `Spring_Kick` 1 m. `yields_to_pushbox` states (rolls, tech rolls, `Quick_Back_Roll`, `Spring_Kick`) take the whole overlap in `resolve_bodies`: the roller is stopped at 0.90 m, the opponent is never shoved.
+
+### Facing (ADR 0011)
+
+`face` is a hashed unit vector that no longer tracks the opponent every step. `realign_facing` (end of `step`) snaps it to the opponent only for a fighter that ends the step in `Walk_F`, `Dash_F`, `Run`, `Sidestep` or `Sidewalk` (the mover always faces the opponent); `starts_attack` snaps it once when an `Attack` or wake attack is entered (startup, from the start-of-step opponent position) and the move then keeps it. Everything else (idle, `Walk_B`, `Guard`, crouch family, `Backdash`, `Jump`, stun, the knockdown / wakeup chain incl. rolls) keeps its facing; a non-unit stored `face` (zero / hostile) is re-aimed. Radial and tangent axes come from the line between the fighters, so `f` / `b` / `u` / `d` do not depend on `face`. `update_facing` (aim both) remains for `init` and tests only.
 
 ### File map (`src/sim`)
 
@@ -76,15 +112,18 @@ Stage 2 rows are listed with frame data in [movement.md](movement.md) section 10
 | `input.odin` | `Button`/`Input`, SOCD `read_dirs`, ring-buffer queries, tap tracker, buffered scans, `Step_Ctx`, `read_step_input` |
 | `state.odin` | `State_Handlers`, `STATE_TABLE`, `enter_state` / `transition`, dispatch (`run_update/control/motion`), shared hooks |
 | `cancel.odin` | `CANCEL_TABLE`, `try_cancel`, `INTERRUPT_TABLE`, `try_interrupt` |
-| `states_ground.odin` | `GROUND_RULES`, `ground_control`, crouch / run gates, Rising, Guard, walk / run motion |
+| `states_ground.odin` | `GROUND_RULES`, `ground_control`, crouch / run gates, Rising, Guard, walk / crouch-walk / run motion |
 | `states_dash.odin` | Dash_F, Backdash |
 | `states_side.odin` | Sidestep, Sidewalk, chain grace |
 | `states_air.odin` | Pre_Jump, Jump |
 | `states_combat.odin` | Attack, Hit_Stun, Block_Stun, `start_attack`, `enter_stun` |
+| `states_knockdown.odin` | Air_Hit, Kd_Bounce, `knock_down`, `is_grounded_state`, `is_knockdown_state` (whole chain), `is_lockout_state`, `kd_orientation`, `sanitize_knockdown` |
+| `states_wake.odin` | `WAKE_RULES`, `grounded_control`, Wake_Stand / Wake_Crouch, rolls, tech rolls (`try_tech`), Wake_Backdash, wake attacks, `recover_free`, wake motion hooks |
 | `combat.odin` | attack table, volumes, guard matrix, `resolve_combat`, pushback, `sanitize_combat` |
-| `push.odin` | orbit projection, pushbox, wall loop (`resolve_bodies`), facing |
+| `push.odin` | orbit projection, pushbox, wall loop (`resolve_bodies`), facing (`realign_facing`, `starts_attack`) |
 | `sim.odin` | `init`, `rng_next`, `state_hash`, `update_fighter`, `sanitize`, `step` |
 | `fixed.odin` | 16.16 fixed-point math |
+| `testing.odin` | TEST SUPPORT ONLY: public `test_*` wrappers of the private procs / tables the tests in `tests/sim` exercise (`test_enter_state`, `test_transition`, `test_state_table`, `test_ground_rules`, ...); no behaviour of its own |
 
 ### How to add a state
 
@@ -104,11 +143,12 @@ Append a row to `ATTACKS` in `combat.odin` (row i = button B(i+1); the table len
 - `Fixed :: distinct i32` (16.16): `fixed_from_int`, `fixed_to_int` (floors), `fixed_mul`, `fixed_div`, `fixed_neg`, `fixed_abs`, `fixed_clamp`, `FIXED_ONE/MAX/MIN`
 - `Vec2 {x, z: Fixed}`: `vec2_add/sub/neg/scale/perp/length/normalize`; `isqrt(u64) -> u64` (floor)
 - `Button :: enum u8 {Up, Down, Left, Right, B1(LP), B2(RP), B3(LK), B4(RK)}`; `Input :: bit_set[Button;u16]`
+- Debug harness (not an input, never recorded for replay): `force_knockdown(^Game_State, idx, orientation)`, `reset_match(^Game_State)` (= `init`); see [grounded.md](grounded.md)
 - `init(^Game_State)`, `step(^Game_State, [2]Input)`, `rng_next` (xorshift32), `state_hash` (FNV-1a over raw bytes)
 
 ## Data
 
-`Game_State {frame u32, rng u32, fighters [2]Fighter}` = 320 bytes. `Fighter` = 156 bytes (31 movement words (124 B) + 8 combat words (32 B), `side_chain` included; was 164 B / 336 B before health and `out_dmg` were removed): `pos Vec2` (x,z), `y` (height, 0 = grounded), `face Vec2` (unit vector toward opponent), `state Fighter_State` (i32 enum: Neutral, Walk_F, Walk_B, Sidestep, Sidewalk, Dash_F, Run, Backdash, Crouch, Pre_Jump, Jump, Crouch_Block, Rising, Guard, Attack, Hit_Stun, Block_Stun), `state_frame` (frames since entry; entry frame reads 0; saturates at `STATE_FRAME_CAP` = 100000), `tap_dir`, `tap_timer` (double-tap tracker), `prev_input` (u32 of last Input bits), `side_dir` (+1 Up / -1 Down), `vy` (vertical speed, Jump only), `jump_d` (Vec2 horizontal velocity locked at takeoff), `wr_grace_frames` (set to 6 on Run auto-exit, only decrements; Phase 2 hook), `hold_age` (frames the 2nd press of a double-tap has been held continuously; 0 = not tracking), `prejump_len` (takeoff delay chosen at the Up press), `down_held` (consecutive Down frames, capped at `VERT_PENDING_DOWN`), `input_hist [16]u16` (masked raw Input of the last 16 frames, ring), `hist_n` (frames pushed; this frame sits in slot `hist_n & 15`), `cancel_mark` (`hist_n` when buffered inputs were last consumed), `last_cancel` (1 + `CANCEL_TABLE` index of the last cancel, 0 = none), `cancel_n` (`hist_n` of that step; lets the overlay mark it), combat: `atk` (1..4 while Attack), `has_hit`, `stun_len`, `block_stance`, `push_left` (Fixed), `out_kind`/`out_level`/`out_frame` (last attack result, see combat.md section 4). All fields 4 bytes, no padding (`#assert`ed), so byte hash/compare and `snap := state` are valid.
+`Game_State {frame u32, rng u32, fighters [2]Fighter}` = 336 bytes. `Fighter` = 164 bytes (31 movement words (124 B) + 8 combat words (32 B) + 2 knockdown words (`kd_orient`, `kd_stay`, 8 B), `side_chain` included; was 156 B / 320 B before the knockdown loop, ADR 0009): `pos Vec2` (x,z), `y` (height, 0 = grounded), `face Vec2` (unit vector toward opponent), `state Fighter_State` (i32 enum: Neutral, Walk_F, Walk_B, Sidestep, Sidewalk, Dash_F, Run, Backdash, Crouch, Pre_Jump, Jump, Crouch_Block, Rising, Guard, Attack, Hit_Stun, Block_Stun, Air_Hit, Kd_Bounce, FUFA, FDFT, FUFT, FDFA, Wake_Stand, Wake_Crouch, Roll_F, Roll_B, Side_Roll_L, Side_Roll_R, Wake_Backdash, Tech_Roll_L, Tech_Roll_R, Quick_Back_Roll, Wake_Low_Kick, Wake_Mid_Kick, Toe_Kick, Spring_Kick, Crouch_Walk, Crouch_Dash, Quick_Stand, Roll_FL, Roll_FR; 42 states), `state_frame` (frames since entry; entry frame reads 0; saturates at `STATE_FRAME_CAP` = 100000), `tap_dir`, `tap_timer` (double-tap tracker), `prev_input` (u32 of last Input bits), `side_dir` (+1 Up / -1 Down), `vy` (vertical speed, Jump only), `jump_d` (Vec2 horizontal velocity locked at takeoff), `wr_grace_frames` (set to 6 on Run auto-exit, only decrements; Phase 2 hook), `hold_age` (frames the 2nd press of a double-tap has been held continuously; 0 = not tracking), `prejump_len` (takeoff delay chosen at the Up press), `down_held` (consecutive Down frames, capped at `VERT_PENDING_DOWN`), `input_hist [16]u16` (masked raw Input of the last 16 frames, ring), `hist_n` (frames pushed; this frame sits in slot `hist_n & 15`), `cancel_mark` (`hist_n` when buffered inputs were last consumed), `last_cancel` (1 + `CANCEL_TABLE` index of the last cancel, 0 = none), `cancel_n` (`hist_n` of that step; lets the overlay mark it), combat: `atk` (1..4 while Attack, 5..8 in the wake attacks), `has_hit`, `stun_len`, `block_stance`, `push_left` (Fixed), `out_kind`/`out_level`/`out_frame` (last attack result, see combat.md section 4), knockdown: `kd_orient` (grounded state to settle into; 0 outside the chain; Air_Hit / Kd_Bounce may carry the flag bit `KD_NO_TECH` 0x100), `kd_stay` (grounded duration; `KD_STAY_AFTER_ROLL` 1 on a post-roll Wake_Stand; 0 outside). Wake attacks reuse `atk` (5..8). `vy` / `jump_d` / `y` are also live in `Air_Hit`. All fields 4 bytes, no padding (`#assert`ed), so byte hash/compare and `snap := state` are valid.
 
 ## Coordinate / camera / input convention (render and input must match)
 
@@ -117,37 +157,21 @@ Append a row to `ATTACKS` in `combat.odin` (row i = button B(i+1); the table len
 - Inputs are screen-relative as polled: Left/Right/Up/Down.
   - **Forward**: P1 = Right, P2 = Left. **Back** = opposite.
   - **Up = jump** (double-tap = sidestep into the screen, +z background); **Down = crouch** (double-tap = sidestep toward the camera, -z). Both players use the same z sign (axis = `perp(P1.face)`, with P1.face = normalize(P2-P1) = (1,0) at start; perp(x,z) = (-z,x)).
-- `face` = normalize(opponent - self), recomputed at end of every step. P2.face is exactly -P1.face.
+- `face` = unit vector, re-aimed at the opponent only by the actions listed in "Facing (ADR 0011)" above (it is NOT recomputed every step any more). `init` aims both; P2.face = -P1.face there.
 - SOCD: Left+Right = neither, Up+Down = neither.
 - `step` masks raw input to the 8 defined buttons first (junk bits never reach `prev_input`/hash).
 
 ## Movement rules
 
-- **Press edges** come from the RAW newly-pressed button (`inp - prev_input`) AND the post-SOCD direction being active. So hold R, tap L, release L re-exposes R with no raw edge: no phantom dash/tap. Same for Up/Down.
-- Double-tap (shared `tap_dir`/`tap_timer`, one direction tracked at a time): second press edge of the same direction within the window (inclusive, press-to-press): `DOUBLE_TAP_WINDOW` (10) for f,f / b,b, `DOUBLE_TAP_WINDOW_VERT` (12) for d,d. Fwd -> Dash_F, back -> Backdash, Up/Down -> Sidestep. `UP_DOUBLETAP_WINDOW` (12) for u,u, independent of `PREJUMP_FRAMES` (8): a 2nd Up after takeoff (gaps 9..12) snaps the plain hop to the ground and Sidesteps (late cancel). Single taps/holds never dash or sidestep.
-- **No other direction in between (all double-taps)**: a double-tap is the SAME direction twice with no press edge of any other direction (fwd/back/up/down, post-SOCD, a held key does not count) from the 1st tap through the 2nd. The tracker overwrites `tap_dir` on any other press; a frame with two direction press edges (a chord, e.g. Down+Right) voids any pending tap and starts none. Releasing Crouch / Crouch_Block arms no tap (the old synthetic crouch-release d tap and `down_dirty` are gone). For Up/Down the first press must also be a quick tap (`first_tap_quick`: released within `TAP_MAX_FRAMES` of its press edge, before the 2nd press), checked on the live tracker and in `buffered_double_tap`; a held crouch / hop key never pairs; a tracker pair with no first press in the ring never pairs. The buffer `double_tap`/`buffered_double_tap` (and so every cancel row using them) reject a pair when `other_dir_pressed_at` is true on any frame between the two presses inclusive. Repros fixed: `[Down x4][Down+Right x4][Down x4][none x4][Down x3]` and `[Down x20][Down+Right x3][none x3][Down x3]` no longer sidestep; `[Down x20][none x5][Down x3]` no longer sidesteps either (crouch release arms no tap).
-- **Tap vs hold** (`hold_age`, ONLY for these two uses): the 2nd press of a double-tap starts `hold_age = 1`; it counts continuous frames the key stays held and resets to 0 on release. Tap = released with `hold_age <= TAP_MAX_FRAMES` (6); hold = still held at `hold_age == 7`.
-  - u,u / d,d: tap = plain Sidestep (full 18f arc). Hold: at `hold_age` 7 the Sidestep switches to Sidewalk immediately and keeps orbiting while held.
-  - f,f: tap = Dash_F runs `DASH_FRAMES` (14) then Neutral (Walk_F if f held). Hold: at dash frame `DASH_RUN_CHECK_FRAME` (12), evaluated ONCE with the pre-step distance: `dist > RUN_MIN_DIST` (2.5) -> Run, else Neutral -> Walk_F (f held). Released after age 7 but before frame 12 counts as a tap.
-- **Run**: stays until f is released or `dist <= RUN_STOP_DIST` (1.2): then Walk_F if f held else Neutral, and `wr_grace_frames = 6` (decrements each step, otherwise a no-op in Phase 1).
-- **Body pushing** (replaces the old velocity clamp): a Walk_F fighter keeps walking into the opponent's pushbox (`PUSHBOX_MIN_DIST` 0.90). The overlap is resolved along r by role, never player index: if exactly one fighter is in Walk_F, the non-walker takes `PUSH_DEFENDER_PCT` (85%) and the walker the remainder (15%, so the overlap is fully resolved); the shoved fighter's state does not change. Both walking, or no walker (sidestep/jump landings etc.): symmetric 50/50. If the arena clamp then re-creates an overlap, the fighter nearer the center takes all of it (so a pinned defender pushes the remainder back onto the walker; both at the wall split). RUN is ineligible in contact: Run auto-exits at `dist <= RUN_STOP_DIST` (1.2) which contains contact, and the dash->Run check needs `dist > 2.5`, so a Run can never start or continue while touching.
-- Dashes start from Neutral/Walk (Dash_F) or Neutral/Walk/Run (Backdash) via the ground logic, or from other states only through `CANCEL_TABLE` rows. Dash_F/Backdash: fixed duration, cancellable only per the table.
-- **Held Up re-jump**: when a Jump lands and Up is still held (post-SOCD), the fighter enters `Pre_Jump` with `prejump_len = RE_JUMP_FRAMES` (3) instead of Neutral: no 12f pending, no sidestep cancel (the cancel needs `prejump_len == PREJUMP_FRAMES`; the same value is kept through a plain hop as the late-cancel marker and cleared on landing), direction re-captured from f/b at each takeoff. Cycle = 29 frames (3 grounded + 26 air). Releasing Up on the ground stops it after the next landing (a started Pre_Jump still takes off). Sidestep/Sidewalk/side_chain rules are unchanged (held Up after a Sidestep is still Sidewalk).
-- **Vertical pending (`VERT_PENDING_DOWN` = 8; Up has `PREJUMP_FRAMES` = 8 and `UP_DOUBLETAP_WINDOW` = 12)**: the first Up/Down press from a free ground state keeps the fighter standing.
-  - Up: enters `Pre_Jump` (grounded, standing; takeoff after `PREJUMP_FRAMES` = 8). A 2nd Up press edge up to and including the 12th gap frame starts Sidestep +z: while in Pre_Jump (gaps <= 8) it cancels the pre-jump; in `Jump` with `state_frame <= UP_DOUBLETAP_WINDOW - PREJUMP_FRAMES` and the plain-hop marker it is a late cancel (`y = 0`, `vy = 0`, `jump_d` cleared, `prejump_len = 0`, Sidestep). Gap 13 = a jump plus a separate press. Otherwise takeoff: `Jump` with `vy = JUMP_VY`; horizontal velocity captured from what is held that frame (fwd = `face * JUMP_F_SPEED`, back = `-face * JUMP_B_SPEED`, none = straight up), locked. Holding Up never bunny-hops.
-  - **Diagonal bypass**: if fwd or back is already held on the frame of the Up press edge, `prejump_len = PREJUMP_DIAG_FRAMES` (3) and there is no sidestep cancel. A direction added after the Up press does not change the choice (pre-jump). (3 is an interpretation; tune it.)
-  - Down: standing stays standing; `Crouch` begins only once Down has been held `VERT_PENDING_DOWN` (8) frames (`down_held`). Releasing earlier never crouches; a 2nd Down press within the window cancels into Sidestep -z with no crouch frames. Down+Back (d/b) bypasses the delay: `Crouch_Block` on frame 1. Already crouched (Crouch/Crouch_Block) -> no delay. Down held while walking falls through to the walk logic until the pending ends.
-- **Crouch / Crouch_Block / Rising**: level-triggered while Down held (Crouch_Block if Back also held; Crouch_Block blocks Low, see combat.md). No movement or dashes. Releasing Down enters `Rising` for `RISING_FRAMES` (8) then Neutral (ground logic applies the same frame). Rising is a lockout; only a vertical double-tap cancels it into Sidestep. The release arms nothing: a Down press afterwards (during Rising it is held until Rising ends) follows the normal rules (plain d pending 8 f then Crouch, d/b instant Crouch_Block). Only a fresh quick d,d inside Rising cancels into Sidestep -z.
-- **Sidestep**: `SIDESTEP_FRAMES` (18), completes even if released. At the end, any held vertical direction (same or opposite) -> Sidewalk in that direction, else Neutral.
-- **Continuous sideways**: while in Sidestep, tapping the SAME direction again re-triggers it: the full arc restarts (`state_frame = 0`; chosen over "extend" for simplicity/determinism; symmetric). Presses in Sidestep/Sidewalk never start pending windows (those states do not run the ground logic): no Pre_Jump/Crouch mid-orbit. Leaving a sideways move (Sidestep end, Sidewalk release) arms `side_chain = SIDEWAYS_CHAIN_FRAMES` (12; counted from the leaving step, press gap 1..12 works): a fresh PLAIN Up/Down press (no fwd/back held, either direction) starts a new Sidestep in that direction immediately, with no pending/pre-jump/crouch. After 12 frames normal rules apply (single Up = pending/jump, single Down = pending/crouch; double-tap still sidesteps). d/b still gives instant Crouch_Block and Up+fwd/back still takes the diagonal jump (those win over the chain). While still IN Sidestep the opposite direction does not re-trigger: it is picked up at Sidestep expiry or, in Sidewalk, reverses the orbit.
-- **Realistic-timing table** (`test_realistic_double_tap_table`: press 3f, 2nd press held 2f/12f): u,u works for press-to-press gap <= 12 (Sidestep; Sidewalk if 2nd held >= 7; gaps 9..12 are late cancels of an airborne hop); gap >= 13 is a plain jump and the 2nd Up is a separate press. d,d works for gap <= 12; gap >= 13 is two ordinary presses (2nd held -> Crouch after 8f). This is window timing, not routing; tune `UP_DOUBLETAP_WINDOW` / `DOUBLE_TAP_WINDOW` if human taps (gap ~6..14) feel too tight.
-- **Sidewalk rule (B2)**: reached from Sidestep expiry or the hold switch. While in Sidewalk the currently held vertical direction (Up or Down, no fresh edge needed) sets `side_dir`, so reversing switches the orbit without dropping to Neutral; releasing both -> Neutral (then walk/crouch logic same frame). Sidewalk cannot start from plain Neutral/Crouch with a held key.
-- **Facing**: `face` auto-updates (toward the opponent) in every non-airborne state. While in `Jump` it is LOCKED at the takeoff facing (the opponent's face keeps tracking); auto-facing resumes the frame after landing. The orbit tangent is derived from the P1->P2 geometry, not from `face`, so a locked face never skews orbits. P1/P2 mirror symmetry (positions, y, states) is tested incl. jumps.
-- Sidestep/Sidewalk **orbit**: all displacement is computed from pre-step positions; the moved point is re-projected onto the circle around the opponent's pre-step position with the pre-step radius (normalize * radius). Distance stays constant (drift < 1/16 over 60 frames of sidewalk), no float trig.
-- **Airborne pushbox rule**: the pushbox is purely horizontal; `y` is ignored. A jumper cannot pass through or land inside the opponent (they push each other like walkers), so no crossovers and no landing pops, and `face` never flips. Revisit when attacks/air hitboxes exist.
-- Resolution order per step: update fighters -> displacement from old positions (symmetric, order independent; pushback from a hit is added here) -> pushbox separation (half each, rounded up) -> arena clamp -> if the wall re-created overlap, move only the fighter nearer the center -> clamp again -> `resolve_combat` (hit/block, simultaneous) -> facing (locked in Jump and Attack). The wall step repeats clamp + separate up to `WALL_ITERS` (6) times, stopping once overlap <= `WALL_TOL` (1/1024 m), so after every `step` the overlap is <= 1/256 m for all inputs incl. sanitized out-of-arena states (worst measured 64 raw = 1/1024 m).
-- Arena: circle of `ARENA_RADIUS` around origin; clamp = normalize * radius (can exceed by ~1-2 raw units).
-- **Run + vertical / back**: in Run (and Dash_F with f held) a single Up/Down press edge is a Sidestep cancel, never a jump or crouch; a back press edge in Run fires Run>Guard even with f still held (see movement.md section 5).
+The rules (double-tap windows, tap vs hold, no-other-direction, Run, vertical pending, Rising, sideways chain, body push, held-Up re-jump, crouch walk / dash, rolls) are written ONCE in [movement.md](movement.md) sections 1-7, 19 and 20, with their constants in section 13. Implementation notes that are not rules:
+
+- **Press edges** come from the RAW newly-pressed button (`inp - prev_input`) AND the post-SOCD direction being active, so hold R, tap L, release L re-exposes R with no raw edge: no phantom dash / tap.
+- The double-tap tracker (`tap_dir` / `tap_timer`) is overwritten by any other direction press; a chord voids it; `hold_age` counts the 2nd press for tap vs hold; the buffered variants (`double_tap`, `buffered_double_tap`, `first_tap_quick`, `other_dir_pressed_at`) read the 16-frame ring and are what the cancel rows use.
+- Sidestep / Sidewalk **orbit**: all displacement is computed from pre-step positions; the moved point is re-projected onto the circle around the opponent's pre-step position with the pre-step radius (normalize * radius). Distance stays constant (drift < 1/16 over 60 frames of sidewalk), no float trig.
+- **Airborne pushbox rule**: the pushbox is purely horizontal; `y` is ignored, so a jumper cannot pass through or land inside the opponent and `face` never flips.
+- **Facing** (ADR 0011): see "Facing" above; the orbit tangent comes from the P1 -> P2 geometry, not from `face`.
+- Resolution order per step: update fighters -> displacement from old positions (symmetric, order independent; pushback from a hit is added here) -> pushbox separation (half each, rounded up) -> arena clamp -> if the wall re-created overlap, move only the fighter nearer the center -> clamp again -> `resolve_combat` (hit / block, simultaneous) -> `realign_facing`. The wall step repeats clamp + separate up to `WALL_ITERS` (6) times, stopping once overlap <= `WALL_TOL` (1/1024 m), so after every `step` the overlap is <= 1/256 m for all inputs incl. sanitized out-of-arena states.
+- Arena: circle of `ARENA_RADIUS` around the origin; clamp = normalize * radius (can exceed by ~1-2 raw units).
 
 ## Input ring buffer + cancel table (Phase 2)
 
@@ -163,52 +187,24 @@ Append a row to `ATTACKS` in `combat.odin` (row i = button B(i+1); the table len
 - **KBD loop**: b,b -> (hold d/b, fires at Backdash frame 8 or the first eligible step) Crouch_Block -> release b / re-tap b,b with d held (Crouch_Block <-> Crouch while b toggles) -> Backdash cancel -> ... Interpretation: any crouch-family state (Crouch_Block, Crouch, Rising) may cancel into Backdash on b,b, since toggling b with d held passes through Crouch. Side effect: b,b from a plain crouch is now a backdash (previously none; `test_crouch_block_and_pending` waits 12f between its back presses).
 - **Measured** (`test_kbd_vs_raw_backdash`, 57 frames): KBD x3 retreats about 2.95 m vs 4.75 m for four back-to-back raw b,b (3 whole blocks of 20f); KBD is NOT farther in this graybox (it trades distance for guard coverage, which is invisible until blocking exists).
 
-## Tuning (movement constants at the top of `fighter.odin`, placeholders, per frame; combat constants are in combat.md section 7)
+## Tuning
 
-| Constant | Value |
-|---|---|
-| `WALK_F_SPEED` / `WALK_B_SPEED` | 0.045 / 0.035 |
-| `SIDESTEP_FRAMES` / `SIDESTEP_DISTANCE` | 18 / 1.0 (speed = dist/frames) |
-| `SIDEWALK_SPEED` | 0.030 |
-| `DASH_FRAMES` / `DASH_SPEED` | 14 / 0.108 (2.4x walk_f) |
-| `BACKDASH_FRAMES` / `BACKDASH_SPEED` | 18 / 0.091 (2.6x walk_b) |
-| `RUN_SPEED` | 0.126 (2.8x walk_f) |
-| `DOUBLE_TAP_WINDOW` / `DOUBLE_TAP_WINDOW_VERT` | 10 (f,f / b,b) / 12 (d,d); `UP_DOUBLETAP_WINDOW` 12 (u,u) |
-| `TAP_MAX_FRAMES` | 6 (tap <= 6, hold >= 7) |
-| `DASH_RUN_CHECK_FRAME` / `RUN_MIN_DIST` / `RUN_STOP_DIST` | 12 / 2.5 / 1.2 |
-| `WR_GRACE_FRAMES` | 6 (counter only decrements in Phase 1) |
-| `RISING_FRAMES` | 8 |
-| `VERT_PENDING_DOWN` | 8 |
-| `PREJUMP_FRAMES` / `PREJUMP_DIAG_FRAMES` | 8 / 3 |
-| `SIDEWAYS_CHAIN_FRAMES` | 12 (grace after leaving Sidestep/Sidewalk) |
-| `PUSH_DEFENDER_PCT` | 85 (share of a Walk_F shove's overlap given to the non-walking fighter) |
-| `PUSHBOX_RADIUS` / `PUSHBOX_MIN_DIST` / `ARENA_RADIUS` | 0.45 / 0.90 / 8.0 |
-| `START_X` | 2.0 |
-| `JUMP_VY` / `GRAVITY` | 12.5*g / 0.0064 per frame (26 frames air, apex ~0.54 m) |
-| `JUMP_F_SPEED` / `JUMP_B_SPEED` | = `WALK_F_SPEED` / `WALK_B_SPEED` |
-| `STATE_FRAME_CAP` | 100000 |
-| `RE_JUMP_FRAMES` | 3 (grounded Pre_Jump after landing with Up still held) |
-| `GUARD_FRAMES` | 8 |
-| `CANCEL_BUFFER_FRAMES` | 6 (look-back for buffered cancel inputs; 7 frames early is lost) |
-| `HIST_LEN` | 16 |
-| `JUMP_Y_CAP` / `HIST_N_CAP` / `STATE_FRAME_FLOOR` | 2 m / 0x3FFFFFFF / -64 (sanitize bounds only) |
-
-Constants are integer const expressions (`FIXED_ONE * 45 / 1000`); no float literals.
+All movement constants (value, file:line, what raising it does) are in [movement.md](movement.md) section 13; combat constants in [combat.md](combat.md) section 7. They are integer const expressions (`FIXED_ONE * 45 / 1000`, no float literals) at the top of `src/sim/fighter.odin`. Sanitize bounds (`JUMP_Y_CAP`, `HIST_N_CAP`, `STATE_FRAME_FLOOR`, `STATE_FRAME_CAP`) live there too.
 
 ## Conventions
 
 - `fixed_mul`/`fixed_div` round toward zero (symmetric for negatives) and saturate to i32; `fixed_div` by 0 gives max/min by sign of `a` (0 if `a==0`). `fixed_abs(min)` = max. `vec2_length` saturates; `vec2_normalize(0)` = 0.
 - Symmetry is a tested invariant: mirrored inputs give mirrored positions (`p2.x == -p1.x`, same z), which depends on the rounding convention.
-- Golden hashes change only deliberately with sim behavior/layout changes. **Current (blocking-only, `Fighter` 156 B): 900 f `GOLDEN_HASH_900` = `0x632e158e47c2f3da`, KBD `GOLDEN_KBD_HASH` = `0xa918e557069d6d7f`, combat `GOLDEN_COMBAT_HASH` = `0xd4fcf391b2e8b9cc`; the state-pattern refactor (ADR 0007) did not change them.** History: `0x7e4ca56d855d49bd` (plain-Up takeoff 12 f -> 8 f, then `Fighter.down_dirty` removed: Fighter 128 B; KBD `0xe63dbd695c9d0407`). Before that `0xfeab5a072f3a91f2` (changed in Phase 2 by the +52 byte Fighter layout (ring, marks, last_cancel), the Guard state, held-Up re-jump and the cancel table (crouch-family b,b, Rising dash); previous `0xe85fe1d3de3b14bd` = body pushing + 12f vertical windows on top of Rules v2: new timings/constants, pending windows, Rising/Crouch_Block, tap/hold, run rules, air facing lock, 3 new Fighter fields +16 bytes).
+- Golden hashes change only deliberately with sim behavior / layout changes. **Current (`Fighter` 164 B, `Game_State` 336 B; ADR 0012 crouch walk): 900 f `GOLDEN_HASH_900` = `0xe44850d696a04c1d`, KBD `GOLDEN_KBD_HASH` = `0xbc59aded461c65df` (unchanged since the layout change), combat `GOLDEN_COMBAT_HASH` = `0xf4c310e980b95c36`** (constants in `tests/sim/sim_test.odin`, `sim_suite_smoke_test.odin`, `sim_suite_block_test.odin`, each with its own history comment; the differential proofs are in ADRs 0011 and 0012). Moving the tests into `tests/` changed no hash. Older values: ADR 0011 (facing) `0xf38263daccc7c433` / `0xbc59...` / `0xfb19d89ac78af639`; before it `0x3e623f790af7bada` / `0xbc59...` / `0xa05c0f29626e73ec`; before ADR 0009 (156 B) `0x632e158e47c2f3da` / `0xa918e557069d6d7f` / `0xd4fcf391b2e8b9cc`. The ADR 0010 wakeup pass changed no layout and no hash. Earlier history is in git.
 - Combat first pass (with health, `Fighter` 164 B): 900 f `0x5e35bb718e6ab240`, KBD `0xbd7e6ff900201177`, combat `0x9150f5069fce5cd2`; replaced when health was removed (layout shrink only, combat.md section 6). Earlier values are in git history.
 - `step` masks inputs itself, so replays/netcode may pass raw bits.
 - **Sanitize** (`sanitize`, top of every `step`, both fighters): hostile/corrupted state (bad snapshot or packet, memory damage) is clamped into the documented ranges before the step: invalid `state` enum -> Neutral; `state_frame` to [`STATE_FRAME_FLOOR` (-64), `STATE_FRAME_CAP`]; `tap_dir` to 0..4, `tap_timer` 0..12, `hold_age` 0..32, `prejump_len` 0..8, `side_chain` 0..13, `down_held` 0..8, `wr_grace_frames` 0..6, `side_dir` to -1..1; `hist_n` outside 0..`HIST_N_CAP` -> 0, `cancel_mark`/`cancel_n` to 0..`hist_n`, `last_cancel` to the table range; ring/`prev_input` junk bits masked; outside `Jump`: `y = vy = 0`, `jump_d = 0`; in `Jump`: `y` to 0..`JUMP_Y_CAP` (2 m), `vy` to +/-2*`JUMP_VY`, `jump_d` to +/-1; `face` components to +/-1; `pos` to a box of arena radius + 1 m. A strict no-op for every state the sim produces itself (golden hashes unchanged). Found by the poison suite: without it a corrupted field could stick forever (e.g. invalid enum, `prejump_len` = max, `cancel_mark` > `hist_n` disabling cancels) or saturate positions into overlap. `frame` is not sanitized (wraps). Combat fields are clamped in `sanitize_combat` (`atk` 0..4 and only in Attack, a stun without length -> Neutral, `push_left` 0..1 m, `out_*` ranges).
 
 ## Interactions
 
-`src/game` calls `init`/`step`; render reads `Game_State` read-only (the F1 overlay reads `input_hist` through `hist_input` and `last_cancel`/`CANCEL_TABLE` names).
+`src/main.odin` calls `init`/`step`; render reads `Game_State` read-only (the F1 overlay reads `input_hist` through `hist_input` and `last_cancel`/`CANCEL_TABLE` names).
 
 ## Gotchas / TODO
 
-- Check: `python3 scripts/build.py check src/sim -no-entry-point`; test: `python3 scripts/build.py test src/sim` (194 tests: 19 of them test the state pattern (`make test-cat CAT=state`), 42 are combat (`make test-cat CAT=atk`); 175 before the state tests; 178 before health/KO were removed (3 KO tests deleted); the earlier 133: 46 below + the 61-test categorized suite + 11 perfection-pass tests + 15 u,u window / first-tap tests, see [movement.md](movement.md) section 11; the 46 = Phase 2 adds ring buffer, cancel rows boundary/mirror/wrong-state, buffer window, consumption, Run rows, KBD loop/vs raw/mirror/snapshot, held-Up re-jump. Earlier 32: the above plus Rules v2: crouch/pending/Crouch_Block/Rising, crouch->sidestep window, diagonal jump bypass, tap vs hold, dash vs run + auto-exit, pushbox clamp, air facing lock, continuous sideways, v2 mirror symmetry).
-- Not yet: air attacks, counter-hit/launchers/juggles, throws, crouch attacks with a lowered hurt volume, per-character move data, side switching, round logic, ADR 0003 arenas in `src/game`. Combat backlog: combat.md section 10.
+- Check: `python3 scripts/build.py check src/sim -no-entry-point` (`make check` does all packages and the tests); test: `make test` (the sim tests are `tests/sim`: 353 tests, 19 of them test the state pattern (`make test-cat CAT=state`), 42 are combat (`make test-cat CAT=atk`); counts per category: [movement.md](movement.md) section 11.2, layout: [tests.md](tests.md)).
+- Not yet: air attacks, counter-hit/launchers/juggles, throws, crouch attacks with a lowered hurt volume, per-character move data, side switching, round logic, ADR 0003 arenas. Combat backlog: combat.md section 10.

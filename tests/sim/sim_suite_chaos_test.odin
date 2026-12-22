@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // CATEGORY 4: CHAOS. Long seeded fuzz of both fighters' inputs (taps, double taps at the window edges,
 // chords, holds, mashes, d/b toggles, attack buttons) with per-frame invariants.

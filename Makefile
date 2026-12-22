@@ -17,20 +17,25 @@ setup: ## install/build pinned third-party deps (once per machine)
 version: ## show pinned vs installed Odin
 	@echo "pinned:    $$(cat .odin-version)"; echo "installed: $$(odin version)"
 
-check: ## type-check + vet src/sim, src/pace, tools/framedata and src
+check: ## type-check + vet src/sim, src/pace, src/anim, tests/*, tools/framedata and src
 	$(PY) scripts/build.py check src/sim -no-entry-point
 	$(PY) scripts/build.py check src/pace -no-entry-point
+	$(PY) scripts/build.py check src/anim -no-entry-point
+	$(PY) scripts/build.py check tests/sim -no-entry-point
+	$(PY) scripts/build.py check tests/pace -no-entry-point
+	$(PY) scripts/build.py check tests/anim -no-entry-point
 	$(PY) scripts/build.py check tools/framedata
 	@if ls src/*.odin >/dev/null 2>&1; then $(PY) scripts/build.py check src; fi
 
-test: ## run sim + pace tests
-	$(PY) scripts/build.py test src/sim
-	$(PY) scripts/build.py test src/pace
+test: ## run the tests in tests/{sim,pace,anim}
+	$(PY) scripts/build.py test tests/sim
+	$(PY) scripts/build.py test tests/pace
+	$(PY) scripts/build.py test tests/anim
 
 fuzz: ## heavy sim fuzz (FUZZ_ITERS=2000000; categories chaos/poison/sync/integ scale with it)
-	$(PY) scripts/build.py test src/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
+	$(PY) scripts/build.py test tests/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
 
-test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state
+test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch
 	$(PY) scripts/test_cat.py $(CAT)
 
 build: ## build the game into bin/

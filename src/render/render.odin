@@ -3,7 +3,9 @@
 // up as a right-handed GL view with +x on screen-right.
 package render
 
+import "core:fmt"
 import "core:math"
+import "core:math/linalg"
 import sg "sokol:gfx"
 import sapp "sokol:app"
 import sdtx "sokol:debugtext"
@@ -11,6 +13,7 @@ import sgl "sokol:gl"
 import sglue "sokol:glue"
 import slog "sokol:log"
 
+import "../anim"
 import "../pace"
 import "../sim"
 
@@ -21,7 +24,7 @@ FIGHTER_COLORS := [2]Vec3{{0.25, 0.45, 1.0}, {1.0, 0.3, 0.25}}
 ARENA_R: f32 = f32(i32(sim.ARENA_RADIUS)) / 65536
 FIGHTER_RADIUS :: 0.3
 FIGHTER_HEIGHT :: 1.8
-CROUCH_SCALE :: 0.6 // Crouch / Crouch_Block body height factor
+CROUCH_SCALE :: 0.6 // Crouch / Crouch_Block / Crouch_Walk / Crouch_Dash body height factor
 RISING_SCALE :: 0.8 // Rising body height factor
 
 CAM_FOV :: 45 * math.PI / 180
@@ -185,38 +188,184 @@ draw_ground :: proc() {
 }
 
 @(private)
-draw_fighter :: proc(f: ^sim.Fighter, p: Vec2f, y: f32, col_in: Vec3) {
+state_tint :: proc(f: ^sim.Fighter, col_in: Vec3) -> Vec3 {
 	col := col_in
 	#partial switch f.state {
-	case .Hit_Stun:
-		col = col * 0.4 + Vec3{0.6, 0.6, 0.6} // flash white-ish while stunned by a hit
+	case .Hit_Stun, .Air_Hit:
+		col = col * 0.4 + Vec3{0.6, 0.6, 0.6} // flash white-ish while stunned by a hit / launched
+	case .Kd_Bounce:
+		col = col * 0.6 + Vec3{0.3, 0.3, 0.3}
 	case .Block_Stun:
 		col = col * 0.5 + Vec3{0.0, 0.35, 0.45} // cyan tint while blocking
 	case .Attack:
 		col = col * 0.7 + Vec3{0.3, 0.25, 0.0}
 	}
-	// shadow blob stays on the ground under the fighter
-	draw_disc({p.x, 0.02, p.y}, 0.5, {0, 0, 0}, 0.4)
+	return col
+}
 
+@(private)
+face_dir :: proc(f: ^sim.Fighter) -> Vec2f {
+	return norm2({to_f32(f.face.x), to_f32(f.face.z)})
+}
+
+// Old graybox body (F3): cylinder + two spheres. Kept as a fallback next to the rig.
+@(private)
+draw_capsule_body :: proc(f: ^sim.Fighter, p: Vec2f, y: f32, col: Vec3) {
 	r :: FIGHTER_RADIUS
-	scale: f32 = f.state == .Crouch || f.state == .Crouch_Block ? CROUCH_SCALE : (f.state == .Rising ? RISING_SCALE : 1)
+	scale: f32 = f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash ? CROUCH_SCALE : (f.state == .Rising ? RISING_SCALE : 1)
+	if sim.is_knockdown_state(f.state) {
+		scale = 0.25 // capsule fallback: just a squashed body (the rig shows the real pose)
+	}
 	body_lo := Vec3{p.x, y + r, p.y}
 	body_hi := Vec3{p.x, y + FIGHTER_HEIGHT * scale - r, p.y}
 	draw_cylinder(body_lo, body_hi.y - body_lo.y, r, col)
 	draw_sphere(body_lo, r, col)
 	draw_sphere(body_hi, r, col)
-
-	// facing marker: chest nub + ground arrow
-	face := norm2({to_f32(f.face.x), to_f32(f.face.z)})
+	face := face_dir(f)
 	nub := Vec3{p.x + face.x * (r + 0.05), y + 1.2 * scale, p.y + face.y * (r + 0.05)}
 	draw_sphere(nub, 0.1, {1, 1, 0.7})
+}
 
+// Shadow blob (stays on the ground under the fighter) + ground facing arrow.
+@(private)
+draw_fighter_ground :: proc(f: ^sim.Fighter, p: Vec2f) {
+	draw_disc({p.x, 0.02, p.y}, 0.5, {0, 0, 0}, 0.4)
+	face := face_dir(f)
 	side := Vec2f{-face.y, face.x}
 	tip := Vec3{p.x + face.x * 0.85, 0.03, p.y + face.y * 0.85}
 	l := Vec3{p.x + face.x * 0.55 + side.x * 0.15, 0.03, p.y + face.y * 0.55 + side.y * 0.15}
 	rr := Vec3{p.x + face.x * 0.55 - side.x * 0.15, 0.03, p.y + face.y * 0.55 - side.y * 0.15}
 	sgl.begin_triangles()
 	vtx(tip, {1, 1, 0.7});vtx(l, {1, 1, 0.7});vtx(rr, {1, 1, 0.7})
+	sgl.end()
+}
+
+// Prism between two points (sim space), shaded like the other solids.
+@(private)
+draw_bone :: proc(a, b: Vec3, r: f32, col: Vec3) {
+	d := b - a
+	l := linalg.length(d)
+	if l < 1e-5 {return}
+	ax := d / l
+	ref := abs(ax.y) < 0.9 ? Vec3{0, 1, 0} : Vec3{1, 0, 0}
+	u := linalg.normalize(linalg.cross(ax, ref))
+	v := linalg.cross(ax, u)
+	SEG :: 8
+	sgl.begin_triangles()
+	for i in 0 ..< SEG {
+		a0 := f32(i) / SEG * 2 * math.PI
+		a1 := f32(i + 1) / SEG * 2 * math.PI
+		n0 := u * math.cos(a0) + v * math.sin(a0)
+		n1 := u * math.cos(a1) + v * math.sin(a1)
+		c0, c1 := shade(n0, col), shade(n1, col)
+		p0, p1 := a + n0 * r, a + n1 * r
+		q0, q1 := b + n0 * r, b + n1 * r
+		vtx(p0, c0);vtx(p1, c1);vtx(q1, c1)
+		vtx(p0, c0);vtx(q1, c1);vtx(q0, c0)
+	}
+	sgl.end()
+}
+
+@(private)
+shift_pose :: proc(p: ^anim.Pose, d: Vec3) {
+	p.pelvis += d
+	p.chest += d
+	p.neck += d
+	p.head += d
+	for s in anim.Side {
+		p.shoulder[s] += d
+		p.elbow[s] += d
+		p.hand[s] += d
+		p.hip[s] += d
+		p.knee[s] += d
+		p.foot[s] += d
+	}
+}
+
+STRIKE_COLOR :: Vec3{1.0, 0.85, 0.2}
+
+// Procedural humanoid (ADR 0008). Left limbs are darker than right limbs; hands / feet are bright
+// spheres, a striking limb glows yellow, the yellow nub on the head shows the facing.
+@(private)
+draw_rig :: proc(f: ^sim.Fighter, pose: ^anim.Pose, col: Vec3) {
+	fd := face_dir(f)
+	fwd := Vec3{fd.x, 0, fd.y}
+	body := col * 0.85
+	side_col := [anim.Side]Vec3{.L = col * 0.55, .R = col}
+	white :: Vec3{1, 1, 1}
+	draw_bone(pose.pelvis, pose.chest, 0.09, body)
+	draw_bone(pose.chest, pose.neck, 0.04, body)
+	draw_bone(pose.hip[.L], pose.hip[.R], 0.07, body)
+	draw_bone(pose.shoulder[.L], pose.shoulder[.R], 0.05, body)
+	draw_sphere(pose.head, anim.HEAD_RADIUS, col * 1.1)
+	draw_sphere(pose.head + fwd * 0.10 + Vec3{0, 0.01, 0}, 0.03, {1, 1, 0.7}) // nose: facing
+	for s in anim.Side {
+		c := side_col[s]
+		draw_bone(pose.shoulder[s], pose.elbow[s], 0.035, c)
+		draw_bone(pose.elbow[s], pose.hand[s], 0.03, c)
+		draw_sphere(pose.elbow[s], 0.035, c)
+		draw_bone(pose.hip[s], pose.knee[s], 0.065, c)
+		draw_bone(pose.knee[s], pose.foot[s], 0.05, c)
+		draw_sphere(pose.knee[s], 0.05, c)
+		hand_striking := pose.striking[s == .L ? .Hand_L : .Hand_R]
+		foot_striking := pose.striking[s == .L ? .Foot_L : .Foot_R]
+		draw_sphere(pose.hand[s], 0.055, hand_striking ? STRIKE_COLOR : c * 0.5 + white * 0.5)
+		toe := pose.foot[s] + fwd * 0.13
+		draw_bone(pose.foot[s], toe, 0.04, foot_striking ? STRIKE_COLOR : c * 0.6 + white * 0.4)
+		draw_sphere(pose.foot[s], 0.045, foot_striking ? STRIKE_COLOR : c * 0.6 + white * 0.4)
+	}
+}
+
+// ---- foot trail (F4): last TRAIL_LEN sim ticks of each foot, from a render-side ring of poses ----
+TRAIL_LEN :: 60
+
+Trail :: struct {
+	pts:        [2][anim.Side][TRAIL_LEN]Vec3, // [fighter][foot][age 0 = newest]
+	planted:    [2][anim.Side][TRAIL_LEN]bool,
+	n:          int,
+	last_frame: u32,
+	started:    bool,
+}
+
+@(private)
+trail: Trail
+
+// Call once per render frame; it only records when the sim frame advanced (or restarted).
+@(private)
+trail_record :: proc(state: ^sim.Game_State, poses: ^[2]anim.Pose) {
+	if trail.started && state.frame == trail.last_frame {return}
+	if !trail.started || state.frame < trail.last_frame {
+		trail.n = 0
+	}
+	trail.started = true
+	trail.last_frame = state.frame
+	for i in 0 ..< 2 {
+		for s in anim.Side {
+			for k := TRAIL_LEN - 1; k > 0; k -= 1 {
+				trail.pts[i][s][k] = trail.pts[i][s][k - 1]
+				trail.planted[i][s][k] = trail.planted[i][s][k - 1]
+			}
+			trail.pts[i][s][0] = poses[i].foot[s]
+			trail.planted[i][s][0] = poses[i].planted[s]
+		}
+	}
+	trail.n = min(trail.n + 1, TRAIL_LEN)
+}
+
+@(private)
+draw_trail :: proc() {
+	sgl.point_size(5)
+	sgl.begin_points()
+	for i in 0 ..< 2 {
+		for s in anim.Side {
+			c := FIGHTER_COLORS[i] * (s == .L ? f32(0.7) : 1.3)
+			for k in 0 ..< trail.n {
+				a := 1 - f32(k) / TRAIL_LEN
+				col := trail.planted[i][s][k] ? Vec3{1, 1, 1} * 0.5 + c * 0.5 : c
+				vtxa(trail.pts[i][s][k], col, a)
+			}
+		}
+	}
 	sgl.end()
 }
 
@@ -309,9 +458,23 @@ Transition :: struct {
 	cancel: i32, // 1 + sim.CANCEL_TABLE index if this transition was a cancel (0 = no)
 }
 
+// The last wake move a fighter started (a transition out of the lying / bounce states): the input ring at that tick.
+Wake_Read :: struct {
+	valid: bool,
+	frame: u32,
+	from:  sim.Fighter_State,
+	to:    sim.Fighter_State,
+	hist:  [sim.HIST_LEN]u16, // oldest first
+}
+
 // F1 debug overlay data. Owned by main; filled each sim tick; render only reads it.
 Debug :: struct {
 	show:   bool,
+	capsules: bool, // F3: draw the old capsule bodies instead of the procedural rig
+	trail: bool, // F4: foot trail (last 60 sim ticks of each foot)
+	shift: bool, // Shift held: the debug keys 2-5 target P2 instead of P1 (set by main, shown in F1)
+	labels: bool, // F5: on-screen state label above each fighter (default ON, set by main)
+	wake:  [2]Wake_Read, // the last wake input each fighter acted on (F1)
 	low_latency: bool, // F2: draw the latest sim state (alpha = 1) instead of lerping prev -> current
 	pace:   pace.Stats, // frame pacing readout (filled by main every render frame)
 	inputs: [2]sim.Input, // raw input bits of the last sim tick
@@ -327,6 +490,13 @@ debug_record :: proc(d: ^Debug, prev, cur: ^sim.Game_State, inputs: [2]sim.Input
 		// A cancel can re-enter the same state kind (e.g. Sidestep restart), so it counts as an event too.
 		cancelled := cur.fighters[i].last_cancel != 0 && cur.fighters[i].cancel_n == cur.fighters[i].hist_n
 		if a == b && !cancelled {continue}
+		if a != b && (sim.is_grounded_state(a) || a == .Kd_Bounce) {
+			w := Wake_Read{valid = true, frame = cur.frame, from = a, to = b}
+			for k in 0 ..< sim.HIST_LEN {
+				w.hist[k] = transmute(u16)sim.hist_input(&cur.fighters[i], sim.HIST_LEN - 1 - k)
+			}
+			d.wake[i] = w
+		}
 		if d.count == DEBUG_LOG_LEN {
 			for k in 1 ..< DEBUG_LOG_LEN {
 				d.log[k - 1] = d.log[k]
@@ -336,6 +506,15 @@ debug_record :: proc(d: ^Debug, prev, cur: ^sim.Game_State, inputs: [2]sim.Input
 		d.log[d.count] = {cur.frame, i, a, b, cancelled ? cur.fighters[i].last_cancel : 0}
 		d.count += 1
 	}
+}
+
+// Round reset (debug key 1/2/3): forget the foot trail and the transition log. The result flashes are
+// drawn from sim fields, which the reset already cleared.
+reset_effects :: proc(d: ^Debug) {
+	trail = {}
+	d.count = 0
+	d.inputs = {}
+	d.wake = {}
 }
 
 @(private)
@@ -406,7 +585,45 @@ draw_debug :: proc(state: ^sim.Game_State, d: ^Debug) {
 			sim.guard_kind(f),
 		)
 	}
-	sdtx.puts("wireframes: green = hurt volume, light blue = guarding, red = live hit volume\n")
+	for i in 0 ..< 2 {
+		pose := anim.pose_for(&state.fighters[i], i)
+		yn :: proc(b: bool) -> string {return b ? "YES" : "-"}
+		pl :: proc(b: bool) -> string {return b ? "planted" : "air"}
+		sdtx.printf(
+			"P%d feet: L %s R %s  stride phase %.2f%s  striking: L-hand %s R-hand %s L-foot %s R-foot %s\n",
+			i + 1,
+			pl(pose.planted[.L]),
+			pl(pose.planted[.R]),
+			pose.phase,
+			pose.gait ? "" : " (no gait)",
+			yn(pose.striking[.Hand_L]),
+			yn(pose.striking[.Hand_R]),
+			yn(pose.striking[.Foot_L]),
+			yn(pose.striking[.Foot_R]),
+		)
+	}
+	sdtx.puts("wireframes: green = hurt volume (0.3 m tall when grounded), light blue = guarding, red = live hit volume\n")
+	sdtx.printf(
+		"debug keys: 1 reset | 2 FDFA | 3 FUFT | 4 FUFA (face up, head toward opp.) | 5 FDFT (face down, head away)   target: %s (Shift = P2)\n",
+		d.shift ? "P2" : "P1",
+	)
+	for i in 0 ..< 2 {
+		f := &state.fighters[i]
+		if sim.is_knockdown_state(f.state) {
+			sdtx.printf("P%d knockdown: %v -> %v  y=%.2f  frame %d\n", i + 1, f.state, sim.kd_orientation(f), to_f32(f.y), f.state_frame)
+		}
+	}
+	for i in 0 ..< 2 {
+		w := d.wake[i]
+		if !w.valid {continue}
+		dirs, btns: [sim.HIST_LEN]u8
+		for k in 0 ..< sim.HIST_LEN {
+			dirs[k] = hex_digit(u8(w.hist[k]) & 0xF)
+			btns[k] = hex_digit(u8(w.hist[k] >> 4))
+		}
+		sdtx.color3b(255, 230, 140)
+		sdtx.printf("P%d last wake input @%d: %v -> %v   d=%s b=%s\n", i + 1, w.frame, w.from, w.to, string(dirs[:]), string(btns[:]))
+	}
 	// Input ring strip, oldest -> newest (16 frames): hex nibble of dirs U1 D2 L4 R8, then buttons 1234.
 	sdtx.color3b(160, 220, 160)
 	for i in 0 ..< 2 {
@@ -457,9 +674,8 @@ draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha_in: f32, dbg: 
 	// camera: right axis = P1.face (smoothed), into-screen = perp(right)
 	// Guarded: a near-180 deg flip makes the lerp pass through ~0, so fall back
 	// to the current facing instead of an arbitrary axis.
-	face_now := Vec2f{to_f32(state.fighters[0].face.x), to_f32(state.fighters[0].face.z)}
-	face_prev := Vec2f{to_f32(prev.fighters[0].face.x), to_f32(prev.fighters[0].face.z)}
-	target_right := norm2(lerp2(face_prev, face_now, alpha), norm2(face_now))
+	// ADR 0011: facing no longer tracks the opponent, so the camera follows the LINE between the fighters.
+	target_right := norm2(sep, cam.ready ? cam.right : Vec2f{1, 0})
 	target_dist := clamp(4.5 + sep_len * 0.9, 6, 15)
 	if !cam.ready {
 		cam = {target_right, target_dist, true}
@@ -491,8 +707,26 @@ draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha_in: f32, dbg: 
 	sgl.lookat(eye.x, eye.y, -eye.z, look.x, look.y, -look.z, 0, 1, 0)
 
 	draw_ground()
+	poses: [2]anim.Pose
 	for i in 0 ..< 2 {
-		draw_fighter(&state.fighters[i], pos[i], ys[i], FIGHTER_COLORS[i])
+		poses[i] = anim.pose_for(&state.fighters[i], i)
+	}
+	trail_record(state, &poses)
+	for i in 0 ..< 2 {
+		f := &state.fighters[i]
+		draw_fighter_ground(f, pos[i])
+		col := state_tint(f, FIGHTER_COLORS[i])
+		if dbg.capsules {
+			draw_capsule_body(f, pos[i], ys[i], col)
+		} else {
+			// pose is a pure function of sim state; the lerp offset only moves it for SMOOTH mode
+			p := poses[i]
+			shift_pose(&p, {pos[i].x - to_f32(f.pos.x), ys[i] - to_f32(f.y), pos[i].y - to_f32(f.pos.z)})
+			draw_rig(f, &p, col)
+		}
+	}
+	if dbg.trail {
+		draw_trail()
 	}
 	if dbg.show {
 		draw_volumes(state)
@@ -500,10 +734,68 @@ draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha_in: f32, dbg: 
 	sgl.draw()
 
 	draw_hud(state, sep_len, dbg)
+	if dbg.labels {
+		heads: [2]Vec3
+		for i in 0 ..< 2 {
+			heads[i] = {poses[i].head.x, poses[i].head.y + 0.35, poses[i].head.z}
+			heads[i] += {pos[i].x - to_f32(state.fighters[i].pos.x), ys[i] - to_f32(state.fighters[i].y), pos[i].y - to_f32(state.fighters[i].pos.z)}
+		}
+		draw_labels(state, heads, eye, look, w, h)
+	}
 	sdtx.draw()
 
 	sg.end_pass()
 	sg.commit()
+}
+
+// World point (sim coords: x, y, z; the view negates z) -> text cell (col, row) of the sdtx canvas. false = behind the camera.
+@(private)
+project_to_cell :: proc(p: Vec3, eye, look: Vec3, w, h: f32) -> (col, row: f32, ok: bool) {
+	e := Vec3{eye.x, eye.y, -eye.z}
+	l := Vec3{look.x, look.y, -look.z}
+	q := Vec3{p.x, p.y, -p.z}
+	fwd := linalg.normalize(l - e)
+	right := linalg.normalize(linalg.cross(fwd, Vec3{0, 1, 0})) // same as sgl.lookat
+	up := linalg.cross(right, fwd)
+	v := q - e
+	zc := v.x * fwd.x + v.y * fwd.y + v.z * fwd.z
+	if zc < 0.2 {return}
+	xc := v.x * right.x + v.y * right.y + v.z * right.z
+	yc := v.x * up.x + v.y * up.y + v.z * up.z
+	th := f32(math.tan(CAM_FOV * 0.5))
+	nx := xc / (zc * th * (w / max(h, 1)))
+	ny := yc / (zc * th)
+	s := sapp.dpi_scale()
+	col = (nx + 1) * 0.5 * (w / s) / 8
+	row = (1 - ny) * 0.5 * (h / s) / 8
+	ok = true
+	return
+}
+
+// F5: the Fighter_State name and a short note above each fighter, so the user can tell which animation fired.
+@(private)
+draw_labels :: proc(state: ^sim.Game_State, heads: [2]Vec3, eye, look: Vec3, w, h: f32) {
+	s := sapp.dpi_scale()
+	sdtx.canvas(w / s, h / s)
+	sdtx.origin(0, 0)
+	sdtx.home()
+	for i in 0 ..< 2 {
+		col, row, ok := project_to_cell(heads[i], eye, look, w, h)
+		if !ok {continue}
+		f := &state.fighters[i]
+		c := FIGHTER_COLORS[i] * 255
+		buf: [64]u8
+		name := fmt.bprintf(buf[:], "P%d %v t=%d", i + 1, f.state, f.state_frame)
+		note := anim.state_note(f)
+		sdtx.color3b(u8(c.x), u8(c.y), u8(c.z))
+		sdtx.pos(max(col - f32(len(name)) * 0.5, 0), max(row - 1, 0))
+		sdtx.printf("%.*s", i32(len(name)), raw_data(name))
+		if len(note) > 0 {
+			sdtx.color3b(255, 240, 160)
+			sdtx.pos(max(col - f32(len(note)) * 0.5, 0), max(row, 0))
+			sdtx.printf("%.*s", i32(len(note)), raw_data(note))
+		}
+	}
 }
 
 @(private)
@@ -537,7 +829,10 @@ draw_hud :: proc(state: ^sim.Game_State, sep: f32, dbg: ^Debug) {
 	sdtx.puts("\nP1: WASD move, U I J K = 1 2 3 4   P2: arrows, numpad 7 8 4 5 = 1 2 3 4   Esc quits\n")
 	sdtx.puts("1 = HIGH jab, 2 = MID, 3 = LOW, 4 = ABSOLUTE (unblockable, slow). Block: hold BACK (stand) / DOWN+BACK (low)\n")
 	sdtx.puts("Up = jump (+fwd/back = u/f u/b), Down = crouch, 2x fwd/back = dash/backdash\n")
-	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk   F1 = debug overlay   F2 = view mode\n")
+	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk   F1 debug  F2 view mode  F3 capsules/rig  F4 foot trail  F5 state labels\n")
+	sdtx.puts("TEST KEYS (number row): 1 reset  2 fall FDFA  3 fall FUFT  4 fall FUFA  5 fall FDFT   target P1, hold Shift = P2\n")
+	sdtx.puts("GETTING UP (lying): u stand  u,u side roll  d crouch-rise  f / b hold roll  1 side roll  d+1 / d,d other side  b,b backdash\n")
+	sdtx.puts("                    3 low kick  4 mid kick  d+3/d+4 toe kick  b/f+3+4 spring kick   TECH (landing): 1 2 / 3 4 / b\n")
 	if dbg.low_latency {
 		sdtx.color3b(120, 255, 160)
 		sdtx.puts("view: LOW LATENCY (latest sim state, no interpolation)\n")

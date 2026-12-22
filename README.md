@@ -33,17 +33,21 @@ First playable match: **José Rizal vs. Emilio Aguinaldo**, stage: Luneta.
 | Input | Action |
 | :--- | :--- |
 | `f` / `b` | Walk forward / backward (**auto-blocks HIGH & MID**) |
-| `u` (tap) | **Jump** (12f pre-jump; a second `u` inside it becomes a sidestep; `u/f`, `u/b` jump after only 3f; hold `u` = keeps hopping) |
+| `u` (tap) | **Jump** (8f pre-jump; a second `u` within 12f becomes a sidestep; `u/f`, `u/b` jump after only 3f; hold `u` = keeps hopping) |
 | `d` (hold 8f) | **Crouch** (starts after 8f so `d,d` can sidestep first; release = 8f rising) |
 | `u~u` / `d~d` (double-tap, <= 12f apart, no other direction between) | **Sidestep** into background / foreground (Z-axis) |
 | `u~u` / `d~d` then hold the direction | **Sidewalk** (continuous lateral orbit); releasing stops it |
-| `d/b` | **Crouch block** (instant; ducks HIGH, blocks LOW) |
+| `d/b` | **Crouch block** (instant; ducks HIGH, blocks LOW; never moves back) |
+| `d/f` | **Crouch walk** (instant, slow, still ducking HIGH; does NOT block) |
+| `f, n, d, d/f` | **Crouch dash** (low forward slide, 14f, within 12f) |
+| `u` right as you land (7f window) | **Quickstand** (rise with no roll); tech buttons `1 2 3 4` / `b` still tech roll |
+| Lying down: tap `f` / `b` / `u` (also `1`, `d+1`) | **Roll once** (forward / back / background; `1` background, `d+1` foreground); `u/f` / `d/f` = **diagonal roll** forward + background / foreground; plain `d` and `d/b` = rise into a crouch (down is the low shield, no roll); tap the same input again while rolling = **2 rolls** (a 3rd tap adds nothing); holding = one roll then you walk / guard; `b` tap then `b` held = kip-up backdash; no input = you stand up by yourself |
 | `u` or `d` while **Run** | Immediate sidestep (no jump from Run); `b` in Run = guard stop |
 | `f, f` (hold) | **Forward dash**, into **Run** (`wr`) |
 | `b, b` | **Backdash** (cancel from frame 8 into `d/b` or `u,u`/`d,d`; KBD) |
 | `u/f`, `u`, `u/b` | Jump forward / up / back (26f air, evades LOW) |
 
-Full rules, frame data and the play-test checklist: [docs/systems/movement.md](docs/systems/movement.md). In game: `F1` debug overlay, `F2` render mode (LOW LATENCY / SMOOTH).
+Full rules, frame data and the play-test checklist: [docs/systems/movement.md](docs/systems/movement.md). In game: `F1` debug overlay, `F2` render mode (LOW LATENCY / SMOOTH), `F3` capsule bodies instead of the humanoid rig, `F4` foot trail, `F5` on-screen state label above each fighter (default ON).
 
 ### Attacks & keybindings
 | Button | Role | P1 Keyboard | P2 Keyboard | Gamepad (Xbox / PS) |
@@ -56,7 +60,9 @@ Full rules, frame data and the play-test checklist: [docs/systems/movement.md](d
 
 Movement defaults: P1 = `WASD`, P2 = arrow keys.
 
-**Graybox attack buttons (current build, see [combat.md](docs/systems/combat.md)):** `1` = High jab, `2` = Mid, `3` = Low, `4` = Absolute (very slow, unblockable, evadable). P1 `U I J K`, P2 numpad `7 8 4 5`. Block by holding `b` (stands: stops High/Mid) or `d/b` (crouch: stops Low). Hit/blockstun and pushback are live (no health, damage or KO yet: blocking only); a HIT / BLOCKED / WHIFF flash shows at the top, `F1` shows hit/hurt volumes.
+**Debug test keys (number row, not part of the sim input):** `1` = reset both fighters, `2` = reset and the target falls FORWARD (face down, head toward the opponent), `3` = reset and the target falls BACKWARD (face up, feet toward the opponent). Target = P1 (you); P2 stays idle. Hold `Shift` to target P2. The fallen fighter stays down 10 s so you can look at it (a real Absolute hit stays down 1 s). `4` = reset and the target falls face UP head TOWARD the opponent (FUFA), `5` = face DOWN head AWAY (FDFT) (use them to test orientation-dependent wake moves). Then use the getting-up inputs (`f` / `b` / `u` / `1` roll, `d+1` foreground roll, `u/f` / `d/f` diagonal rolls, `d` crouch rise, `b` tap then hold = kip-up backdash, `3` / `4` wake kicks, tech with `1 2` / `3 4` / `b` or quickstand with `u` on landing) and read the state label. Shown in the `F1` overlay. Full input table: [docs/systems/movement.md](docs/systems/movement.md) section 20.1, knockdown spec: [grounded.md](docs/systems/grounded.md), play-test: movement.md 12.K.
+
+**Graybox attack buttons (current build, see [combat.md](docs/systems/combat.md)):** `1` = High jab (left hand), `2` = Mid (right hand), `3` = Low (left foot), `4` = Absolute (right foot) (very slow, unblockable, evadable). P1 `U I J K`, P2 numpad `7 8 4 5`. Block by holding `b` (stands: stops High/Mid) or `d/b` (crouch: stops Low). Hit/blockstun and pushback are live (no health, damage or KO yet: blocking only); a HIT / BLOCKED / WHIFF flash shows at the top, `F1` shows hit/hurt volumes.
 
 ### Universal moveset template
 - **Standing:** `1` (jab), `1,2,4` (BnB string), `4` (CH launcher), `1+2` (power crush/armor), `3+4` (signature/stance)
@@ -86,23 +92,27 @@ Decisions and pins: [ADR 0004](docs/decisions/0004-rendering-sokol-3d.md), [docs
 
 ## Project structure
 ```text
-src/                  # game code (empty until Phase 1)
-  main.odin           # sokol_app callbacks, fixed 60 Hz accumulator loop   (planned)
-  sim/                # pure deterministic logic, no rendering deps         (planned)
-  render/             # sokol presentation: scene, anim, hud, audio         (planned)
+src/                  # game code (code only, no tests)
+  main.odin           # sokol_app callbacks, fixed 60 Hz accumulator loop
+  sim/                # pure deterministic logic, no rendering deps (testing.odin = test support only)
+  anim/               # procedural humanoid rig (pose from sim state)
+  pace/               # frame pacing stats
+  render/             # sokol presentation: scene, rig drawing, HUD
+tests/                # ALL tests: sim/ (package sim_tests), anim/, pace/ (docs/systems/tests.md)
 assets/
   models/  moves/  shaders/
 docs/                 # knowledge base: GDD, architecture, ADRs, journal
-scripts/              # setup_deps.py, build.py, shaders.py (cross-platform)
-tools/smoke/          # stack sanity check
+scripts/              # setup_deps.py, build.py, test_cat.py, framedata.py, shaders.py (cross-platform)
+tools/                # smoke/ (stack sanity check), framedata/ (frame data generator)
 third_party/          # downloaded deps (gitignored)
 ```
 
 ---
 
 ## Roadmap
-- [ ] **Phase 1 — Graybox engine:** Sokol window, 60 Hz fixed loop, capsule fighters, midpoint camera, radial/tangent movement.
-- [ ] **Phase 2 — Core combat:** 16-frame input buffer, FSM states, hit/hurtbox collision, ImGui frame-data viewer.
+- [x] **Phase 1 — Graybox engine:** Sokol window, 60 Hz fixed loop, humanoid rig, midpoint camera, radial/tangent movement, blocking, knockdown, wakeup and rolls.
+- [ ] **Phase 1b — Remaining non-attack movement** ([movement-next.md](docs/systems/movement-next.md)): back-turned stance, landing recovery, crouch-rise buffer, wall slide, crouch-dash chaining; last: **smooth, fast, compatible transitions between all movement states** (no dead frames, competitive feel).
+- [ ] **Phase 2 — Core combat:** (16-frame input buffer, state-pattern FSM and hit/hurt volumes are built) counter-hit, launchers, ImGui frame-data viewer.
 - [ ] **Phase 3 — First playable match:** JSON movesets for Rizal vs. Aguinaldo, air juggles, hitstop, HUD.
 - [ ] **Phase 4 — 3D art & audio:** `.glb` skeletal models, custom shaders, miniaudio SFX, stage walls (wall splat).
 - [ ] **Phase 5 — Netcode & roster:** rollback over ENet, more historical fighters.
@@ -116,7 +126,8 @@ Requires [Odin](https://odin-lang.org/), Xcode command-line tools, Python 3, git
 python3 scripts/setup_deps.py          # once: fetches and builds pinned deps into third_party/
 python3 scripts/build.py run tools/smoke   # expect: "smoke ok"
 python3 scripts/shaders.py             # compile assets/shaders/*.glsl -> .odin
-python3 scripts/build.py run src       # once src/main.odin exists
+python3 scripts/build.py run src       # the game
+make test                              # all tests (tests/sim, tests/pace, tests/anim); make help lists the rest
 ```
 
 ## License

@@ -5,11 +5,15 @@
 ## Packages
 | Package | Responsibility | May import |
 |---|---|---|
-| `src/sim` | Deterministic game logic (ADR 0002/0005), fixed-point, no allocation | nothing (`core:testing` in tests) — never `vendor:`/sokol, never other src pkgs |
-| `src/render` | Graybox rendering + HUD (sokol gfx/gl/debugtext); floats allowed only here; reads sim state read-only. See [systems/render.md](systems/render.md) | `sim`, sokol |
+| `src/sim` | Deterministic game logic (ADR 0002/0005), fixed-point, no allocation; `testing.odin` = test support only | nothing — never `vendor:`/sokol, never other src pkgs |
+| `src/anim` | Procedural humanoid rig: `pose_for(Fighter) -> Pose` (joints, planted feet, striking limb), pure function of sim state, two-bone IK, floats allowed, no sokol (ADR 0008, [systems/render.md](systems/render.md)) | `sim` |
+| `src/render` | Graybox rendering + HUD (sokol gfx/gl/debugtext); floats allowed only here; reads sim state read-only; draws the `anim` rig. See [systems/render.md](systems/render.md) | `sim`, `anim`, `pace`, sokol |
+| `tests/{sim,anim,pace}` | ALL tests (ADR 0013, [systems/tests.md](systems/tests.md)); never in `src`. Import the code with `game:sim` / `game:anim` / `game:pace`, public API only | the package under test, `core:testing` |
 | `src` (package main, `main.odin`) | Entry: sokol_app callbacks, 60 Hz accumulator, keyboard -> `sim.Input`, `-frames=N`, tracking allocator | all |
 
-Later (ADR 0004): anim (cgltf skinning), audio (miniaudio), `assets/{models,moves,shaders}`.
+Imports use the `game` collection (`-collection:game=src`, set by `scripts/common.py`) where code outside `src/` (the tests) needs a package; `src` packages import each other relatively.
+
+Later (ADR 0004): glTF skeleton / skinning behind the same `anim.Pose`, audio (miniaudio), `assets/{models,moves,shaders}`.
 
 ## Main loop / data flow
 `frame_cb`: dt = min(now - last, 0.1 s) -> `acc += dt` -> while `acc >= SIM_DT (1/60)`: sample keyboard to `[2]sim.Input` (key down state OR "pressed since last tick" latch, so sub-tick taps still register), `prev = game`, `sim.step` -> `render.draw(&game, &prev, alpha = acc/SIM_DT)` (interpolates positions) -> `free_all(temp_allocator)`.

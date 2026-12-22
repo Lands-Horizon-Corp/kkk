@@ -15,7 +15,8 @@ Don't read whole `src/` to orient yourself. Use the docs, then grep/targeted rea
 
 ## Layout
 
-- `src/` — Odin packages (one directory = one package). `src/game` is the entry.
+- `src/` — Odin packages (one directory = one package). `src/main.odin` is the entry. **Code only: no tests in `src/`.**
+- `tests/` — ALL tests: `tests/sim`, `tests/anim`, `tests/pace` (rule: tests live in /tests, never in src; see `docs/systems/tests.md`). `src/sim/testing.odin` and `src/anim/testing.odin` are the only test-support files in `src/`.
 - `assets/` — art, audio, data files.
 - `docs/` — knowledge base (GDD, architecture, systems, ADRs, journal).
 - `.claude/agents/` — subagents. `.claude/skills/` — project skills.
@@ -25,7 +26,7 @@ Shortcuts: `make help` (setup, check, test, build, run, smoke, shaders, version)
 First time per machine: `python3 scripts/setup_deps.py` (macOS/Linux/Windows; see `docs/setup.md`).
 Always build through the wrapper (adds sokol collection + linker flags):
 - `python3 scripts/build.py check <dir>` (adds `-vet -strict-style`; add `-no-entry-point` for library pkgs like `src/sim`)
-- `python3 scripts/build.py run <dir>` / `build` / `test`
+- `python3 scripts/build.py run <dir>` / `build` / `test <tests/sim|tests/anim|tests/pace>`; `make test`, `make test-cat CAT=<category>`, `make fuzz`; packages are importable as `game:sim` / `game:anim` / `game:pace` (collection `game` = `src/`)
 - `python3 scripts/shaders.py` compiles `assets/shaders/*.glsl`
 - Sanity check of the whole stack: `python3 scripts/build.py run tools/smoke`
 
@@ -43,7 +44,7 @@ Always build through the wrapper (adds sokol collection + linker flags):
 | `odin-engineer` | Implementing/refactoring Odin code |
 | `game-designer` | Mechanics, balance, GDD, content specs |
 | `code-reviewer` | Review diffs for bugs, memory, perf |
-| `docs-keeper` | Sync docs/ADRs/journal with code reality |
+| `docs-keeper` | Sync docs, ADRs, journal with code reality |
 | `researcher` | Read-only codebase/docs exploration, returns a summary |
 
 ## Skills

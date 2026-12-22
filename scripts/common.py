@@ -33,7 +33,7 @@ def linker_flags() -> list:
 
 
 def odin_flags() -> list:
-    return [f"-collection:sokol={SOKOL}", "-extra-linker-flags:" + " ".join(linker_flags())]
+    return [f"-collection:sokol={SOKOL}", f"-collection:game={ROOT / 'src'}", "-extra-linker-flags:" + " ".join(linker_flags())]
 
 
 def need(tool, hint):

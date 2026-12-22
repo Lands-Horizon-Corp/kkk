@@ -5,7 +5,7 @@ package sim
 //
 // File map: fighter.odin (data, tuning) | input.odin (buttons, history, taps, Step_Ctx) |
 // state.odin (STATE_TABLE, enter_state) | cancel.odin (cancel + interrupt tables) |
-// states_ground / _dash / _side / _air / _combat.odin (the state handlers) |
+// states_ground / _dash / _side / _air / _combat / _knockdown.odin (the state handlers) |
 // combat.odin (attack table, hit resolution) | push.odin (bodies, wall, facing) | sim.odin (this file).
 
 init :: proc "contextless" (s: ^Game_State) {
@@ -14,6 +14,21 @@ init :: proc "contextless" (s: ^Game_State) {
 	s.fighters[0].pos = {fixed_neg(START_X), 0}
 	s.fighters[1].pos = {START_X, 0}
 	update_facing(s)
+}
+
+// Debug / test harness (NOT part of the input stream, never recorded for replay): puts fighter `idx`
+// into Air_Hit as if the other fighter's knockdown attack had just hit it. `orientation` must be one
+// of FUFA / FDFT / FUFT / FDFA (anything else becomes FUFT). The whole loop then plays out through
+// step(). The fighter stays down KD_STAY_DEBUG_FRAMES (600 f), not GROUNDED_MAX_FRAMES, so the harness
+// can lie there while wakeups are tested. Rollback code that wants this in a replay must record it itself.
+force_knockdown :: proc "contextless" (s: ^Game_State, idx: int, orientation: Fighter_State) {
+	if idx < 0 || idx > 1 {return}
+	knock_down(&s.fighters[idx], s.fighters[1 - idx].pos, orientation, KD_STAY_DEBUG_FRAMES)
+}
+
+// Debug / test harness: back to the start state (exactly init).
+reset_match :: proc "contextless" (s: ^Game_State) {
+	init(s)
 }
 
 rng_next :: proc "contextless" (s: ^Game_State) -> u32 {
@@ -48,8 +63,9 @@ STEP_STAGES :: [?]string{"read_input", "cancel_table", "interrupt_table", "state
 //   6   state.update      (timers / physics of the CURRENT state)
 //   7   state.control     (input decisions of the state update left behind; ground rule list)
 @(private)
-update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: Fixed) {
+update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: Fixed, toward: Vec2) {
 	c := read_step_input(f, idx, inp, dist)
+	c.toward = toward
 	if try_cancel(f, idx, c.taps) {
 		return
 	}
@@ -88,7 +104,7 @@ sanitize :: proc "contextless" (f: ^Fighter) {
 	for &h in f.input_hist {
 		h &= ALL_BUTTONS_MASK
 	}
-	if f.state == .Jump {
+	if f.state == .Jump || f.state == .Air_Hit { // the two airborne states share the bounds
 		f.y = clamp(f.y, 0, JUMP_Y_CAP)
 		f.vy = clamp(f.vy, -2 * JUMP_VY, 2 * JUMP_VY)
 		f.jump_d = {clamp(f.jump_d.x, -FIXED_ONE, FIXED_ONE), clamp(f.jump_d.z, -FIXED_ONE, FIXED_ONE)}
@@ -121,8 +137,12 @@ step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 
 	for i in 0 ..< 2 {
 		f := &s.fighters[i]
-		update_fighter(f, i, inputs[i], dist)
-		d, orbit := run_motion(f, tangent)
+		toward := i == 0 ? dir : vec2_neg(dir)
+		update_fighter(f, i, inputs[i], dist, toward)
+		if starts_attack(f) { // the one realign of an attack: aim at the opponent as the move starts (ADR 0011)
+			f.face = toward
+		}
+		d, orbit := run_motion(f, tangent, toward)
 		d = vec2_add(d, pushback_step(f, i, dir))
 		p := vec2_add(old[i], d)
 		if orbit {
@@ -135,6 +155,6 @@ step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 	s.fighters[0].pos = np[0]
 	s.fighters[1].pos = np[1]
 	resolve_combat(s) // hits use the final positions of this step; simultaneous and symmetric
-	update_facing(s)
+	realign_facing(s)
 	s.frame += 1
 }

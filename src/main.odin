@@ -66,6 +66,7 @@ init_cb :: proc "c" () {
 	render.setup()
 	sim.init(&app.game)
 	reset_interp()
+	app.dbg.labels = true // F5 toggles the on-screen state labels
 	app.dbg.low_latency = true // competitive default; F2 toggles SMOOTH
 	app.last_ticks = stm.now()
 }
@@ -116,6 +117,21 @@ event_cb :: proc "c" (e: ^sapp.Event) {
 		if e.key_code == .F2 && !e.key_repeat {
 			app.dbg.low_latency = !app.dbg.low_latency
 		}
+		if e.key_code == .F3 && !e.key_repeat {
+			app.dbg.capsules = !app.dbg.capsules
+		}
+		if e.key_code == .F4 && !e.key_repeat {
+			app.dbg.trail = !app.dbg.trail
+		}
+		if e.key_code == .F5 && !e.key_repeat {
+			app.dbg.labels = !app.dbg.labels
+		}
+		if !e.key_repeat {
+			debug_key(e.key_code, e.modifiers & sapp.MODIFIER_SHIFT != 0)
+		}
+		app.dbg.shift = e.modifiers & sapp.MODIFIER_SHIFT != 0
+		// Gameplay keys: the latch keeps one-frame taps alive until the next sim tick. The debug keys
+		// above never touch it (a tap of a game key in the same frame as a reset is not lost).
 		if i, ok := key_index(e.key_code); ok {
 			if !e.key_repeat {
 				app.latch[i] = true
@@ -130,6 +146,35 @@ event_cb :: proc "c" (e: ^sapp.Event) {
 		app.keys = {}
 		app.latch = {}
 	}
+}
+
+// Debug test keys (number row; NOT part of the sim input stream, never recorded for replay):
+//   1 = reset both fighters, 2 = reset + target falls FORWARD (face down, head toward the opponent = FDFA),
+//   3 = reset + target falls BACKWARD (face up, feet toward the opponent = FUFT),
+//   4 = reset + target falls face UP, head TOWARD the opponent (FUFA), 5 = face DOWN, head AWAY (FDFT).
+// Target = P1 (the fighter you control; P2 stays idle); Shift held = P2. Handled here, on the key event, so it fires exactly once per press.
+debug_key :: proc(code: sapp.Keycode, shift: bool) {
+	target := shift ? 1 : 0
+	#partial switch code {
+	case ._1:
+		sim.reset_match(&app.game)
+	case ._2:
+		sim.reset_match(&app.game)
+		sim.force_knockdown(&app.game, target, .FDFA)
+	case ._3:
+		sim.reset_match(&app.game)
+		sim.force_knockdown(&app.game, target, .FUFT)
+	case ._4:
+		sim.reset_match(&app.game)
+		sim.force_knockdown(&app.game, target, .FUFA)
+	case ._5:
+		sim.reset_match(&app.game)
+		sim.force_knockdown(&app.game, target, .FDFT)
+	case:
+		return
+	}
+	reset_interp()
+	render.reset_effects(&app.dbg)
 }
 
 // Call on round reset / future side swap: no interpolation across the discontinuity.

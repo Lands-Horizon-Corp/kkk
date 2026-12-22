@@ -247,6 +247,9 @@ main :: proc() {
 	out("| PUSHBOX_RADIUS / PUSHBOX_MIN_DIST | %.2f / %.2f m |\n", fm(sim.PUSHBOX_RADIUS), fm(sim.PUSHBOX_MIN_DIST))
 	out("| PUSH_DEFENDER_PCT | %d %% |\n", sim.PUSH_DEFENDER_PCT)
 	out("| ARENA_RADIUS | %.1f m |\n", fm(sim.ARENA_RADIUS))
+	out("| CROUCH_WALK_SPEED | %.4f m/f |\n", fm(sim.CROUCH_WALK_SPEED))
+	out("| CROUCH_DASH_FRAMES / CROUCH_DASH_SPEED / CROUCH_DASH_WINDOW | %d f / %.4f m/f / %d f |\n", sim.CROUCH_DASH_FRAMES, fm(sim.CROUCH_DASH_SPEED), sim.CROUCH_DASH_WINDOW)
+	out("| ROLL_CHAIN_MAX / ROLL_CHAIN_MIN_ROOM | %d rolls / %.2f m |\n", sim.ROLL_CHAIN_MAX, fm(sim.ROLL_CHAIN_MIN_ROOM))
 	out("| GRAVITY / JUMP_VY | %.5f / %.5f m/f(^2) |\n\n", fm(sim.GRAVITY), fm(sim.JUMP_VY))
 
 	// ------------------------------------------------------------------ measurements
@@ -326,6 +329,78 @@ main :: proc() {
 	add(&sc, {}, 20)
 	play(&sc, 2 * sim.FIXED_ONE, &tr)
 	guard := stats(&tr, .Guard)
+
+	// Crouch walk (d/f) and crouch dash (f, n, d, d/f)
+	DF :: Input{.Down, .Right}
+	sc = {}
+	add(&sc, DF, 40)
+	play(&sc, 4 * sim.FIXED_ONE, &tr)
+	cw := stats(&tr, .Crouch_Walk)
+	cw_at, _ := run_of(&tr, .Crouch_Walk)
+	sc = {}
+	add(&sc, DB, 40)
+	play(&sc, 4 * sim.FIXED_ONE, &tr)
+	cb_walk := stats(&tr, .Crouch_Block)
+	cd_win := 0 // widest f-press-to-d/f span that still dashes (f 1, n >= 1, d 1)
+	for span in 3 ..= 15 {
+		sc = {}
+		add(&sc, FWD)
+		add(&sc, {}, span - 2)
+		add(&sc, KD)
+		add(&sc, DF, 40)
+		play(&sc, 4 * sim.FIXED_ONE, &tr)
+		if s, _ := run_of(&tr, .Crouch_Dash); s >= 0 {cd_win = span}
+	}
+	sc = {}
+	add(&sc, FWD, 2)
+	add(&sc, {}, 2)
+	add(&sc, KD, 2)
+	add(&sc, DF, 60)
+	play(&sc, 6 * sim.FIXED_ONE, &tr)
+	cd := stats(&tr, .Crouch_Dash)
+	cd_after := tr.r[0][cd.start + cd.frames].st
+
+	// Rolls on the ground: a double tap (taps 3 f apart) or a plain hold of the direction (lying FUFA, 6 m apart)
+	roll_chain :: proc(roll: State, key: Input, hold: bool) -> (rolls: int, total: f64) {
+		s: sim.Game_State
+		sim.init(&s)
+		s.fighters[0].pos = {sim.fixed_neg(3 * sim.FIXED_ONE), 0}
+		s.fighters[1].pos = {3 * sim.FIXED_ONE, 0}
+		sim.force_knockdown(&s, 0, .FUFA)
+		for _ in 0 ..< 60 { // fall, bounce, settle: the roll keys must not land in the tech window
+			sim.step(&s, {{}, {}})
+		}
+		p0 := s.fighters[0].pos
+		prev := State.Neutral
+		last_roll_pos := p0
+		for i in 0 ..< 70 {
+			inp := Input{}
+			if hold {
+				inp = key // key down from the first step: one roll, the stand-up, then the held key acts
+			} else if i == 0 || i == 3 {
+				inp = key // tap, 2 idle steps, tap: two rolls
+			}
+			sim.step(&s, {inp, {}})
+			f := &s.fighters[0]
+			if f.state == roll && (prev != roll || f.state_frame == 0) {rolls += 1}
+			if f.state == roll {last_roll_pos = f.pos}
+			prev = f.state
+		}
+		total = fm(sim.vec2_length(sim.vec2_sub(last_roll_pos, p0)))
+		return
+	}
+	rc_f, rc_f_m := roll_chain(.Roll_F, FWD, false)
+	rc_b, rc_b_m := roll_chain(.Roll_B, BACK, false)
+	rc_l, rc_l_m := roll_chain(.Side_Roll_L, KU, false)
+	rc_r, rc_r_m := roll_chain(.Side_Roll_R, Input{.Down, .B1}, false)
+	rc_fl, rc_fl_m := roll_chain(.Roll_FL, Input{.Up, .Right}, false)
+	rc_fr, rc_fr_m := roll_chain(.Roll_FR, Input{.Down, .Right}, false)
+	rh_f, _ := roll_chain(.Roll_F, FWD, true)
+	rh_b, _ := roll_chain(.Roll_B, BACK, true)
+	rh_l, _ := roll_chain(.Side_Roll_L, KU, true)
+	rh_r, _ := roll_chain(.Side_Roll_R, Input{.Down, .B1}, true)
+	rh_fl, _ := roll_chain(.Roll_FL, Input{.Up, .Right}, true)
+	rh_fr, _ := roll_chain(.Roll_FR, Input{.Down, .Right}, true)
 
 	// Jumps
 	sc = {}
@@ -471,6 +546,10 @@ main :: proc() {
 	out("| Crouch | while `d` held | 0 | 0 | `d` held %d f (no pending with d/b) | release -> Rising |\n", hold_crouch)
 	out("| Crouch_Block | while `d/b` held | 0 | 0 | `d/b` (first frame) | release -> Rising |\n")
 	out("| Rising | %d | 0 | 0 | release of Crouch / Crouch_Block | timeout; cancels from f0 |\n", rising.frames)
+	out("| Crouch_Walk | while `d/f` held | %.3f over %d f | %.4f | `d/f` (entered on frame %d, no pending) | release f -> Crouch, release d -> Rising |\n", cw.dx, cw.frames, cw.last_speed, cw_at)
+	out("| Crouch_Block (d/b held) | while `d/b` held | %.3f over %d f (it never moves) | 0 | `d/b` | release -> Rising |\n", cb_walk.dx, cb_walk.frames)
+	out("| Crouch_Dash | %d | %.3f | %.4f | `f, n, d, d/f` (f press to d/f <= %d f) | timeout -> %v (d/f held) |\n", cd.frames, cd.dx, cd.last_speed, cd_win, cd_after)
+	out("| Double-tap roll (lying, taps 3 f apart) | Roll_F %d / Roll_B %d / Side_L %d / Side_R (d+1) %d / Roll_FL %d / Roll_FR %d rolls (cap %d); the same key HELD: %d / %d / %d / %d / %d / %d roll | %.2f / %.2f / %.2f / %.2f / %.2f / %.2f m (to the last roll's end) | | tap, release, tap again within 10 f | a 3rd tap, a slow 2nd tap, no room (pushbox / wall) = 1 roll |\n", rc_f, rc_b, rc_l, rc_r, rc_fl, rc_fr, sim.ROLL_CHAIN_MAX, rh_f, rh_b, rh_l, rh_r, rh_fl, rh_fr, rc_f_m, rc_b_m, rc_l_m, rc_r_m, rc_fl_m, rc_fr_m)
 	out("| Pre_Jump (u) | %d | 0 | 0 | `u` from a free ground state | takeoff; 2nd `u` within it -> Sidestep |\n", pj_u.frames)
 	out("| Pre_Jump (u/f, u/b) | %d | 0 | 0 | `u` pressed with `f`/`b` already held | takeoff (no sidestep cancel) |\n", pj_f.frames)
 	out("| Pre_Jump (re-jump) | %d | 0 | 0 | landing with `u` still held | takeoff |\n", rejump.frames)

@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 import "core:testing"
 

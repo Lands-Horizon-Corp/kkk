@@ -57,6 +57,7 @@ Taps :: struct {
 Step_Ctx :: struct {
 	idx:   int, // 0 = P1, 1 = P2
 	dist:  Fixed, // distance to the opponent at the start of the step
+	toward: Vec2, // unit vector toward the opponent at the start of the step (the radial axis)
 	dirs:  Dirs,
 	edges: Press_Edges,
 	taps:  Taps,
@@ -111,6 +112,8 @@ second_press_held :: proc "contextless" (f: ^Fighter, d: Dirs) -> bool {
 		return f.side_dir > 0 ? d.up : d.down
 	case .Dash_F:
 		return d.fwd
+	case .Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R:
+		return true // the count runs on once a 2nd tap queued a roll (roll_tap_watch); 0 = nothing queued
 	}
 	return false
 }
@@ -129,7 +132,7 @@ read_step_input :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: 
 	f.prev_input = u32(transmute(u16)inp)
 
 	if f.hold_age > 0 {
-		f.hold_age = second_press_held(f, cur) ? f.hold_age + 1 : 0
+		f.hold_age = second_press_held(f, cur) ? min(f.hold_age + 1, 32) : 0
 	}
 	f.down_held = cur.down ? min(f.down_held + 1, VERT_PENDING_DOWN) : 0
 
@@ -310,6 +313,45 @@ vert_pair_ok :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, window: i
 		if dir_pressed_at(f, idx, d, k2) {return first_tap_quick(f, idx, d, k2, 0)}
 	}
 	return false // tracker claims a pair but the ring shows no first press (corrupt / injected state)
+}
+
+// The crouch dash motion f, n, d, d/f, judged on the frame d/f ARRIVES (fwd press edge now, down held, nothing
+// else). Reading the ring newest to oldest from the f press (at most CROUCH_DASH_WINDOW frames back) to the
+// frame before now, the frames must go: f only ... neutral ... down only, each stage at least one frame and no
+// stage skipped (f, d without the neutral is NOT the motion; a chord d+f is not either). Pure, deterministic.
+@(private)
+crouch_dash_input :: proc "contextless" (f: ^Fighter, idx: int) -> bool {
+	now := read_dirs(idx, hist_input(f, 0))
+	if !(now.down && now.fwd) || now.up || !dir_pressed_at(f, idx, .Fwd, 0) {return false}
+	k1 := 0
+	for k in 1 ..= CROUCH_DASH_WINDOW {
+		if dir_pressed_at(f, idx, .Fwd, k) {
+			k1 = k
+			break
+		}
+	}
+	if k1 == 0 {return false}
+	stage := 0 // 0 = f only, 1 = neutral, 2 = down only
+	for ago := k1; ago >= 1; ago -= 1 {
+		d := read_dirs(idx, hist_input(f, ago))
+		cls: int
+		switch {
+		case d.fwd && !d.back && !d.up && !d.down:
+			cls = 0
+		case !d.fwd && !d.back && !d.up && !d.down:
+			cls = 1
+		case d.down && !d.fwd && !d.back && !d.up:
+			cls = 2
+		case:
+			return false
+		}
+		if cls == stage + 1 {
+			stage = cls
+		} else if cls != stage {
+			return false
+		}
+	}
+	return stage == 2
 }
 
 // ---- Cancel buffering: events that happened up to CANCEL_BUFFER_FRAMES ago and were not consumed. ----

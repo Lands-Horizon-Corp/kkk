@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // CATEGORY 7: SYNC & RACE. Rollback / lockstep readiness: two instances agree every frame, a rollback with
 // wrong predictions resimulates to the exact straight-run hash, several threads running sims at once do not

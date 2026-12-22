@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // CATEGORY: STATE. Tests of the state pattern itself (ADR 0007): the handler table, the single
 // transition function, hook ordering, the documented rule priority and the POD guarantee.
@@ -9,6 +9,8 @@ import "core:os"
 import "core:strings"
 import "core:testing"
 
+// src/sim, relative to this file (tests live in /tests, the code under test in /src)
+SIM_SRC_DIR :: #directory + "../../src/sim/"
 SIM_DOC :: #load("../../docs/systems/sim.md", string)
 MOVEMENT_DOC :: #load("../../docs/systems/movement.md", string)
 
@@ -40,17 +42,21 @@ spy_table :: proc() -> State_Table {
 @(test)
 test_state_every_state_has_a_handler_row :: proc(t: ^testing.T) {
 	for st in Fighter_State {
-		h := STATE_TABLE[st]
+		h := state_table()[st]
 		testing.expectf(t, h.update != nil || h.control != nil, "%v has neither update nor control", st)
 	}
 }
 
 @(test)
 test_state_free_states_have_control_and_timed_states_have_update :: proc(t: ^testing.T) {
-	control_set := bit_set[Fighter_State]{.Neutral, .Walk_F, .Walk_B, .Run, .Crouch, .Crouch_Block, .Sidewalk}
-	update_set := bit_set[Fighter_State]{.Sidestep, .Dash_F, .Backdash, .Pre_Jump, .Jump, .Rising, .Guard, .Attack, .Hit_Stun, .Block_Stun}
+	control_set := bit_set[Fighter_State]{.Neutral, .Walk_F, .Walk_B, .Run, .Crouch, .Crouch_Block, .Crouch_Walk, .Sidewalk, .FUFA, .FDFT, .FUFT, .FDFA}
+	update_set := bit_set[Fighter_State]{
+		.Sidestep, .Dash_F, .Backdash, .Pre_Jump, .Jump, .Rising, .Guard, .Attack, .Hit_Stun, .Block_Stun,
+		.Air_Hit, .Kd_Bounce, .Wake_Stand, .Wake_Crouch, .Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Wake_Backdash,
+		.Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll, .Wake_Low_Kick, .Wake_Mid_Kick, .Toe_Kick, .Spring_Kick, .Crouch_Dash, .Quick_Stand,
+	}
 	for st in Fighter_State {
-		h := STATE_TABLE[st]
+		h := state_table()[st]
 		testing.expectf(t, (h.control != nil) == (st in control_set), "%v: control presence", st)
 		testing.expectf(t, (h.update != nil) == (st in update_set), "%v: update presence", st)
 		testing.expectf(t, !(h.control != nil && h.update != nil), "%v: a state owns update OR control, not both", st)
@@ -60,9 +66,11 @@ test_state_free_states_have_control_and_timed_states_have_update :: proc(t: ^tes
 
 @(test)
 test_state_motion_hooks_exactly_for_moving_states :: proc(t: ^testing.T) {
-	moving := bit_set[Fighter_State]{.Walk_F, .Walk_B, .Sidestep, .Sidewalk, .Dash_F, .Run, .Backdash, .Jump}
+	moving := bit_set[Fighter_State]{.Walk_F, .Walk_B, .Sidestep, .Sidewalk, .Dash_F, .Run, .Backdash, .Jump, .Air_Hit,
+		.Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Wake_Backdash, .Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll, .Spring_Kick,
+		.Crouch_Walk, .Crouch_Dash}
 	for st in Fighter_State {
-		testing.expectf(t, (STATE_TABLE[st].motion != nil) == (st in moving), "%v: motion presence", st)
+		testing.expectf(t, (state_table()[st].motion != nil) == (st in moving), "%v: motion presence", st)
 	}
 }
 
@@ -95,7 +103,7 @@ test_state_reentering_same_state_restarts_with_both_hooks :: proc(t: ^testing.T)
 test_state_invalid_old_state_skips_exit :: proc(t: ^testing.T) {
 	tbl := spy_table()
 	spy_enters, spy_exits = 0, 0
-	for bad in ([?]i32{-1, 17, 1000, min(i32), max(i32)}) {
+	for bad in ([?]i32{-1, 50, 1000, min(i32), max(i32)}) {
 		f := Fighter{state = Fighter_State(bad)}
 		transition(&tbl, &f, .Neutral)
 		testing.expect_value(t, f.state, Fighter_State.Neutral)
@@ -183,13 +191,13 @@ test_state_only_transition_assigns_fighter_state :: proc(t: ^testing.T) {
 	testing.expect(t, !line_assigns_state("if f.state == .Jump {"))
 	testing.expect(t, !line_assigns_state("// f.state = .Jump"))
 
-	fis, err := os.read_all_directory_by_path(#directory, context.allocator)
+	fis, err := os.read_all_directory_by_path(SIM_SRC_DIR, context.allocator)
 	testing.expect(t, err == nil, "cannot list src/sim")
 	defer os.file_info_slice_delete(fis, context.allocator)
 	scanned := 0
 	for fi in fis {
 		if !strings.has_suffix(fi.name, ".odin") || strings.has_suffix(fi.name, "_test.odin") {continue}
-		path := strings.concatenate({#directory, fi.name}, context.temp_allocator)
+		path := strings.concatenate({SIM_SRC_DIR, fi.name}, context.temp_allocator)
 		data, rerr := os.read_entire_file(path, context.temp_allocator)
 		testing.expectf(t, rerr == nil, "cannot read %s", fi.name)
 		scanned += 1
@@ -213,8 +221,8 @@ test_state_game_state_stays_pod :: proc(t: ^testing.T) {
 	msg = no_indirection(type_info_of(Fighter), "Fighter")
 	testing.expectf(t, msg == "", "%s", msg)
 	// the handler table is NOT part of the state
-	testing.expect_value(t, size_of(Game_State), 320)
-	testing.expect_value(t, size_of(Fighter), 156)
+	testing.expect_value(t, size_of(Game_State), 336)
+	testing.expect_value(t, size_of(Fighter), 164)
 	testing.expect(t, no_indirection(type_info_of(State_Handlers), "State_Handlers") != "", "table rows hold procs")
 }
 
@@ -242,19 +250,23 @@ test_state_step_stages_match_documented_order :: proc(t: ^testing.T) {
 
 @(test)
 test_state_ground_rules_match_documented_priority :: proc(t: ^testing.T) {
-	names: [len(GROUND_RULES)]string
-	for r, i in GROUND_RULES {
+	rules := ground_rules()
+	names := make([]string, len(rules))
+	defer delete(names)
+	for r, i in rules {
 		names[i] = r.name
 		testing.expectf(t, r.applies != nil && r.run != nil, "rule %s has a nil proc", r.name)
 	}
 	expect_in_doc_in_order(t, "ground rules", names[:])
-	testing.expect_value(t, GROUND_RULES[len(GROUND_RULES) - 1].name, "idle") // the catch-all must stay last
+	testing.expect_value(t, rules[len(rules) - 1].name, "idle") // the catch-all must stay last
 }
 
 @(test)
 test_state_interrupt_rules_match_documented_priority :: proc(t: ^testing.T) {
-	names: [len(INTERRUPT_TABLE)]string
-	for r, i in INTERRUPT_TABLE {
+	rows := interrupt_table()
+	names := make([]string, len(rows))
+	defer delete(names)
+	for r, i in rows {
 		names[i] = r.name
 	}
 	expect_in_doc_in_order(t, "interrupt rows", names[:])

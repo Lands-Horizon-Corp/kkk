@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // CATEGORY 1: HAPPY PATH. Frame-perfect "pro sequences", exact state sequences and cancel frames.
 // E = step on which the source state is entered (0-based); a cancel row fires on step E + from_frame.

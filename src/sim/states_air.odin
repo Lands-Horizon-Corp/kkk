@@ -13,9 +13,9 @@ pre_jump_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	}
 	f.jump_d = {}
 	if c.dirs.fwd {
-		f.jump_d = along_face(f, JUMP_F_SPEED)
+		f.jump_d = vec2_scale(c.toward, JUMP_F_SPEED)
 	} else if c.dirs.back {
-		f.jump_d = along_face(f, fixed_neg(JUMP_B_SPEED))
+		f.jump_d = vec2_scale(c.toward, fixed_neg(JUMP_B_SPEED))
 	}
 	f.vy = JUMP_VY
 	enter_state(f, .Jump)
@@ -46,6 +46,6 @@ jump_exit :: proc "contextless" (f: ^Fighter) {
 }
 
 @(private)
-motion_jump :: proc "contextless" (f: ^Fighter, _: Vec2) -> (d: Vec2, orbit: bool) {
+motion_jump :: proc "contextless" (f: ^Fighter, _, toward: Vec2) -> (d: Vec2, orbit: bool) {
 	return f.jump_d, false
 }

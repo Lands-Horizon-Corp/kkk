@@ -19,12 +19,14 @@ GROUND_RULES := [?]Ground_Rule {
 	{"attack_start", rule_attack_applies, rule_attack_run}, // a buffered attack button beats every movement input
 	{"dash_f", rule_dash_f_applies, rule_dash_f_run}, // f,f
 	{"backdash", rule_backdash_applies, rule_backdash_run}, // b,b (also from Run)
+	{"crouch_dash", rule_crouch_dash_applies, rule_crouch_dash_run}, // f, n, d, d/f (history ring)
 	{"chain_up", rule_chain_up_applies, rule_chain_up_run}, // sideways chain grace: plain Up re-Sidesteps
 	{"chain_down", rule_chain_down_applies, rule_chain_down_run},
 	{"sidestep_down", rule_dd_applies, rule_dd_run}, // d,d
 	{"sidestep_up", rule_uu_applies, rule_uu_run}, // u,u
 	{"jump", rule_jump_applies, rule_jump_run}, // single Up press: Pre_Jump (no pending window for jumps)
 	{"crouch_block", rule_crouch_block_applies, rule_crouch_block_run}, // d/b skips the Down pending window
+	{"crouch_walk", rule_crouch_walk_applies, rule_crouch_walk_run}, // d/f: instant like d/b, moves forward slowly
 	{"crouch", rule_crouch_applies, rule_crouch_run}, // Down held >= VERT_PENDING_DOWN, or already crouched
 	{"run_hold", rule_run_hold_applies, rule_keep_state}, // Run keeps running while forward is held
 	{"walk_f", rule_walk_f_applies, rule_walk_f_run},
@@ -39,7 +41,7 @@ is_walking :: proc "contextless" (f: ^Fighter) -> bool {
 
 @(private)
 is_crouching :: proc "contextless" (f: ^Fighter) -> bool {
-	return f.state == .Crouch || f.state == .Crouch_Block
+	return f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk
 }
 
 // Control of Neutral / Walk_F / Walk_B (and the tail of Run, Crouch, Sidewalk): first applicable rule wins.
@@ -86,18 +88,23 @@ guard_update :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
 }
 
 @(private)
-motion_walk_f :: proc "contextless" (f: ^Fighter, _: Vec2) -> (d: Vec2, orbit: bool) {
-	return along_face(f, WALK_F_SPEED), false
+motion_walk_f :: proc "contextless" (f: ^Fighter, _, toward: Vec2) -> (d: Vec2, orbit: bool) {
+	return along_dir(toward, WALK_F_SPEED), false
 }
 
 @(private)
-motion_walk_b :: proc "contextless" (f: ^Fighter, _: Vec2) -> (d: Vec2, orbit: bool) {
-	return along_face(f, fixed_neg(WALK_B_SPEED)), false
+motion_walk_b :: proc "contextless" (f: ^Fighter, _, toward: Vec2) -> (d: Vec2, orbit: bool) {
+	return along_dir(toward, fixed_neg(WALK_B_SPEED)), false
 }
 
 @(private)
-motion_run :: proc "contextless" (f: ^Fighter, _: Vec2) -> (d: Vec2, orbit: bool) {
-	return along_face(f, RUN_SPEED), false
+motion_crouch_walk :: proc "contextless" (f: ^Fighter, _, toward: Vec2) -> (d: Vec2, orbit: bool) {
+	return along_dir(toward, CROUCH_WALK_SPEED), false
+}
+
+@(private)
+motion_run :: proc "contextless" (f: ^Fighter, _, toward: Vec2) -> (d: Vec2, orbit: bool) {
+	return along_dir(toward, RUN_SPEED), false
 }
 
 // ---- rule predicates / actions (one pair per GROUND_RULES row, same order) ----
@@ -140,6 +147,17 @@ rule_backdash_applies :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) -> bool 
 rule_backdash_run :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
 	consume_inputs(f)
 	enter_state(f, .Backdash)
+}
+
+@(private)
+rule_crouch_dash_applies :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) -> bool {
+	return (is_walking(f) || is_crouching(f)) && crouch_dash_input(f, c.idx)
+}
+
+@(private)
+rule_crouch_dash_run :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
+	consume_inputs(f)
+	enter_state(f, .Crouch_Dash)
 }
 
 @(private)
@@ -204,6 +222,16 @@ rule_crouch_block_applies :: proc "contextless" (_: ^Fighter, c: ^Step_Ctx) -> b
 @(private)
 rule_crouch_block_run :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
 	enter_if_changed(f, .Crouch_Block)
+}
+
+@(private)
+rule_crouch_walk_applies :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) -> bool {
+	return c.dirs.down && c.dirs.fwd && f.state != .Run // a running fighter keeps the run rules
+}
+
+@(private)
+rule_crouch_walk_run :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
+	enter_if_changed(f, .Crouch_Walk)
 }
 
 @(private)

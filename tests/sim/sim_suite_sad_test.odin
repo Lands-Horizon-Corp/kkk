@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // CATEGORY 2: SAD PATH. Realistic noob / near-miss execution must give the specified (worse) result.
 // Run only these: make test-cat CAT=sad

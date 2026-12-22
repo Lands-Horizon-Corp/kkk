@@ -9,6 +9,7 @@ PUSH_SPEED :: FIXED_ONE * 5 / 100 // pushback applied per frame (0.05 m) until `
 STUN_CAP :: 120 // sanitize bound for stun_len
 HURT_STAND_H :: FIXED_ONE * 180 / 100 // hurt cylinder height, standing / airborne (measured from y)
 HURT_CROUCH_H :: FIXED_ONE // hurt cylinder height, Crouch / Crouch_Block / crouch Block_Stun
+HURT_GROUND_H :: FIXED_ONE * 30 / 100 // hurt cylinder height, Kd_Bounce / the four grounded states (0.3 m: only Low and Absolute reach it)
 // Vertical band of each level's hit volume (absolute height above the ground, metres).
 BAND_HIGH_LO :: FIXED_ONE * 120 / 100
 BAND_HIGH_HI :: FIXED_ONE * 170 / 100
@@ -45,14 +46,48 @@ Attack_Row :: struct {
 	pushback:  Fixed, // radial pushback given to the defender
 	reach:     Fixed, // hit-volume centre, from the attacker along its (locked) facing
 	radius:    Fixed, // hit-volume radius (sphere on the ground plane; vertical band by level)
+	knockdown: bool, // a HIT launches the defender into Air_Hit (ADR 0009); blocked hits never do
+	orient:    Fighter_State, // grounded orientation the knockdown ends in (FU/FD, FT/FA relative to the attacker); ignored without knockdown
+	can_tech:  bool, // a knockdown by this row can be teched in the Kd_Bounce window (ignored without knockdown)
 }
 
-// Row i is button B(i+1). Total lockout = startup + active + recovery.
+// Rows 1..4 = buttons B1..B4 (state Attack). Rows 5..8 = the wake attacks, one Fighter_State each
+// (wake_attack_id); they are never started by the normal move table. Total lockout = startup + active + recovery.
 ATTACKS :: [?]Attack_Row {
-	{"1 High jab", .High, 10, 3, 12, 17, 24, FIXED_ONE * 15 / 100, FIXED_ONE * 95 / 100, FIXED_ONE * 35 / 100},
-	{"2 Mid", .Mid, 14, 3, 16, 14, 24, FIXED_ONE * 30 / 100, FIXED_ONE, FIXED_ONE * 40 / 100},
-	{"3 Low", .Low, 18, 3, 20, 12, 26, FIXED_ONE * 20 / 100, FIXED_ONE, FIXED_ONE * 35 / 100},
-	{"4 Absolute", .Absolute, 40, 4, 28, 0, 40, FIXED_ONE * 50 / 100, FIXED_ONE * 110 / 100, FIXED_ONE * 45 / 100},
+	{"1 High jab", .High, 10, 3, 12, 17, 24, FIXED_ONE * 15 / 100, FIXED_ONE * 95 / 100, FIXED_ONE * 35 / 100, false, .Neutral, false},
+	{"2 Mid", .Mid, 14, 3, 16, 14, 24, FIXED_ONE * 30 / 100, FIXED_ONE, FIXED_ONE * 40 / 100, false, .Neutral, false},
+	{"3 Low", .Low, 18, 3, 20, 12, 26, FIXED_ONE * 20 / 100, FIXED_ONE, FIXED_ONE * 35 / 100, false, .Neutral, false},
+	{"4 Absolute", .Absolute, 40, 4, 28, 0, 40, FIXED_ONE * 50 / 100, FIXED_ONE * 110 / 100, FIXED_ONE * 45 / 100, true, .FUFT, true},
+	{"5 Wake low kick", .Low, 14, 3, 22, 12, 24, FIXED_ONE * 20 / 100, FIXED_ONE, FIXED_ONE * 40 / 100, false, .Neutral, false},
+	{"6 Wake mid kick", .Mid, 16, 3, 22, 14, 24, FIXED_ONE * 30 / 100, FIXED_ONE * 105 / 100, FIXED_ONE * 40 / 100, false, .Neutral, false},
+	{"7 Toe kick", .Low, 10, 2, 16, 10, 22, FIXED_ONE * 10 / 100, FIXED_ONE * 85 / 100, FIXED_ONE * 35 / 100, false, .Neutral, false},
+	{"8 Spring kick", .Mid, 14, 3, 11, 14, 26, FIXED_ONE * 40 / 100, FIXED_ONE, FIXED_ONE * 40 / 100, false, .Neutral, false},
+}
+WAKE_ATTACK_FIRST :: 5 // attack id of Wake_Low_Kick; ids 5..8 follow the state order
+ATTACK_ROWS :: len(ATTACKS)
+
+// Attack id (row 5..8) of a wake attack state, 0 for every other state.
+wake_attack_id :: proc "contextless" (st: Fighter_State) -> i32 {
+	#partial switch st {
+	case .Wake_Low_Kick:
+		return 5
+	case .Wake_Mid_Kick:
+		return 6
+	case .Toe_Kick:
+		return 7
+	case .Spring_Kick:
+		return 8
+	}
+	return 0
+}
+
+// The attack row a fighter is currently running (0 = none): Attack uses `atk` 1..4, a wake attack state its own id.
+live_attack_id :: proc "contextless" (f: ^Fighter) -> i32 {
+	if f.state == .Attack {
+		return (f.atk >= 1 && f.atk <= 4) ? f.atk : 0
+	}
+	id := wake_attack_id(f.state)
+	return (id != 0 && f.atk == id) ? id : 0
 }
 
 ATTACK_BUTTONS :: [4]Button{.B1, .B2, .B3, .B4}
@@ -82,8 +117,9 @@ record_out :: proc "contextless" (f: ^Fighter, kind: Hit_Kind, level: Hit_Level)
 // ---- Volumes ----
 
 attack_active :: proc "contextless" (f: ^Fighter) -> bool {
-	if f.state != .Attack || f.atk < 1 || f.atk > 4 {return false}
-	r := attack_row(f.atk)
+	id := live_attack_id(f)
+	if id == 0 {return false}
+	r := attack_row(id)
 	n := f.state_frame + 1 // Tekken frame number: the entry step is frame 1
 	return n >= r.startup && n < r.startup + r.active
 }
@@ -105,26 +141,57 @@ level_band :: proc "contextless" (l: Hit_Level) -> (lo, hi: Fixed) {
 // The live hit volume of an attacker (ok = false when nothing is active).
 attack_volume :: proc "contextless" (f: ^Fighter) -> (c: Vec2, r, y0, y1: Fixed, ok: bool) {
 	if !attack_active(f) {return}
-	row := attack_row(f.atk)
+	row := attack_row(live_attack_id(f))
 	y0, y1 = level_band(row.level)
 	return vec2_add(f.pos, vec2_scale(f.face, row.reach)), row.radius, y0, y1, true
 }
 
 @(private)
 is_crouched :: proc "contextless" (f: ^Fighter) -> bool {
-	return f.state == .Crouch || f.state == .Crouch_Block || (f.state == .Block_Stun && f.block_stance == 1)
+	return f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Wake_Crouch || (f.state == .Block_Stun && f.block_stance == 1)
+}
+
+// Fighters that are rolling or still low to the ground use the 0.3 m grounded hurt volume: High and Mid pass
+// over them by GEOMETRY, Low / Absolute still reach (grounded.md decisions 5 and 6). Wake moves are low only
+// until their first active frame (startup), standing afterwards.
+@(private)
+is_low_body :: proc "contextless" (f: ^Fighter) -> bool {
+	#partial switch f.state {
+	case .Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll:
+		return true
+	case .Wake_Backdash:
+		return f.state_frame < WAKE_BACKDASH_RISE
+	case .Spring_Kick:
+		return f.state_frame < SPRING_KICK_RISE
+	case .Wake_Low_Kick, .Wake_Mid_Kick, .Toe_Kick:
+		return f.state_frame + 1 < attack_row(wake_attack_id(f.state)).startup
+	}
+	return false
+}
+
+// The one invulnerability geometry cannot express: the first TECH_INVULN_FRAMES of a tech roll dodge every level.
+@(private)
+is_invulnerable :: proc "contextless" (f: ^Fighter) -> bool {
+	#partial switch f.state {
+	case .Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll:
+		return f.state_frame < TECH_INVULN_FRAMES
+	}
+	return false
 }
 
 // Hurt cylinder: radius = pushbox radius, height by stance, floor = the fighter's y (airborne lifts it).
 hurt_volume :: proc "contextless" (f: ^Fighter) -> (c: Vec2, r, y0, y1: Fixed) {
 	h := Fixed(is_crouched(f) ? HURT_CROUCH_H : HURT_STAND_H)
+	if f.state == .Kd_Bounce || is_grounded_state(f.state) || is_low_body(f) {
+		h = HURT_GROUND_H // on the floor (Air_Hit keeps the standing cylinder, lifted by y)
+	}
 	return f.pos, PUSHBOX_RADIUS, f.y, f.y + h
 }
 
 @(private)
 hit_connects :: proc "contextless" (a, d: ^Fighter) -> bool {
 	c, hr, y0, y1, ok := attack_volume(a)
-	if !ok {return false}
+	if !ok || is_invulnerable(d) {return false}
 	dc, dr, dy0, dy1 := hurt_volume(d)
 	if y1 < dy0 || y0 > dy1 {return false} // ducked under / jumped over
 	dx := i64(dc.x) - i64(c.x)
@@ -179,7 +246,7 @@ resolve_combat :: proc "contextless" (s: ^Game_State) {
 	for i in 0 ..< 2 {
 		a, d := &s.fighters[i], &s.fighters[1 - i]
 		if a.has_hit != 0 || !hit_connects(a, d) {continue}
-		row := attack_row(a.atk)
+		row := attack_row(live_attack_id(a))
 		g := guard_kind(d)
 		pend[i] = {guard_blocks(g, row.level) ? .Blocked : .Hit, row, g}
 	}
@@ -198,6 +265,11 @@ resolve_combat :: proc "contextless" (s: ^Game_State) {
 		d := &s.fighters[1 - i]
 		if p.kind == .Blocked {
 			enter_stun(d, .Block_Stun, p.row.blockstun, p.guard == .Crouch ? 1 : 0, p.row.pushback)
+		} else if is_lockout_state(d.state) {
+			// lockout: Air_Hit / Kd_Bounce / grounded / Wake_Stand / Wake_Crouch take the hit as recorded only (no juggle, no re-knockdown);
+			// rolls, Wake_Backdash and the wake attacks are NOT lockouts: a hit that reaches them interrupts like any state
+		} else if p.row.knockdown { // ground or air: launched away from the attacker (ADR 0009)
+			knock_down(d, s.fighters[i].pos, p.row.orient, GROUNDED_MAX_FRAMES, p.row.can_tech)
 		} else if d.state != .Jump { // an air hit has no reaction: the jump arc continues (juggle is backlog)
 			enter_stun(d, .Hit_Stun, p.row.hitstun, 0, p.row.pushback)
 		}
@@ -220,11 +292,13 @@ pushback_step :: proc "contextless" (f: ^Fighter, i: int, dir: Vec2) -> Vec2 {
 // Hostile state clamp for the combat fields (called from sanitize; no-op for sim-produced state).
 @(private)
 sanitize_combat :: proc "contextless" (f: ^Fighter) {
-	f.atk = clamp(f.atk, 0, len(ATTACK_BUTTONS))
-	if f.state == .Attack && f.atk == 0 {
+	f.atk = clamp(f.atk, 0, ATTACK_ROWS)
+	if f.state == .Attack && (f.atk < 1 || f.atk > len(ATTACK_BUTTONS)) {
 		enter_state(f, .Neutral)
 	}
-	if f.state != .Attack {
+	if id := wake_attack_id(f.state); id != 0 {
+		f.atk = id // a wake attack state IS its row
+	} else if f.state != .Attack {
 		f.atk = 0
 		f.has_hit = 0
 	}
@@ -242,4 +316,5 @@ sanitize_combat :: proc "contextless" (f: ^Fighter) {
 	f.out_kind = clamp(f.out_kind, 0, i32(Hit_Kind.Whiff))
 	f.out_level = clamp(f.out_level, 0, i32(Hit_Level.Absolute))
 	f.out_frame = clamp(f.out_frame, 0, f.hist_n)
+	sanitize_knockdown(f)
 }

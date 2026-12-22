@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // CATEGORY: BLOCK. Hit levels vs stances, whiffs, frame data, pushback, symmetry, plus the
 // combat tests of the other categories (names carry their category prefix: test_happy_atk_*,
@@ -9,7 +9,7 @@ package sim
 import "core:fmt"
 import "core:testing"
 
-GOLDEN_COMBAT_HASH: u64 : 0xd4fcf391b2e8b9cc // atk_golden_run(): two fuzzed fighters with attacks, 900 frames
+GOLDEN_COMBAT_HASH: u64 : 0xf4c310e980b95c36 // ADR 0012: crouch walk (d/f is instant now) moved the old script (seed 424242, 0xfb19d89ac78af639, identical to the pre-ADR-0012 tree until the first d/f at frame 0 and with the new rules off) out of combat, so the script seed is 424245. Earlier: ADR 0011 facing change (was 0xa05c0f29626e73ec). atk_golden_run(): two fuzzed fighters with attacks, 900 frames. Layout change only (Fighter 156 -> 164 B, kd_orient + kd_stay); this script never lands an Absolute so no knockdown occurs. Old 0xd4fcf391b2e8b9cc
 
 duel_init :: proc(s: ^Game_State) {
 	init(s)
@@ -21,6 +21,7 @@ duel_init :: proc(s: ^Game_State) {
 P2_BACK :: Input{.Right} // P2 faces left, so its back is Right
 P2_FWD :: Input{.Left}
 P2_DB :: Input{.Down, .Right} // P2 d/b
+P2_DF :: Input{.Down, .Left} // P2 d/f (crouch walk)
 
 GAP_STD :: FIXED_ONE * 12 / 10 // 1.2 m between the fighters at the start of every matrix duel
 
@@ -35,6 +36,7 @@ Stance :: enum {
 	Run,
 	Sidestep,
 	Backdash,
+	Crouch_Walk, // d/f held (ADR 0012): plain Crouch for blocking, so a Low is NOT blocked
 }
 
 // attacker 0 (P1) swings button `atk` once at step `a0`; defender 1 (P2) is in `st`.
@@ -72,7 +74,7 @@ duel_run :: proc(atk: i32, st: Stance, swap := false) -> (r: Duel) {
 	s.fighters[1].pos = {x2, 0}
 	update_facing(s)
 	#partial switch st {
-	case .Crouch:
+	case .Crouch, .Crouch_Walk:
 		a0 = 12
 	case .Airborne:
 		a0 = max(2, 23 - int(row.startup))
@@ -98,6 +100,8 @@ duel_run :: proc(atk: i32, st: Stance, swap := false) -> (r: Duel) {
 			pd = {.Down}
 		case .Crouch_Block:
 			pd = P2_DB
+		case .Crouch_Walk:
+			pd = P2_DF
 		case .Airborne:
 			if i == press {pd = {.Up}}
 		case .Run:
@@ -141,6 +145,7 @@ MATRIX :: [Stance][4]Hit_Kind {
 	.Run           = {.Hit, .Hit, .Hit, .Hit},
 	.Sidestep      = {.Hit, .Hit, .Whiff, .Whiff},
 	.Backdash      = {.Whiff, .Whiff, .Whiff, .Whiff},
+	.Crouch_Walk   = {.Whiff, .Hit, .Hit, .Hit}, // = Crouch: ducks highs, blocks nothing
 }
 
 @(test)
@@ -296,11 +301,10 @@ test_block_facing_locked_during_attack :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Attack)
 	testing.expect_value(t, s.fighters[0].face, f0)
-	// P2's face keeps tracking
+	// P2 is the MOVER (it sidesteps / sidewalks around P1): the mover keeps facing its opponent (ADR 0011)
 	testing.expect(t, s.fighters[1].face != Vec2{fixed_neg(FIXED_ONE), 0})
 	run(&s, {}, {}, 60)
-	testing.expect(t, s.fighters[0].face != f0) // tracking resumed after the move
-	testing.expect(t, s.fighters[0].face.z != 0)
+	testing.expect_value(t, s.fighters[0].face, f0) // no tracking after the move either; a forward walk realigns
 }
 
 // ---- frame data ----
@@ -333,6 +337,10 @@ test_block_hitstun_frames_on_hit :: proc(t: ^testing.T) {
 		inject_attack(&s.fighters[0], atk)
 		step(&s, {{}, {}})
 		d := &s.fighters[1]
+		if row.knockdown { // knockdown rows launch instead of stunning (frame data in test_kd_*)
+			testing.expect_value(t, d.state, Fighter_State.Air_Hit)
+			continue
+		}
 		testing.expect_value(t, d.state, Fighter_State.Hit_Stun)
 		testing.expect_value(t, d.stun_len, row.hitstun)
 		n := 1 // the entry step counts
@@ -392,6 +400,7 @@ test_block_stun_is_lockout :: proc(t: ^testing.T) {
 test_block_pushback_exact_and_radial :: proc(t: ^testing.T) {
 	for atk in i32(1) ..= 4 {
 		row := attack_row(atk)
+		if row.knockdown {continue} // a knockdown replaces the radial pushback by the Air_Hit knockback (test_kd_*)
 		s: Game_State
 		duel_init(&s)
 		x0 := s.fighters[1].pos.x
@@ -450,7 +459,7 @@ test_block_one_hit_per_move :: proc(t: ^testing.T) {
 	s.fighters[1].state = .Jump
 	s.fighters[1].y = FIXED_ONE / 4
 	s.fighters[1].vy = 0
-	inject_attack(&s.fighters[0], 4)
+	inject_attack(&s.fighters[0], 2) // Mid (the Absolute would now launch the victim)
 	step(&s, {{}, {}})
 	testing.expect_value(t, s.fighters[0].out_kind, i32(Hit_Kind.Hit))
 	frame := s.fighters[0].out_frame
@@ -471,12 +480,14 @@ test_block_simultaneous_trade_is_symmetric :: proc(t: ^testing.T) {
 			step(&s, {p, p})
 		}
 		a, b := &s.fighters[0], &s.fighters[1]
-		testing.expect_value(t, a.state, Fighter_State.Hit_Stun)
-		testing.expect_value(t, b.state, Fighter_State.Hit_Stun)
+		want := row.knockdown ? Fighter_State.Air_Hit : Fighter_State.Hit_Stun
+		testing.expect_value(t, a.state, want)
+		testing.expect_value(t, b.state, want)
 		testing.expect_value(t, a.has_hit, b.has_hit)
 		testing.expect_value(t, a.out_kind, b.out_kind)
 		testing.expect_value(t, a.pos.x, fixed_neg(b.pos.x))
 		testing.expect_value(t, a.stun_len, b.stun_len)
+		testing.expect_value(t, a.kd_orient, b.kd_orient)
 	}
 }
 
@@ -826,7 +837,7 @@ test_chaos_atk_no_attacker_no_stun :: proc(t: ^testing.T) {
 
 // ---- SYNC: deterministic replay / rollback with attacks in the script ----
 atk_golden_run :: proc(frames: int, restore_at := -1) -> (s: Game_State, snap_hash: u64) {
-	r := rng_seed(424242)
+	r := rng_seed(424245)
 	fz := atk_fuzz_pair()
 	init(&s)
 	inputs := make([dynamic][2]Input, 0, frames, context.temp_allocator)
@@ -869,7 +880,7 @@ test_sync_atk_rollback_equivalence :: proc(t: ^testing.T) {
 // The scripted fight actually contains combat (otherwise the golden proves nothing).
 @(test)
 test_sync_atk_script_contains_combat :: proc(t: ^testing.T) {
-	r := rng_seed(424242)
+	r := rng_seed(424245)
 	fz := atk_fuzz_pair()
 	s: Game_State
 	init(&s)

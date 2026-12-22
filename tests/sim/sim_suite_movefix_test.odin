@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // Movement perfection pass: Run + vertical (A1), Run + back (A2), wall overlap convergence (A3).
 // Category prefixes test_happy_ / test_sad_ / test_chaos_ (selected by make test-cat).

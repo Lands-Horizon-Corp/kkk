@@ -1,6 +1,6 @@
 # 0006. Hit / hurt volumes and Tekken-style blocking by hit level
 
-- **Status:** accepted (user chose four levels and "Block + damage + hitstun" as the first pass)
+- **Status:** accepted; partly superseded: damage / health / KO removed (amendment below), layout since changed by ADR 0009 (`Fighter` 164 B, `Game_State` 336 B)
 - **Date:** 2026-12-22
 
 ## Amendment (2026-12-22): blocking-only scope
@@ -25,3 +25,6 @@ The movement sim (ADR 0002/0005) had no combat: `Guard`, `Crouch_Block` and `Wal
 - Fixed per-row geometry means a very fast jab beats a sidestep that starts after the move began (true to the genre); only slow moves are evaded. Tune `reach`/`radius`/startups per character later.
 - Not built (backlog): counter-hit, launchers, juggles, throws, chip, wall splat, per-character JSON moves, round logic, side switching, ducking crouch-attacks (an `Attack` always has the standing hurt volume).
 - See [docs/systems/combat.md](../systems/combat.md) for the matrix, numbers, tests and play-test checklist.
+
+## Current numbers (docs pass 2026-12-23)
+Decision items 3, 4, 7 and 8 above describe the first pass: the `KO` state, `health`, `out_dmg` and the damage column no longer exist (amendment). `Fighter` is 164 B and `Game_State` 336 B (the layout size in item 4 and in the amendment are historical; the +2 knockdown words are ADR 0009). The blocking matrix, bands and tests are current in [combat.md](../systems/combat.md).

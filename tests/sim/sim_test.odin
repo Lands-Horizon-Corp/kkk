@@ -1,9 +1,9 @@
-package sim
+package sim_tests
 
 import "core:log"
 import "core:testing"
 
-GOLDEN_HASH_900: u64 : 0x632e158e47c2f3da // blocking-only: Fighter 164 -> 156 B (health, out_dmg removed; hashed bytes shrink). Field-for-field identical to the previous state
+GOLDEN_HASH_900: u64 : 0xe44850d696a04c1d // ADR 0012 crouch walk (old 0xf38263daccc7c433): per-frame hashes identical to the pre-ADR-0012 tree until the first frame a fighter holds d/f (frame 330, P2: Walk_F became Crouch_Walk), and identical for all 900 frames with the crouch_walk / crouch_dash rows switched off. Earlier: ADR 0011 facing change (idle fighters keep their facing): hash differs from 0x3e623f790af7bada ONLY through `face`; positions/states proved equal while both face each other. Earlier: layout change only: Fighter 156 -> 164 B (kd_orient + kd_stay appended, always 0 here). Field-for-field identical to the previous state (proved against the pre-knockdown tree, ADR 0009); old value 0x632e158e47c2f3da
 
 mirror :: proc(i: Input) -> Input {
 	o := i - {.Left, .Right}
@@ -211,10 +211,12 @@ test_crouch :: proc(t: ^testing.T) {
 	run(&s, {.Down}, {}, 40)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch)
 	testing.expect_value(t, s.fighters[0].pos, Vec2{fixed_neg(START_X), 0})
-	// walking disabled while crouching (Down + fwd)
+	// Down + fwd while crouching is the crouch walk (ADR 0012): slow forward shuffle, still crouching
 	run(&s, {.Down, .Right}, {}, 30)
+	testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch_Walk)
+	testing.expect(t, s.fighters[0].pos.x > fixed_neg(START_X), "crouch walk moves forward")
+	run(&s, {.Down}, {}, 1)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch)
-	testing.expect_value(t, s.fighters[0].pos, Vec2{fixed_neg(START_X), 0})
 	// release -> Rising for RISING_FRAMES -> Neutral
 	run(&s, {}, {}, 1)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Rising)
@@ -230,13 +232,13 @@ test_crouch :: proc(t: ^testing.T) {
 	testing.expect_value(t, s.fighters[0].pos, Vec2{fixed_neg(START_X), 0})
 	run(&s, FWD, {}, 2)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Walk_F)
-	// dashes cannot start from crouch
+	// f,f dashes cannot start from crouch (d/f taps are a crouch walk, never a Dash_F)
 	init(&s)
 	run(&s, {.Down}, {}, 20)
 	run(&s, {.Down, .Right}, {}, 1)
 	run(&s, {.Down}, {}, 1)
 	run(&s, {.Down, .Right}, {}, 1)
-	testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch)
+	testing.expect_value(t, s.fighters[0].state, Fighter_State.Crouch_Walk)
 }
 
 @(test)
@@ -679,14 +681,14 @@ test_air_facing_lock :: proc(t: ^testing.T) {
 	run(&s, {}, {}, 5)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Jump)
 	testing.expect_value(t, s.fighters[0].face, face0)
-	// the grounded opponent still faces P1
-	d := vec2_normalize(vec2_sub(s.fighters[0].pos, s.fighters[1].pos))
-	testing.expect_value(t, s.fighters[1].face, d)
-	// after landing, auto-facing resumes
+	// the grounded idle opponent does NOT re-aim (ADR 0011): it keeps its start facing
+	testing.expect_value(t, s.fighters[1].face, Vec2{fixed_neg(FIXED_ONE), 0})
+	// after landing the facing is still the takeoff one (no auto-tracking); walking forward realigns
 	for s.fighters[0].state == .Jump {
 		step(&s, {{}, {}})
 	}
-	testing.expect(t, s.fighters[0].face != face0)
+	testing.expect_value(t, s.fighters[0].face, face0)
+	step(&s, {{.Right}, {}})
 	dd := vec2_normalize(vec2_sub(s.fighters[1].pos, s.fighters[0].pos))
 	testing.expect_value(t, s.fighters[0].face, dd)
 }

@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // CATEGORY 6 (SMOKE) and the SKILL LADDER. Fast sanity (< 1 s) and execution-tier outcomes.
 // Run only these: make test-cat CAT=smoke   /   make test-cat CAT=ladder
@@ -7,7 +7,7 @@ import "core:fmt"
 import "core:log"
 import "core:testing"
 
-GOLDEN_KBD_HASH: u64 : 0xa918e557069d6d7f // (layout change only: Fighter 164 -> 156 B; this script has no attack bits) kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
+GOLDEN_KBD_HASH: u64 : 0xbc59aded461c65df // (layout change only: Fighter 156 -> 164 B, kd_orient + kd_stay; this script has no attack bits; old 0xa918e557069d6d7f) kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
 
 @(test)
 test_smoke_init_spawn :: proc(t: ^testing.T) {
@@ -60,6 +60,11 @@ test_smoke_every_state_reachable :: proc(t: ^testing.T) {
 	sg(&scripts[.Pre_Jump], KU, 4)
 	sg(&scripts[.Jump], KU, 20)
 	sg(&scripts[.Crouch_Block], DB, 3)
+	sg(&scripts[.Crouch_Walk], Input{.Down, .Right}, 3)
+	sg(&scripts[.Crouch_Dash], FWD, 2)
+	sg(&scripts[.Crouch_Dash], {}, 2)
+	sg(&scripts[.Crouch_Dash], KD, 2)
+	sg(&scripts[.Crouch_Dash], Input{.Down, .Right}, 3)
 	sg(&scripts[.Rising], KD, 12)
 	sg(&scripts[.Rising], {}, 2)
 	e := pre_dash(&scripts[.Guard])
@@ -67,7 +72,7 @@ test_smoke_every_state_reachable :: proc(t: ^testing.T) {
 	sg(&scripts[.Guard], {}, 3)
 	sg(&scripts[.Attack], {.B1}, 3)
 	for st in Fighter_State {
-		if st == .Hit_Stun || st == .Block_Stun {continue} // need an opponent: see test_block_* reachability
+		if st == .Hit_Stun || st == .Block_Stun || is_knockdown_state(st) {continue} // need an opponent: see test_block_* / test_kd_* reachability
 		tr: Tr
 		sc := scripts[st]
 		_ = su_exec(&sc, &tr)

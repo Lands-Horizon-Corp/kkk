@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // Shared helpers for the categorized movement suite (sim_suite_*_test.odin).
 // Categories are encoded in the test name prefix: test_happy_, test_sad_, test_poison_,
@@ -155,12 +155,26 @@ check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 		if !state_valid(f.state) {return "state enum out of range"}
 		if vec2_length(f.pos) > ARENA_RADIUS + TOL {return "outside arena"}
 		if f.y < 0 {return "y < 0"}
-		if f.state != .Jump && f.y != 0 {return "y != 0 while not Jump"}
-		if f.state != .Jump && (f.vy != 0 || f.jump_d != {}) {return "air velocity outside Jump"}
+		airborne := f.state == .Jump || f.state == .Air_Hit
+		if !airborne && f.y != 0 {return "y != 0 while not Jump / Air_Hit"}
+		if !airborne && (f.vy != 0 || f.jump_d != {}) {return "air velocity outside Jump / Air_Hit"}
+		if is_grounded_state(f.state) && f.kd_orient != i32(f.state) {return "grounded state without its own kd_orient"}
+		if is_knockdown_state(f.state) != (f.kd_orient != 0) {return "kd_orient set outside the knockdown loop (or missing in it)"}
+		if f.kd_orient != 0 && !is_grounded_state(Fighter_State(f.kd_orient)) {return "kd_orient is not a grounded state"}
+		if f.state == .Kd_Bounce && f.state_frame > KD_BOUNCE_FRAMES {return "Kd_Bounce overstays KD_BOUNCE_FRAMES"}
+		if is_grounded_state(f.state) && f.state_frame > f.kd_stay {return "grounded overstays kd_stay"}
+		if is_knockdown_state(f.state) != (f.kd_stay != 0) {return "kd_stay set outside the knockdown loop (or missing in it)"}
+		if f.kd_stay < 0 || f.kd_stay > KD_STAY_DEBUG_FRAMES {return "kd_stay out of range"}
+		if is_roll_state(f.state) && (f.kd_stay < 1 || f.kd_stay > ROLL_CHAIN_MAX) {return "roll-chain count out of 1 .. ROLL_CHAIN_MAX"}
+		if f.state == .Crouch_Dash && f.state_frame > CROUCH_DASH_FRAMES {return "Crouch_Dash overstays CROUCH_DASH_FRAMES"}
+		if f.state == .Wake_Stand && f.state_frame > WAKE_STAND_FRAMES {return "Wake_Stand overstays WAKE_STAND_FRAMES"}
 		if f.y > JUMP_Y_CAP + 2 * JUMP_VY {return "y above cap"}
 		if f.state_frame < STATE_FRAME_FLOOR || f.state_frame > STATE_FRAME_CAP {return "state_frame out of range"}
-		if f.atk < 0 || f.atk > 4 || (f.atk != 0) != (f.state == .Attack) {return "atk inconsistent with state"}
-		if f.has_hit < 0 || f.has_hit > 1 || (f.has_hit != 0 && f.state != .Attack) {return "has_hit outside Attack"}
+		// atk: 1..4 exactly in Attack, the row id (5..8) exactly in a wake attack state, 0 elsewhere
+		want_atk := f.state == .Attack ? f.atk : wake_attack_id(f.state)
+		if f.atk < 0 || f.atk > ATTACK_ROWS || (f.atk != 0) != (f.state == .Attack || wake_attack_id(f.state) != 0) || (f.state != .Attack && f.atk != want_atk) {return "atk inconsistent with state"}
+		if f.state == .Attack && f.atk > 4 {return "atk inconsistent with state"}
+		if f.has_hit < 0 || f.has_hit > 1 || (f.has_hit != 0 && f.state != .Attack && wake_attack_id(f.state) == 0) {return "has_hit outside Attack"}
 		if f.stun_len < 0 || f.stun_len > STUN_CAP {return "stun_len out of range"}
 		if (f.state == .Hit_Stun || f.state == .Block_Stun) && f.stun_len == 0 {return "stun state without stun_len"}
 		if f.block_stance < 0 || f.block_stance > 1 {return "block_stance out of range"}
@@ -169,7 +183,7 @@ check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 		if f.out_frame < 0 || f.out_frame > f.hist_n {return "out_frame out of range"}
 		if f.tap_dir < TAP_NONE || f.tap_dir > TAP_DOWN {return "tap_dir out of range"}
 		if f.tap_timer < 0 || f.tap_timer > DOUBLE_TAP_WINDOW_VERT {return "tap_timer out of range"}
-		if f.hold_age < 0 || f.hold_age > 16 {return "hold_age out of range"}
+		if f.hold_age < 0 || f.hold_age > 32 {return "hold_age out of range"}
 		if f.prejump_len != 0 && f.prejump_len != PREJUMP_FRAMES && f.prejump_len != PREJUMP_DIAG_FRAMES && f.prejump_len != RE_JUMP_FRAMES {
 			return "prejump_len out of range"
 		}

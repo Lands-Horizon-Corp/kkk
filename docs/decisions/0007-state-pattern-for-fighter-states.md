@@ -1,6 +1,6 @@
 # 0007. State pattern for fighter states (handler table, one transition function, priority tables)
 
-- **Status:** accepted
+- **Status:** accepted and built; extended by ADR 0009 / 0010 / 0012 (more states and tables)
 - **Date:** 2026-12-22
 
 ## Context
@@ -29,3 +29,6 @@ The table is constant data outside `Game_State`: no pointer, slice or proc is ev
 - **ECS / component systems**: the sim has two fighters; archetype storage and system ordering add machinery and a new place where order silently decides priority, which is the exact problem being solved.
 - **Big `switch` with helper procs only** (the status quo, tidied): keeps branch order as the priority mechanism.
 - **Hooks that also run input rules**: keeping `update` (physics) and `control` (decisions) separate preserves the original two-pass order exactly.
+
+## Current numbers (docs pass 2026-12-23)
+The numbers in this ADR are from 2026-12-22: `GROUND_RULES` now has 16 rows (not 14), `Fighter` is 164 B and `Game_State` 336 B, and the file split also has `states_knockdown.odin` and `states_wake.odin` plus `WAKE_RULES`. The tests of the pattern live in `tests/sim` ([ADR 0013](0013-tests-live-in-tests-folder.md)). Current tables: [sim.md](../systems/sim.md).

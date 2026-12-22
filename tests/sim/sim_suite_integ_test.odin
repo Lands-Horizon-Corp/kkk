@@ -1,4 +1,4 @@
-package sim
+package sim_tests
 
 // CATEGORY 5 (INTEGRATION CHAOS): all subsystems interacting under fuzz (ring buffer, tap trackers, cancel
 // table, pending windows, body push, arena wall, jumps) with random snapshot/restore points, plus the
@@ -9,7 +9,7 @@ import "core:fmt"
 import "core:strings"
 import "core:testing"
 
-MAIN_SRC :: #load("../main.odin", string)
+MAIN_SRC :: #load("../../src/main.odin", string)
 
 Step_In :: struct {
 	inp:  [2]Input,

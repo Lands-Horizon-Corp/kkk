@@ -50,6 +50,48 @@ JUMP_Y_CAP :: FIXED_ONE * 2 // sanitize bound for y in Jump (real apex ~0.54 m)
 STATE_FRAME_FLOOR :: -64 // sanitize lower bound (tests inject slightly negative frames to land on a chosen frame)
 HIST_N_CAP :: 0x3FFFFFFF // sanitize bound for hist_n (~207 days of frames)
 RNG_DEFAULT_SEED :: 0x9E3779B9
+// ---- Knockdown tuning (ADR 0009): placeholder numbers, all tunable. ----
+AIR_HIT_VY :: GRAVITY * 11 // launch speed: apex ~0.39 m, ~23 frames in the air from the floor
+AIR_HIT_KNOCK_SPEED :: FIXED_ONE * 28 / 1000 // 0.028 m/frame away from the attacker (~0.65 m over the arc)
+KD_BOUNCE_FRAMES :: 7 // landing bounce (6-8); the tech-roll window of a later pass
+GROUNDED_MAX_FRAMES :: 60 // stay-down limit (1 s), then auto-rise into Wake_Stand
+KD_STAY_DEBUG_FRAMES :: 600 // stay-down cap of a force_knockdown (debug harness: 10 s to lie there and test wakeups)
+WAKE_STAND_FRAMES :: 16 // rise (14-18), then Neutral
+// ---- Wakeup movement, tech rolls, wake attacks (ADR 0010, docs/systems/grounded.md): placeholders, all tunable. ----
+WAKE_CROUCH_FRAMES :: 16 // rise into a crouch (14-18)
+ROLL_FRAMES :: 24 // Roll_F / Roll_B (22-26)
+ROLL_DISTANCE :: FIXED_ONE * 11 / 10 // 1.1 m along the radial axis
+ROLL_SPEED :: ROLL_DISTANCE / ROLL_FRAMES
+ROLL_DIAG_SPEED :: ROLL_SPEED * 707 / 1000 // each axis of a diagonal roll (radial and lateral): total length = ROLL_SPEED
+SIDE_ROLL_FRAMES :: 22 // Side_Roll_L / Side_Roll_R (20-24)
+SIDE_ROLL_DISTANCE :: FIXED_ONE * 95 / 100 // 0.95 m lateral arc, orbit distance kept
+SIDE_ROLL_SPEED :: SIDE_ROLL_DISTANCE / SIDE_ROLL_FRAMES
+TECH_ROLL_FRAMES :: 17 // Tech_Roll_L / Tech_Roll_R (16-18)
+TECH_ROLL_DISTANCE :: FIXED_ONE * 9 / 10 // lateral arc, orbit distance kept
+TECH_ROLL_SPEED :: TECH_ROLL_DISTANCE / TECH_ROLL_FRAMES
+TECH_INVULN_FRAMES :: 8 // every tech roll is invulnerable (all levels) for its first 8 frames
+QUICK_BACK_ROLL_FRAMES :: 17
+QUICK_BACK_ROLL_DISTANCE :: FIXED_ONE * 8 / 10 // compact backward roll
+QUICK_BACK_ROLL_SPEED :: QUICK_BACK_ROLL_DISTANCE / QUICK_BACK_ROLL_FRAMES
+WAKE_BACKDASH_FRAMES :: 26 // quick rise (no movement) then a short spacing backdash
+WAKE_BACKDASH_RISE :: 10
+WAKE_BACKDASH_DISTANCE :: FIXED_ONE // 1.0 m over the last 16 frames
+WAKE_BACKDASH_SPEED :: WAKE_BACKDASH_DISTANCE / (WAKE_BACKDASH_FRAMES - WAKE_BACKDASH_RISE)
+SPRING_KICK_RISE :: 8 // grounded hurt volume for this many frames, standing after
+SPRING_KICK_MOVE_FRAMES :: 16 // the fighter springs forward during these frames
+SPRING_KICK_DISTANCE :: FIXED_ONE // ~1 m
+SPRING_KICK_SPEED :: SPRING_KICK_DISTANCE / SPRING_KICK_MOVE_FRAMES
+WAKE_KICK_DELAY :: 1 // a wake kick press resolves this many frames late so 3+4 chords (Spring_Kick) can form
+KD_NO_TECH :: 0x100 // flag bit in kd_orient (Air_Hit / Kd_Bounce only): this knockdown cannot be teched
+// ---- Roll chaining and crouch movement (ADR 0012, docs/systems/grounded.md and movement.md): placeholders, all tunable. ----
+ROLL_CHAIN_MAX :: 2 // most rolls from one double tap, the first included (kd_stay = the ordinal of the current roll, 1 .. MAX); holding a key never chains
+ROLL_CHAIN_MIN_ROOM :: FIXED_ONE / 10 // a chain continues only if the next roll can travel at least this far (pushbox / arena)
+CROUCH_WALK_SPEED :: FIXED_ONE * 30 / 1000 // 0.030 m/frame, d/f held (walk_f is 0.045)
+CROUCH_DASH_FRAMES :: 14
+CROUCH_DASH_SPEED :: FIXED_ONE * 90 / 1000 // 0.090 m/frame, a low forward slide (dash_f is 0.108)
+CROUCH_DASH_WINDOW :: 12 // f, n, d, d/f: from the f press to the d/f frame, at most this many frames
+QUICK_STAND_FRAMES :: 12 // Quick_Stand (u in the tech window): shorter than WAKE_STAND_FRAMES (16)
+KD_STAY_AFTER_ROLL :: 1 // kd_stay value of a Wake_Stand that follows a roll (the rig rises from a crouch, not from lying)
 
 #assert(PREJUMP_FRAMES > 0)
 
@@ -72,6 +114,34 @@ Fighter_State :: enum i32 {
 	Attack, // running an attack row (`atk` = 1..4); locked until its total length is over
 	Hit_Stun, // got hit: lockout of `stun_len` frames
 	Block_Stun, // blocked a hit: lockout of `stun_len` frames
+	// ---- knockdown (states_knockdown.odin, ADR 0009). Appended: older state numbers do not move. ----
+	Air_Hit, // launched by a knockdown hit: small knockback + up/down arc until y == 0 (lockout, no juggle)
+	Kd_Bounce, // KD_BOUNCE_FRAMES on the floor after landing (the future tech-roll window)
+	FUFA, // grounded: Face Up, Feet Away from the attacker (head toward the opponent)
+	FDFT, // grounded: Face Down, Feet Toward the attacker (head away)
+	FUFT, // grounded: Face Up, Feet Toward the attacker (back flop; head away)
+	FDFA, // grounded: Face Down, Feet Away from the attacker (front flop; head toward the opponent)
+	Wake_Stand, // rising from any grounded state, WAKE_STAND_FRAMES, then Neutral (lockout)
+	// ---- wakeup (states_wake.odin, ADR 0010). Appended: older state numbers do not move. ----
+	Wake_Crouch, // rise into a crouch, WAKE_CROUCH_FRAMES (lockout)
+	Roll_F, // roll toward the opponent along the radial axis, then Wake_Stand
+	Roll_B, // roll away from the opponent, then Wake_Stand
+	Side_Roll_L, // background (+z) side roll around the opponent, then Wake_Stand
+	Side_Roll_R, // foreground (-z) side roll around the opponent, then Wake_Stand
+	Wake_Backdash, // quick rise into a short backdash
+	Tech_Roll_L, // landing tech roll to the background (+z), then Neutral; invulnerable for TECH_INVULN_FRAMES
+	Tech_Roll_R, // landing tech roll to the foreground (-z)
+	Quick_Back_Roll, // landing tech roll backward, then Guard
+	Wake_Low_Kick, // wake attack (atk 5): sweeping Low
+	Wake_Mid_Kick, // wake attack (atk 6): Mid
+	Toe_Kick, // wake attack (atk 7): fast Low ankle tap (FUFA / FUFT only)
+	Spring_Kick, // wake attack (atk 8): leaping Mid recovery kick (FUFA / FDFT only)
+	// ---- crouch movement (states_ground.odin / states_dash.odin, ADR 0012). Appended: older state numbers do not move. ----
+	Crouch_Walk, // d/f held: slow forward shuffle, crouch hurt volume, blocks nothing (plain Crouch for blocking)
+	Crouch_Dash, // f, n, d, d/f: CROUCH_DASH_FRAMES low forward slide, crouch hurt volume
+	Quick_Stand, // u in the Kd_Bounce tech window (can_tech): QUICK_STAND_FRAMES rise with no roll, lockout, then recover_free
+	Roll_FL, // diagonal roll forward + background (u/f while lying): ROLL_FRAMES, then Wake_Stand
+	Roll_FR, // diagonal roll forward + foreground (d/f while lying)
 }
 
 // Last tap direction for double-tap detection (Fighter.tap_dir).
@@ -94,7 +164,7 @@ Fighter :: struct {
 	vy:          Fixed, // vertical speed per frame (Jump only)
 	jump_d:      Vec2, // horizontal velocity locked at takeoff (Jump only)
 	wr_grace_frames: i32, // set on Run auto-exit; decrements; Phase 2 while-running window
-	hold_age:    i32, // frames the 2nd press of a double-tap has been held continuously (0 = not tracking)
+	hold_age:    i32, // frames the 2nd press of a double-tap has been held (0 = not tracking); on Roll_F / Roll_B: > 0 = a 2nd tap queued one more roll
 	prejump_len: i32, // takeoff delay chosen at the Up press (PREJUMP_FRAMES or PREJUMP_DIAG_FRAMES)
 	side_chain:  i32, // grace counter armed on leaving Sidestep/Sidewalk; >0 = chain active
 	down_held:   i32, // consecutive frames Down held, capped at VERT_PENDING_DOWN
@@ -112,6 +182,9 @@ Fighter :: struct {
 	out_kind:    i32, // result of this fighter's LAST attack (Hit_Kind): 1 hit, 2 blocked, 3 whiff
 	out_level:   i32, // Hit_Level of that attack
 	out_frame:   i32, // hist_n when that result was recorded (HUD flash age)
+	// ---- knockdown (states_knockdown.odin) ----
+	kd_orient:   i32, // inside the knockdown / wakeup chain: the grounded Fighter_State it started from (0 elsewhere); Air_Hit / Kd_Bounce may carry KD_NO_TECH
+	kd_stay:     i32, // inside the chain: (Roll_* / Side_Roll_*: which roll of a double tap this is, 1 .. ROLL_CHAIN_MAX); frames the grounded state lasts (GROUNDED_MAX_FRAMES, or KD_STAY_DEBUG_FRAMES from force_knockdown); KD_STAY_AFTER_ROLL on a post-roll Wake_Stand; 0 elsewhere
 }
 
 Game_State :: struct {
@@ -120,5 +193,5 @@ Game_State :: struct {
 	fighters: [2]Fighter,
 }
 
-#assert(size_of(Fighter) == 156)
-#assert(size_of(Game_State) == 320)
+#assert(size_of(Fighter) == 164)
+#assert(size_of(Game_State) == 336)

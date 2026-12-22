@@ -1,3 +1,111 @@
+# --- Build output ---
 bin/
-.DS_Store
+build/
+out/
+dist/
+*.exe
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.pdb
+*.ilk
+*.exp
+*.wasm
+*.app/
+*.dSYM/
+# stray test/run binaries that `odin test` / `odin build` drop in the repo root
+/sim
+/anim
+/game
+/main
+
+# --- Third-party / vendored dependencies (fetched by scripts/setup_deps.py) ---
 third_party/
+
+# --- Generated files ---
+graphify-out/
+*.generated.odin
+
+# --- Test, fuzz and profiling output ---
+*.log
+*.prof
+*.trace
+*.profraw
+*.gcda
+*.gcno
+coverage/
+fuzz-out/
+crash-*
+replay-*.bin
+
+# --- Scratch / temporary ---
+tmp/
+temp/
+scratch/
+scratchpad/
+*.tmp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+
+# --- Python (scripts/) ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- OS junk ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# --- Editors / IDEs ---
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.sublime-workspace
+*.code-workspace
+.zed/
+.helix/
+
+# --- Secrets and local config (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials*.json
+
+# --- Claude Code local state (project agents, skills and docs stay tracked) ---
+.claude/settings.local.json
+.claude/projects/
+.claude/*.local.*
+CLAUDE.local.md
+
+# --- Local save data and game runtime output ---
+saves/
+*.sav
+screenshots/
+captures/
+imgui.ini

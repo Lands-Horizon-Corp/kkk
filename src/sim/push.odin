@@ -59,13 +59,35 @@ separate_push :: proc "contextless" (a, b: ^Vec2, a_pusher: bool) {
 	b^ = vec2_add(b^, vec2_scale(n, fixed_sat(sb)))
 }
 
+// Rolls and the spring kick move a body INTO the other one on purpose; they yield the whole overlap.
+@(private)
+yields_to_pushbox :: proc "contextless" (st: Fighter_State) -> bool {
+	#partial switch st {
+	case .Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll, .Spring_Kick:
+		return true
+	}
+	return false
+}
+
+// Walk_F and Crouch_Walk are the two body-pushing walks (the 85 / 15 shove). Dashes separate symmetrically.
+@(private)
+is_walker :: proc "contextless" (st: Fighter_State) -> bool {
+	return st == .Walk_F || st == .Crouch_Walk
+}
+
 // Pushbox, then arena, then resolve any overlap the wall re-created by moving only the fighter
 // nearer the center. `np` = the proposed positions of this step (updated in place).
 @(private)
 resolve_bodies :: proc "contextless" (s: ^Game_State, np: ^[2]Vec2) {
-	w0 := s.fighters[0].state == .Walk_F
-	w1 := s.fighters[1].state == .Walk_F
+	w0 := is_walker(s.fighters[0].state)
+	w1 := is_walker(s.fighters[1].state)
+	y0 := yields_to_pushbox(s.fighters[0].state)
+	y1 := yields_to_pushbox(s.fighters[1].state)
 	switch {
+	case y0 && !y1: // a roller / springer never shoves the other body: it stops at the 0.90 m pushbox
+		separate(&np[0], &np[1], 2, 0)
+	case y1 && !y0:
+		separate(&np[0], &np[1], 0, 2)
 	case w0 && !w1:
 		separate_push(&np[0], &np[1], true)
 	case w1 && !w0:
@@ -94,11 +116,12 @@ resolve_bodies :: proc "contextless" (s: ^Game_State, np: ^[2]Vec2) {
 	np[1] = clamp_arena(np[1])
 }
 
-// Facing is locked while airborne (takeoff facing) and during a sane Attack (the hit volume
-// follows the facing the move started with, so a sidestep / sidewalk can evade it).
+// Facing is locked while airborne (takeoff facing), during a sane Attack (the hit volume
+// follows the facing the move started with, so a sidestep / sidewalk can evade it) and through
+// the whole knockdown loop (the orientation is relative to the attacker at impact).
 @(private)
 face_free :: proc "contextless" (f: ^Fighter) -> bool {
-	if f.state == .Attack {
+	if f.state == .Attack || wake_attack_id(f.state) != 0 || is_lockout_state(f.state) {
 		// locked only while the stored facing is a sane unit vector (hostile / zero state re-aims)
 		l2 := i64(f.face.x) * i64(f.face.x) + i64(f.face.z) * i64(f.face.z)
 		one := i64(FIXED_ONE) * i64(FIXED_ONE)
@@ -107,7 +130,37 @@ face_free :: proc "contextless" (f: ^Fighter) -> bool {
 	return f.state != .Jump
 }
 
-// Each fighter turns to face the other unless its facing is locked.
+// Facing (ADR 0011, instant snap, no auto-tracking): in step() a fighter's `face` changes ONLY when
+//  - it ends the step in Walk_F, Crouch_Walk, Crouch_Dash, Dash_F, Run, Sidestep or Sidewalk (every step: aimed at the opponent's final position;
+//    the fighter who MOVES always faces the opponent, also while orbiting),
+//  - an Attack / wake attack starts (once, aimed at the opponent's start-of-step position, see starts_attack),
+//  - its stored face is not a sane unit vector (hostile / zero state: re-aimed).
+// Everything else keeps its facing, so an idle fighter does not turn while the opponent orbits.
+@(private)
+realign_facing :: proc "contextless" (s: ^Game_State) {
+	d := vec2_normalize(vec2_sub(s.fighters[1].pos, s.fighters[0].pos))
+	if d.x == 0 && d.z == 0 {
+		d = {FIXED_ONE, 0}
+	}
+	for i in 0 ..< 2 {
+		f := &s.fighters[i]
+		l2 := i64(f.face.x) * i64(f.face.x) + i64(f.face.z) * i64(f.face.z)
+		one := i64(FIXED_ONE) * i64(FIXED_ONE)
+		insane := l2 < one * 9 / 10 || l2 > one * 11 / 10
+		if insane || f.state == .Walk_F || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Dash_F || f.state == .Run || f.state == .Sidestep || f.state == .Sidewalk {
+			f.face = i == 0 ? d : vec2_neg(d)
+		}
+	}
+}
+
+// True on the step an Attack or wake attack was entered (state_frame is still 0): the facing is aimed
+// once, then locked for the whole move.
+@(private)
+starts_attack :: proc "contextless" (f: ^Fighter) -> bool {
+	return f.state_frame == 0 && (f.state == .Attack || wake_attack_id(f.state) != 0)
+}
+
+// Aims each fighter at the other unless its facing is locked (init / tests / reset: NOT used by step).
 @(private)
 update_facing :: proc "contextless" (s: ^Game_State) {
 	d := vec2_normalize(vec2_sub(s.fighters[1].pos, s.fighters[0].pos))

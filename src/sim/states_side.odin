@@ -62,11 +62,11 @@ sidewalk_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 }
 
 @(private)
-motion_sidestep :: proc "contextless" (f: ^Fighter, tangent: Vec2) -> (d: Vec2, orbit: bool) {
+motion_sidestep :: proc "contextless" (f: ^Fighter, tangent, toward: Vec2) -> (d: Vec2, orbit: bool) {
 	return vec2_scale(tangent, SIDESTEP_SPEED * Fixed(f.side_dir)), true
 }
 
 @(private)
-motion_sidewalk :: proc "contextless" (f: ^Fighter, tangent: Vec2) -> (d: Vec2, orbit: bool) {
+motion_sidewalk :: proc "contextless" (f: ^Fighter, tangent, toward: Vec2) -> (d: Vec2, orbit: bool) {
 	return vec2_scale(tangent, SIDEWALK_SPEED * Fixed(f.side_dir)), true
 }

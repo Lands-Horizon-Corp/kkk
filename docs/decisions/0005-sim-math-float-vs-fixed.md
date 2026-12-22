@@ -1,6 +1,6 @@
 # 0005. Sim math: float vs fixed-point in 3D
 
-- **Status:** accepted — fixed-point sim (option 3/1); user confirmed cross-platform online (Mac↔Windows) is a goal
+- **Status:** accepted and implemented — fixed-point sim (option 3/1); user confirmed cross-platform online (Mac↔Windows) is a goal
 - **Date:** 2026-12-22
 
 ## Context
@@ -16,3 +16,6 @@ Option 3 (or 1). Offline/local play works with any option, so decide before onli
 
 ## Open
 Is cross-platform online (Mac↔Windows) a goal? If no, option 2 is acceptable.
+
+## Resolution (docs pass 2026-12-23)
+The "Recommendation" and "Open" sections above are historical: the open question was answered (cross-platform online is a goal) and the hybrid was built: fixed-point 16.16 in `src/sim` (no floats, checked by review and a purity grep), floats only in `src/render` and `src/anim`. The golden hashes that guard it are listed in [sim.md](../systems/sim.md).

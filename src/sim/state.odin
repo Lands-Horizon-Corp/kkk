@@ -18,7 +18,7 @@ State_Handlers :: struct {
 	// Runs on the state that update left behind, so a timeout can hand over to control in one step.
 	control: proc "contextless" (f: ^Fighter, c: ^Step_Ctx),
 	// Displacement per frame. `tangent` = into-screen axis. orbit = keep distance to the opponent.
-	motion:  proc "contextless" (f: ^Fighter, tangent: Vec2) -> (d: Vec2, orbit: bool),
+	motion:  proc "contextless" (f: ^Fighter, tangent, toward: Vec2) -> (d: Vec2, orbit: bool),
 }
 
 @(private)
@@ -43,6 +43,31 @@ STATE_TABLE := State_Table {
 	.Attack = {exit = attack_exit, update = attack_update},
 	.Hit_Stun = {exit = stun_exit, update = stun_update},
 	.Block_Stun = {exit = stun_exit, update = stun_update},
+	.Air_Hit = {exit = air_hit_exit, update = air_hit_update, motion = motion_air_hit},
+	.Kd_Bounce = {update = kd_bounce_update},
+	.FUFA = {control = grounded_control},
+	.FDFT = {control = grounded_control},
+	.FUFT = {control = grounded_control},
+	.FDFA = {control = grounded_control},
+	.Wake_Stand = {update = wake_stand_update},
+	.Wake_Crouch = {update = wake_crouch_update},
+	.Roll_F = {enter = enter_roll_first, exit = roll_exit, update = roll_update, motion = motion_roll_f},
+	.Roll_B = {enter = enter_roll_first, exit = roll_exit, update = roll_update, motion = motion_roll_b},
+	.Roll_FL = {enter = enter_roll_first, exit = roll_exit, update = roll_update, motion = motion_roll_diag},
+	.Roll_FR = {enter = enter_roll_first, exit = roll_exit, update = roll_update, motion = motion_roll_diag},
+	.Side_Roll_L = {enter = enter_side_roll_l, exit = roll_exit, update = roll_update, motion = motion_side_roll},
+	.Side_Roll_R = {enter = enter_side_roll_r, exit = roll_exit, update = roll_update, motion = motion_side_roll},
+	.Wake_Backdash = {update = wake_backdash_update, motion = motion_wake_backdash},
+	.Tech_Roll_L = {enter = enter_roll_l, update = tech_roll_update, motion = motion_tech_roll},
+	.Tech_Roll_R = {enter = enter_roll_r, update = tech_roll_update, motion = motion_tech_roll},
+	.Quick_Back_Roll = {update = quick_back_roll_update, motion = motion_quick_back_roll},
+	.Wake_Low_Kick = {enter = enter_wake_attack, exit = attack_exit, update = wake_attack_update},
+	.Wake_Mid_Kick = {enter = enter_wake_attack, exit = attack_exit, update = wake_attack_update},
+	.Toe_Kick = {enter = enter_wake_attack, exit = attack_exit, update = wake_attack_update},
+	.Spring_Kick = {enter = enter_wake_attack, exit = attack_exit, update = wake_attack_update, motion = motion_spring_kick},
+	.Crouch_Walk = {control = crouch_control, motion = motion_crouch_walk},
+	.Crouch_Dash = {update = crouch_dash_update, motion = motion_crouch_dash},
+	.Quick_Stand = {update = quick_stand_update},
 }
 
 // Is `st` a defined state? (Hostile / corrupt snapshots can carry any i32.)
@@ -64,6 +89,10 @@ transition :: proc "contextless" (t: ^State_Table, f: ^Fighter, new: Fighter_Sta
 	f.state_frame = 0
 	if h := t[new].enter; h != nil {
 		h(f)
+	}
+	if !is_knockdown_state(new) { // the chain's data (kd_orient / kd_stay) ends with the chain, whichever way it ends
+		f.kd_orient = 0
+		f.kd_stay = 0
 	}
 }
 
@@ -99,9 +128,9 @@ run_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 
 // Displacement of the current state this frame (zero for states without a motion hook).
 @(private)
-run_motion :: proc "contextless" (f: ^Fighter, tangent: Vec2) -> (d: Vec2, orbit: bool) {
+run_motion :: proc "contextless" (f: ^Fighter, tangent, toward: Vec2) -> (d: Vec2, orbit: bool) {
 	if h := STATE_TABLE[f.state].motion; h != nil {
-		return h(f, tangent)
+		return h(f, tangent, toward)
 	}
 	return
 }
@@ -120,8 +149,9 @@ expire_to_neutral :: proc "contextless" (f: ^Fighter, frames: i32) {
 	}
 }
 
-// Straight-line motion along the facing; negative speed moves away from the opponent.
+// Straight-line motion along the radial axis (unit vector toward the opponent, NOT the facing:
+// ADR 0011); negative speed moves away from the opponent.
 @(private)
-along_face :: proc "contextless" (f: ^Fighter, speed: Fixed) -> Vec2 {
-	return vec2_scale(f.face, speed)
+along_dir :: proc "contextless" (toward: Vec2, speed: Fixed) -> Vec2 {
+	return vec2_scale(toward, speed)
 }
