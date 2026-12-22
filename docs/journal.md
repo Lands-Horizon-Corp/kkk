@@ -1,5 +1,12 @@
 # Journal (newest first)
 
+## 2026-12-22 (graybox)
+- Built the graybox: `src/sim` (fixed-point movement: walk, crouch, jump w/ 6f pre-jump, double-tap sidestep, hold sidewalk, dash/backdash/run, pushbox, arena), `src/render` (sokol_gl capsules, grid, midpoint camera, debugtext HUD), `src/main.odin` (60 Hz accumulator, WASD/arrows, `-frames=N`). 21 sim tests; golden hash `0xd8aaadd338e18a2a`.
+- Reviewed by code-reviewer; fixed SOCD phantom edges, sidewalk pickup, input masking, state_frame cap, leak reporting, version check. Added Makefile + `.odin-version` pin.
+- Specs saved: README, `systems/moveset.md`, `systems/movement.md` (cancel chains = Phase 2).
+- NOT yet verified visually (agents cannot screenshot): camera feel, pre-jump window (6f tight; consider 8-10), shadow blend, HUD size on retina.
+- Next: user play-test (`make run`), tune; then input ring buffer + cancel table, hit/hurt boxes.
+
 ## 2026-12-22 (design)
 - Saved README.md (concept, roster, controls) and `docs/systems/moveset.md` (universal moveset, combat rules, archetypes) from user specs. 8 open spec questions listed in moveset.md.
 

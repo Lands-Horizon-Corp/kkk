@@ -9,9 +9,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - id: odin
+        shell: bash
+        run: echo "v=$(cat .odin-version)" >> "$GITHUB_OUTPUT"
       - uses: laytan/setup-odin@v2
         with:
-          release: latest
+          release: ${{ steps.odin.outputs.v }}
           token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }

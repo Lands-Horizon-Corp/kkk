@@ -5,28 +5,22 @@
 ## Packages
 | Package | Responsibility | May import |
 |---|---|---|
-| `src/sim` | Deterministic game logic (ADR 0002) | `core:` only (`core:testing` in tests) — never `vendor:`, never other src pkgs |
-| `src/render` (planned) | scene/camera, anim (cgltf skinning), hud, audio (miniaudio) — reads sim state | `sim`, sokol, `vendor:` |
-| `src/game` | Entry, main loop, input polling, wiring | all |
+| `src/sim` | Deterministic game logic (ADR 0002/0005), fixed-point, no allocation | nothing (`core:testing` in tests) — never `vendor:`/sokol, never other src pkgs |
+| `src/render` | Graybox rendering + HUD (sokol gfx/gl/debugtext); floats allowed only here; reads sim state read-only. See [systems/render.md](systems/render.md) | `sim`, sokol |
+| `src` (package main, `main.odin`) | Entry: sokol_app callbacks, 60 Hz accumulator, keyboard -> `sim.Input`, `-frames=N`, tracking allocator | all |
 
-## Planned layout (ADR 0004)
-```
-src/main.odin   sokol_app callbacks (init, frame, event, cleanup)
-src/sim/        types, input (16-frame ring), fsm, combat, moves (JSON loader)
-src/render/     scene, anim, hud, audio
-assets/{models,moves,shaders}
-```
-Loop: `sokol_app` frame callback; accumulator, `SIM_DT = 1/60`, clamp frame dt to 0.1 s, render with interpolation alpha.
+Later (ADR 0004): anim (cgltf skinning), audio (miniaudio), `assets/{models,moves,shaders}`.
 
 ## Main loop / data flow
-poll input (u16 bitmask per player) → build `Input` per player → `sim.step` at 60 Hz (accumulator) → render reads state (read-only).
+`frame_cb`: dt = min(now - last, 0.1 s) -> `acc += dt` -> while `acc >= SIM_DT (1/60)`: sample keyboard to `[2]sim.Input` (key down state OR "pressed since last tick" latch, so sub-tick taps still register), `prev = game`, `sim.step` -> `render.draw(&game, &prev, alpha = acc/SIM_DT)` (interpolates positions) -> `free_all(temp_allocator)`.
+Keys: P1 W/A/S/D + U/I/J/K, P2 arrows + numpad 7/8/4/5 (-> Button Up/Down/Left/Right, B1..B4). Esc quits. `-frames=N` requests quit after N rendered frames (smoke runs). Window 1280x720, high-dpi, 4x MSAA.
 
 ## Memory model
 - Default: arenas per lifetime (frame, level, game). Avoid per-object alloc.
-- `context.allocator` / `context.temp_allocator` usage rules:
+- Debug builds (`ODIN_DEBUG`, which `build.py build/run` sets): `main` installs a `mem.Tracking_Allocator` as `context.allocator`, stored in `app_ctx` and reused by every `proc "c"` callback; leaks are reported from `cleanup_cb` (macOS may never return from `sapp.run`). `context.temp_allocator` is freed once per frame.
 
 ## Entity / data model
 Single POD `Game_State`, fixed arrays, index handles. See ADR 0002.
 
 ## Platform layer
-_(window, input, audio, file IO)_
+sokol_app (Metal on macOS) for window/events/input; audio and file IO not yet.

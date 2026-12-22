@@ -39,3 +39,29 @@ def odin_flags() -> list:
 def need(tool, hint):
     if shutil.which(tool) is None:
         sys.exit(f"missing '{tool}': {hint}")
+
+
+def check_odin_version():
+    """Compare `odin version` with the pin in .odin-version. Set ODIN_SKIP_VERSION_CHECK=1 to bypass."""
+    import os
+    import re
+    if os.environ.get("ODIN_SKIP_VERSION_CHECK"):
+        return
+    pin_file = ROOT / ".odin-version"
+    if not pin_file.is_file():
+        sys.exit(f"missing {pin_file} (pinned Odin version, e.g. 'dev-2026-12'); "
+                 f"create it or set ODIN_SKIP_VERSION_CHECK=1.")
+    pin = pin_file.read_text().strip()
+    need("odin", "install Odin (see docs/setup.md)")
+    r = subprocess.run(["odin", "version"], capture_output=True, text=True)
+    out = r.stdout.strip()
+    if r.returncode != 0:
+        sys.exit(f"`odin version` failed (exit {r.returncode}): {(r.stderr or out).strip()}")
+    # Output looks like "odin version dev-2026-12:709b1cf51": compare the version token only.
+    m = re.search(r"\bversion\s+(\S+)", out)
+    found = m.group(1) if m else out
+    found = found.split(":", 1)[0]  # drop the commit hash
+    if found != pin:
+        sys.exit(f"Odin version mismatch: pinned '{pin}' (.odin-version), found '{found}' (raw: '{out}').\n"
+                 f"Install the pinned release, or update .odin-version after re-running the smoke test "
+                 f"(or set ODIN_SKIP_VERSION_CHECK=1).")

@@ -1,0 +1,190 @@
+package main
+
+import "base:runtime"
+import "core:fmt"
+import "core:mem"
+import "core:os"
+import "core:strconv"
+import "core:strings"
+import sapp "sokol:app"
+import slog "sokol:log"
+import stm "sokol:time"
+
+import "render"
+import "sim"
+
+SIM_DT :: 1.0 / 60.0
+MAX_FRAME_DT :: 0.1
+
+App :: struct {
+	game:        sim.Game_State,
+	prev:        sim.Game_State,
+	acc:         f64,
+	last_ticks:  u64,
+	keys:        [512]bool, // current down state, indexed by sapp.Keycode
+	latch:       [512]bool, // pressed since the last sim tick (so quick taps are not lost)
+	max_frames:  int, // 0 = run until quit
+	frames:      int,
+	quit_called: bool,
+}
+
+app: App
+app_ctx: runtime.Context
+track: mem.Tracking_Allocator
+tracking: bool
+cleaned: bool
+
+P1_KEYS :: [sim.Button]sapp.Keycode {
+	.Up = .W, .Down = .S, .Left = .A, .Right = .D,
+	.B1 = .U, .B2 = .I, .B3 = .J, .B4 = .K,
+}
+P2_KEYS :: [sim.Button]sapp.Keycode {
+	.Up = .UP, .Down = .DOWN, .Left = .LEFT, .Right = .RIGHT,
+	.B1 = .KP_7, .B2 = .KP_8, .B3 = .KP_4, .B4 = .KP_5,
+}
+
+key_index :: proc(k: sapp.Keycode) -> (int, bool) {
+	i := int(k)
+	return i, i >= 0 && i < len(app.keys)
+}
+
+sample_input :: proc(map_: [sim.Button]sapp.Keycode) -> (inp: sim.Input) {
+	for key, btn in map_ {
+		i, ok := key_index(key)
+		if ok && (app.keys[i] || app.latch[i]) {
+			inp += {btn}
+		}
+	}
+	return
+}
+
+init_cb :: proc "c" () {
+	context = app_ctx
+	stm.setup()
+	render.setup()
+	sim.init(&app.game)
+	reset_interp()
+	app.last_ticks = stm.now()
+}
+
+frame_cb :: proc "c" () {
+	context = app_ctx
+
+	now := stm.now()
+	dt := min(stm.sec(stm.diff(now, app.last_ticks)), MAX_FRAME_DT)
+	app.last_ticks = now
+	app.acc += dt
+
+	for app.acc >= SIM_DT {
+		inputs := [2]sim.Input{sample_input(P1_KEYS), sample_input(P2_KEYS)}
+		app.latch = {}
+		app.prev = app.game
+		sim.step(&app.game, inputs)
+		app.acc -= SIM_DT
+	}
+
+	render.draw(&app.game, &app.prev, f32(app.acc / SIM_DT))
+
+	free_all(context.temp_allocator)
+
+	app.frames += 1
+	if app.max_frames > 0 && app.frames >= app.max_frames && !app.quit_called {
+		app.quit_called = true
+		sapp.request_quit()
+	}
+}
+
+event_cb :: proc "c" (e: ^sapp.Event) {
+	context = app_ctx
+	#partial switch e.type {
+	case .KEY_DOWN:
+		if e.key_code == .ESCAPE {
+			sapp.request_quit()
+			return
+		}
+		if i, ok := key_index(e.key_code); ok {
+			if !e.key_repeat {
+				app.latch[i] = true
+			}
+			app.keys[i] = true
+		}
+	case .KEY_UP:
+		if i, ok := key_index(e.key_code); ok {
+			app.keys[i] = false
+		}
+	case .UNFOCUSED, .SUSPENDED:
+		app.keys = {}
+		app.latch = {}
+	}
+}
+
+// Call on round reset / future side swap: no interpolation across the discontinuity.
+reset_interp :: proc() {
+	app.prev = app.game
+	app.acc = 0
+	render.reset_camera()
+}
+
+report_leaks :: proc() {
+	if !tracking {
+		return
+	}
+	tracking = false
+	for _, leak in track.allocation_map {
+		fmt.eprintfln("LEAK: %v bytes at %v", leak.size, leak.location)
+	}
+	for bad in track.bad_free_array {
+		fmt.eprintfln("BAD FREE: %p at %v", bad.memory, bad.location)
+	}
+	// Never leave a context pointing at the allocator we are about to destroy.
+	app_ctx.allocator = runtime.default_allocator()
+	context.allocator = runtime.default_allocator()
+	mem.tracking_allocator_destroy(&track)
+}
+
+cleanup_cb :: proc "c" () {
+	context = app_ctx
+	if cleaned {
+		return
+	}
+	cleaned = true
+	render.shutdown()
+	free_all(context.temp_allocator)
+	report_leaks()
+}
+
+parse_args :: proc() {
+	for a in os.args[1:] {
+		if strings.has_prefix(a, "-frames=") {
+			n, _ := strconv.parse_int(a[len("-frames="):])
+			app.max_frames = n
+		}
+	}
+}
+
+main :: proc() {
+	when ODIN_DEBUG {
+		mem.tracking_allocator_init(&track, context.allocator)
+		context.allocator = mem.tracking_allocator(&track)
+		tracking = true
+	}
+	parse_args()
+	app_ctx = context
+
+	sapp.run(
+		{
+			init_cb = init_cb,
+			frame_cb = frame_cb,
+			cleanup_cb = cleanup_cb,
+			event_cb = event_cb,
+			width = 1280,
+			height = 720,
+			high_dpi = true,
+			sample_count = 4,
+			window_title = "kkk graybox",
+			logger = {func = slog.func},
+		},
+	)
+	// not reached on every platform (macOS exits inside sapp.run); cleanup_cb reports first.
+	report_leaks()
+}

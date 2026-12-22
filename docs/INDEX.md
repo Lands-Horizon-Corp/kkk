@@ -13,8 +13,10 @@ Keep this current. One line per doc. Agents read this first.
 | systems/ | One page per system, see [systems/_template.md](systems/_template.md) |
 
 ## Systems
+- [movement](systems/movement.md) — target movement spec: states, double-tap rules, cancel chains, build status
 - [moveset](systems/moveset.md) — universal moves, combat rules, wake-up, archetype tuning (design only)
-- [sim](systems/sim.md) — deterministic fixed-point simulation core (walk, jump, RNG) (design only, code removed)
+- [sim](systems/sim.md) — deterministic fixed-point 3D movement sim (walk, sidestep, dash, pushbox, arena); camera/input convention
+- [render](systems/render.md) — graybox renderer (sgl/debugtext), camera, HUD, main loop/input wiring
 
 ## Decisions
 - [0001 Rendering: raylib](decisions/0001-rendering-raylib.md) — superseded by 0004

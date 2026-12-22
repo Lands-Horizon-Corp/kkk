@@ -14,8 +14,12 @@ from common import *  # noqa
 if __name__ == "__main__":
     if len(sys.argv) < 3 or sys.argv[1] not in ("check", "build", "run", "test"):
         sys.exit(__doc__)
+    check_odin_version()
     cmd, pkg, extra = sys.argv[1], Path(sys.argv[2]), sys.argv[3:]
-    args = ["odin", cmd, str(pkg), *odin_flags()]
+    flags = odin_flags()
+    if cmd == "check":  # check does not accept linker flags
+        flags = [f for f in flags if not f.startswith("-extra-linker-flags")]
+    args = ["odin", cmd, str(pkg), *flags]
     if cmd == "check":
         args += ["-vet", "-strict-style"]
     if cmd in ("build", "run"):

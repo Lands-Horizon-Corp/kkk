@@ -14,6 +14,12 @@ python3 scripts/build.py run tools/smoke   # expect: smoke ok
 | Linux (x64) | OpenGL 4.1 core | `sudo apt install build-essential libx11-dev libxi-dev libxcursor-dev libgl1-mesa-dev libasound2-dev libpulse-dev libenet-dev` + Odin |
 | Windows (x64) | D3D11 | Visual Studio Build Tools (MSVC), run from *x64 Native Tools Command Prompt*; Odin. ENet ships with Odin |
 
+## Odin version pinning
+Odin has no `.nvmrc` equivalent, so `.odin-version` holds the pinned release (`dev-2026-12`). `scripts/common.py: check_odin_version()` runs before every build/setup and fails on mismatch; CI installs the version in that file. To upgrade: change `.odin-version`, run `make smoke test` (sokol-odin may need a new pin), commit. Homebrew always installs the latest, so run `brew pin odin` to stop accidental upgrades.
+
+## Make targets
+`make help` lists them: `setup check test build run smoke shaders version`. `make run ARGS="-frames=120"` auto-quits after N frames. (No `clean` target: delete `bin/` by hand.)
+
 ## Pinned deps
 
 | Dep | Pin |
@@ -35,6 +41,10 @@ Imports: `import sg "sokol:gfx"` (`app`, `time`, `gl`, `imgui`, `audio`, ...).
 - **macOS arm64: verified** locally (2026-12-22): fresh `setup_deps.py` + smoke test passed.
 - **Linux x64 and Windows x64: written but NOT yet run.** First real check is the CI workflow (needs the repo pushed to GitHub) or running the two commands above on those machines. Expect small fixes on first run (package names, MSVC paths). Treat this table as the source of truth and update it.
 - Not covered: Linux arm64 (sokol script is x64-only), Intel mac untested, web/wasm.
+
+## Odin version pin
+
+`scripts/common.py` compares the `odin version` token (e.g. `dev-2026-12`) with `.odin-version` and fails with a clear message on mismatch, missing pin file or a failing `odin`. Set `ODIN_SKIP_VERSION_CHECK=1` to bypass.
 
 ## Known limits
 

@@ -33,13 +33,15 @@ First playable match: **José Rizal vs. Emilio Aguinaldo**, stage: Luneta.
 | Input | Action |
 | :--- | :--- |
 | `f` / `b` | Walk forward / backward (**auto-blocks HIGH & MID**) |
-| `u` / `d` (tap) | **Sidestep** into background / foreground (Z-axis) |
-| `u~u` / `d~d` (double-tap / hold) | **Sidewalk** (continuous lateral orbit) |
+| `u` (tap) | **Jump** (about 6f pre-jump; a second `u` tap inside that window becomes a sidestep) |
+| `d` (hold) | **Crouch** |
+| `u~u` / `d~d` (double-tap) | **Sidestep** into background / foreground (Z-axis) |
+| `u~u` / `d~d` then hold the direction | **Sidewalk** (continuous lateral orbit); releasing stops it |
 | `d/b` | **Crouch block** (ducks HIGH, blocks LOW) |
 | `d` | Crouch in place |
 | `f, f` (hold) | **Forward dash**, into **Run** (`wr`) |
 | `b, b` | **Backdash** (cancelable into `d/b` or `u`/`d` for simplified KBD) |
-| `u/f`, `u`, `u/b` (hold) | Short hop / jump (evades LOW) |
+| `u/f`, `u`, `u/b` | Jump forward / up / back (evades LOW) |
 
 ### Attacks & keybindings
 | Button | Role | P1 Keyboard | P2 Keyboard | Gamepad (Xbox / PS) |

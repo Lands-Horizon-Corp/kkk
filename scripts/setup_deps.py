@@ -102,6 +102,7 @@ def build_sokol_imgui():
 
 if __name__ == "__main__":
     system_deps()
+    check_odin_version()
     TP.mkdir(exist_ok=True)
     for name, (repo, sha) in PINS.items():
         fetch(name, repo, sha)

@@ -1,0 +1,35 @@
+# Dev shortcuts. Everything goes through scripts/*.py so flags stay in one place.
+# Usage: make help
+PY   ?= python3
+ARGS ?=
+
+.DEFAULT_GOAL := help
+.PHONY: help setup version check test build run smoke shaders
+
+help: ## show this help
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
+
+setup: ## install/build pinned third-party deps (once per machine)
+	$(PY) scripts/setup_deps.py
+
+version: ## show pinned vs installed Odin
+	@echo "pinned:    $$(cat .odin-version)"; echo "installed: $$(odin version)"
+
+check: ## type-check + vet src/sim and src
+	$(PY) scripts/build.py check src/sim -no-entry-point
+	@if ls src/*.odin >/dev/null 2>&1; then $(PY) scripts/build.py check src; fi
+
+test: ## run sim tests
+	$(PY) scripts/build.py test src/sim
+
+build: ## build the game into bin/
+	$(PY) scripts/build.py build src
+
+run: ## build and run the game (ARGS="-frames=120" auto-quits after N frames)
+	$(PY) scripts/build.py run src $(if $(ARGS),-- $(ARGS),)
+
+smoke: ## verify the whole third-party stack links and runs
+	$(PY) scripts/build.py run tools/smoke
+
+shaders: ## compile assets/shaders/*.glsl
+	$(PY) scripts/shaders.py

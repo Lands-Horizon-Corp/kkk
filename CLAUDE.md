@@ -21,6 +21,7 @@ Don't read whole `src/` to orient yourself. Use the docs, then grep/targeted rea
 - `.claude/agents/` — subagents. `.claude/skills/` — project skills.
 
 ## Build / run
+Shortcuts: `make help` (setup, check, test, build, run, smoke, shaders, version). Odin is pinned in `.odin-version`; scripts refuse to run on a different version (bypass: `ODIN_SKIP_VERSION_CHECK=1`).
 First time per machine: `python3 scripts/setup_deps.py` (macOS/Linux/Windows; see `docs/setup.md`).
 Always build through the wrapper (adds sokol collection + linker flags):
 - `python3 scripts/build.py check <dir>` (adds `-vet -strict-style`; add `-no-entry-point` for library pkgs like `src/sim`)
