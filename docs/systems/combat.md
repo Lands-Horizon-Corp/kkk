@@ -30,6 +30,7 @@ Levels: **High, Mid, Low, Absolute**. Result of an attack that is in range, by t
 | Block_Stun | keeps the stance it blocked with (standing: blocks High/Mid, crouch: blocks Low; the other levels hit) | | | |
 
 Rules behind the table:
+
 - **Absolute** is never blocked and ignores stance (hits crouching and jumping targets) but is an ordinary volume: a sidestep, sidewalk, backdash or range makes it whiff.
 - Blocking is **state based**. `Walk_B` already means "back held and free", so nothing reads the pad during resolution. `Rising` (after a crouch), `Landing` and `Run` do not guard. **Back-turned fighters cannot guard (ADR 0014, reverses the earlier "no behind-the-back rules" decision):** every level that normally needs a guard state hits; Absolute is unchanged; the moment `Bt_Turn` ends with `b` held the fighter is in Guard facing the opponent.
 - A *committed* state (Attack, Dash_F, Backdash, Sidestep ...) does not guard even with back held.

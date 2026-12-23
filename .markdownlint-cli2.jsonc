@@ -1,0 +1,13 @@
+{
+  // Markdown lint config (run: make lint-md, auto-fix: make fix-md). Docs use long lines and wide tables on purpose.
+  "config": {
+    "default": true,
+    "MD013": false, // line length: docs have long table rows and sentences
+    "MD060": false, // table column style: wide generated tables
+    "MD033": false, // inline HTML
+    "MD041": false, // first line must be a top-level heading (agent / skill files start with front matter)
+    "MD010": { "code_blocks": false } // hard tabs are fine inside Odin code blocks (the language uses tabs)
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["**/third_party/**", "**/node_modules/**", "build/**", "graphify-out/**", "recordings/**"]
+}

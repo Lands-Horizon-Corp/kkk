@@ -6,7 +6,7 @@ ARGS ?=
 .DEFAULT_GOAL := help
 FUZZ_ITERS ?= 2000000
 CAT ?= happy
-.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata transitions
+.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata transitions lint lint-fix
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
@@ -56,6 +56,12 @@ shaders: ## compile assets/shaders/*.glsl
 
 framedata: ## regenerate the frame-data section of docs/systems/movement.md from the real sim
 	$(PY) scripts/framedata.py
+
+lint: ## check all markdown with markdownlint (config: .markdownlint-cli2.jsonc; needs node)
+	npx --yes markdownlint-cli2
+
+lint-fix: ## auto-fix markdown lint problems (blank lines around lists, headings, fences ...), then report what is left
+	npx --yes markdownlint-cli2 --fix
 
 transitions: ## regenerate docs/systems/transitions.md (full matrix) and the transition summary in movement.md from the real sim
 	$(PY) scripts/transitions.py

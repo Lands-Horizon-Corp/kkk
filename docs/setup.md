@@ -1,9 +1,10 @@
 # Setup (macOS, Linux, Windows)
 
-```
+```sh
 python3 scripts/setup_deps.py          # once per machine; idempotent, pinned versions
 python3 scripts/build.py run tools/smoke   # expect: smoke ok
 ```
+
 `third_party/` is gitignored. Python 3.8+ and git are required everywhere.
 
 ## Per-platform prerequisites
@@ -15,9 +16,11 @@ python3 scripts/build.py run tools/smoke   # expect: smoke ok
 | Windows (x64) | D3D11 | Visual Studio Build Tools (MSVC), run from *x64 Native Tools Command Prompt*; Odin. ENet ships with Odin |
 
 ## Odin version pinning
+
 Odin has no `.nvmrc` equivalent, so `.odin-version` holds the pinned release (`dev-2026-12`). `scripts/common.py: check_odin_version()` runs before every build/setup and fails on mismatch; CI installs the version in that file. To upgrade: change `.odin-version`, run `make smoke test` (sokol-odin may need a new pin), commit. Homebrew always installs the latest, so run `brew pin odin` to stop accidental upgrades.
 
 ## Make targets
+
 `make help` lists them: `setup check test build run smoke shaders version`. `make run ARGS="-frames=120"` auto-quits after N frames. (No `clean` target: delete `bin/` by hand.)
 
 ## Pinned deps
@@ -28,6 +31,7 @@ Odin has no `.nvmrc` equivalent, so `.odin-version` holds the pinned release (`d
 | sokol-shdc | floooh/sokol-tools-bin `4f5b279` (binaries for all 5 platforms) |
 | Dear ImGui (C API) | floooh/dcimgui `ebdf876` |
 | Odin | `dev-2026-12` (Homebrew on mac; others: odin-lang.org or the CI action) |
+
 Ships with Odin: cgltf, miniaudio, stb, ENet (bindings), fontstash.
 
 Imports: `import sg "sokol:gfx"` (`app`, `time`, `gl`, `imgui`, `audio`, ...).

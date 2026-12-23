@@ -13,6 +13,7 @@ Keep this current. One line per doc. Agents read this first.
 | systems/ | One page per system, see [systems/_template.md](systems/_template.md) |
 
 ## Systems
+
 - [movement](systems/movement.md) — THE single source of truth for all non-attack movement and the ground game (47 states; section 21 smooth transitions + the 47-state compatibility checklist, section 19 crouch movement, 20 getting up / rolls / tech rolls with the full input table, 22 back-turned / landing / full crouch + rise window / wall slide / sidewalk ease-out / crouch-dash chain): rules, generated frame data (`make framedata`), test catalogue, play-test checklist, tunable constants (value + file:line), decision log, history; section 21 points to the last queued item (smooth, fast, compatible transitions)
 - [transitions](systems/transitions.md) — GENERATED matrix of every state x every input class (P1 / P2): target, kind (cancel / buffer / ignore), latency, flags (`make transitions`; the rules and the checklist are movement.md section 21)
 - [replay](systems/replay.md) — command pattern for input: recorder, replay, `.kkkrec` text file in Tekken notation, F6 record / F7 replay (ADR 0016)
@@ -25,6 +26,7 @@ Keep this current. One line per doc. Agents read this first.
 - [render](systems/render.md) — renderer (sgl/debugtext), camera, HUD, main loop/input wiring, procedural humanoid rig (`src/anim`), keys F1-F5, wake poses, state label
 
 ## Decisions
+
 - [0001 Rendering: raylib](decisions/0001-rendering-raylib.md) — superseded by 0004
 - [0004 Rendering: sokol 3D](decisions/0004-rendering-sokol-3d.md) — accepted
 - [0005 Sim math: fixed-point](decisions/0005-sim-math-float-vs-fixed.md) — accepted

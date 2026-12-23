@@ -4,7 +4,7 @@
 >
 > How it is measured: for every `Fighter_State` the tool reaches the state through the real `step` (a recipe of inputs, or `force_knockdown`), then plays every input class from the first step after the entry, for P1 and for P2 (mirrored), and compares them (ASYMMETRY flag). Latency `Lx` counts steps after the press step (press step = 0), judged from the FINAL press of a multi-press class. A class replaces the state's baseline input from its first step, so for a free state that holds a key (Walk_F, Run, Crouch ...) the class first releases that key. Flags: DEAD FRAME = a single Neutral step between two other states under a steady input; FLICKER = a state that lasts one step and returns; STUCK = no exit in 700 steps under any constant input (timed states) or under no input (free states, except the two idle rests Neutral and Bt_Neutral); ASYMMETRY = P1 / P2 differ in state, mirrored position or facing.
 
-#### Per-state summary (idle duration, lockout, lost taps)
+## Per-state summary (idle duration, lockout, lost taps)
 
 Duration = steps in the state under its baseline input (`-` = leaves only when the held key changes / stable idle). Lockout = steps after the entry step before ANY input class is accepted on its press step (0 = free state). Edge taps lost = of the 8 EDGE classes (`u`, `u/f`, `u/b`, `u,u`, `d,d`, `f,f`, `b,b`, `f,n,d,d/f`) the ones a timed state does not remember at all (no look-back before its first eligible frame) when they are pressed inside the lockout (the buffer gap that ADR 0015 closes for the free movement states; the knockdown / wake chain and the committed turn keep it by design). Lost taps (all) = every class that reacts only while HELD or never (walking and crouching read the held key, so most of these are by design; attacks have their own 4 f buffer).
 
@@ -58,7 +58,7 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Bt_Crouch | - | - | 0 f | 0 | 0 | Bt_Neutral (L0) |
 | Landing | 4 f | Neutral | 3 f | 0 | 5 | n/a |
 
-#### Findings (flags)
+## Findings (flags)
 
 No DEAD FRAME, FLICKER, STUCK, ASYMMETRY or RECIPE flags.
 
@@ -1428,4 +1428,3 @@ Duration: 4 f then Neutral. Lockout: 3 f.
 | 3+4 | buffer Attack (L3, look-back 3) | Attack (L3) |
 | d+1 | buffer Attack (L3, look-back 3) | Attack (L3) |
 | f+3+4 | buffer Attack (L3, look-back 3) | Attack (L3) |
-

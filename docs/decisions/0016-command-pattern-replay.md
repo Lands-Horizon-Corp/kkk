@@ -4,9 +4,11 @@
 - **Date:** 2026-12-23
 
 ## Context
+
 The user asked for the state pattern and the command pattern "so we can record moveset". The state pattern already exists (ADR 0007: `STATE_TABLE`, `enter_state`, cancel and interrupt tables). Command pattern, both goals chosen by the user: build the input recorder and replay first, then reuse the same text notation for the Phase 2 moveset data (see [moveset.md](../systems/moveset.md)).
 
 ## Decision
+
 1. **New package `src/replay`** (imports `sim` only; not imported by `sim`, so the deterministic core is untouched). One `Command` = `{frame, player, input}`: from `frame` on, that player's pad has value `input`. A `Recording` is a fixed array of up to `MAX_COMMANDS` (16384) commands plus `length` in frames. No heap; `apply(cmd, &pads)` is the whole interpreter.
 2. **The recorder stores only changes** (`record_frame`, once per sim tick). A neutral 10 000 frame session is zero commands. Junk bits above the 8 buttons are masked like `step` does; opposing directions (L+R, U+D) are KEPT, because the sim's history ring sees the raw bits (cleaning them in the sim changed the golden hash and broke 6 tests, so that was rejected and reverted).
 3. **Replay** (`player_start`, `player_next`) rebuilds the pads frame by frame. Same start state (`sim.reset_match`) + same commands = same match, proven by comparing `state_hash` for every frame of 3600 random frames.
@@ -15,6 +17,7 @@ The user asked for the state pattern and the command pattern "so we can record m
 6. **In the game:** `F6` start recording (resets to the start state) / stop + save to `recordings/last.kkkrec` (gitignored); `F7` replay (keyboard ignored while it plays; loads the saved file if nothing was recorded this run) / stop. The HUD shows `REC` and `PLAY` lines. The debug number keys are not recorded (they change state outside the input stream).
 
 ## Consequences
+
 - Bug reports, regression tests and tuning comparisons can be a text file.
 - Rollback netcode and training-mode dummy recording (Phase 2+) can reuse `Command` and `Recording`.
 - A recording is only valid against the sim version that made it: a sim change that moves hashes changes the replayed match (the file stores no sim version yet; add one before sharing replays).

@@ -74,15 +74,15 @@ Use `odin doc <collection:package> -short` for discovery, then read that package
 
 Official references:
 
-- Docs index: https://odin-lang.org/docs/
-- Install: https://odin-lang.org/docs/install/
-- Language overview: https://odin-lang.org/docs/overview/
-- Annotated demo: https://odin-lang.org/docs/demo/
-- Testing: https://odin-lang.org/docs/testing/
-- FAQ: https://odin-lang.org/docs/faq/
-- `core`/`vendor` APIs: https://pkg.odin-lang.org/
-- Idiomatic examples: https://github.com/odin-lang/examples
-- Compiler, collections, grammar, and tests: https://github.com/odin-lang/Odin
+- Docs index: <https://odin-lang.org/docs/>
+- Install: <https://odin-lang.org/docs/install/>
+- Language overview: <https://odin-lang.org/docs/overview/>
+- Annotated demo: <https://odin-lang.org/docs/demo/>
+- Testing: <https://odin-lang.org/docs/testing/>
+- FAQ: <https://odin-lang.org/docs/faq/>
+- `core`/`vendor` APIs: <https://pkg.odin-lang.org/>
+- Idiomatic examples: <https://github.com/odin-lang/examples>
+- Compiler, collections, grammar, and tests: <https://github.com/odin-lang/Odin>
 
 Online pages may track a newer revision. If sources disagree, prefer project constraints, compiler diagnostics, local source, and a matching release/tag over `master`.
 

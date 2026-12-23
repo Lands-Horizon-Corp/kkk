@@ -103,7 +103,7 @@ Once settled flat (`FUFA` / `FDFT` / `FUFT` / `FDFA`):
 
 **Orientation geometry** (chosen to match the user's key descriptions; the spec's FDFT / FDFA wording is ambiguous, see ADR 0009). `O` = opponent, so "toward" means toward `O`. Local +x = the fighter's facing = toward `O`; the body is thrown AWAY from `O`.
 
-```
+```text
  knocked fighter F, opponent O at the right, F faces right ( -> )
 
  key 3, FUFT  face UP,   feet TOWARD O, head away     F lies:  head <-----------> feet   O

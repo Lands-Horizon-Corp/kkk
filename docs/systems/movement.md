@@ -448,165 +448,188 @@ For each check tick the box and mark the feel: `ok / too slow / too fast / wrong
 
 ### 12.B. Verticals (crouch, jump, hop, pending)
 
-5. [ ] **Crouch delay**
+1. [ ] **Crouch delay**
    - Keys: Hold `S` for 1 s, then release.
    - You should see: `Neutral` for 7 frames, then `Crouch`; on release of a 1 s crouch `Rising` for 7 frames (a crouch shorter than 11 posture frames goes straight to `Neutral`), then `Neutral`. Judge: is ducking too late?
    - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-6. [ ] **Short Down tap never crouches**
+2. [ ] **Short Down tap never crouches**
    - Keys: Tap `S` for 1-6 frames (quick tap).
    - You should see: Stays `Neutral`, no `Crouch`.
    - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-7. [ ] **d/b instant block**
+3. [ ] **d/b instant block**
    - Keys: Hold `S`+`A`.
    - You should see: `Crouch_Block` on the first frame, no delay.
    - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-8. [ ] **Neutral jump**
+4. [ ] **Neutral jump**
    - Keys: Tap `W` once, release.
    - You should see: `Pre_Jump` 8 frames, then `Jump` 26 frames (apex ~0.54 m, y in HUD), back to `Neutral`. Judge: is 8 f of pre-jump too slow? (tuning knob `PREJUMP_FRAMES`)
    - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-9. [ ] **Diagonal jumps**
+5. [ ] **Diagonal jumps**
    - Keys: Hold `D`, then tap `W`; repeat with `A`.
    - You should see: `Pre_Jump` only 3 frames, then `Jump`; u/f travels ~1.17 m forward, u/b ~0.91 m back; facing stays locked in the air.
    - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-10. [ ] **Hold-Up hopping**
-   - Keys: Hold `W` for 3 s, then release it on the ground.
-   - You should see: Continuous hops: 3 f `Pre_Jump` + 26 f `Jump` = 29 f cycle. After release it stops after the next landing.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+6. [ ] **Hold-Up hopping**
 
-11. [ ] **Pending cancel**
-   - Keys: Tap `W` twice, 4-8 frames apart.
-   - You should see: `Pre_Jump` then `Sidestep` (no jump at all).
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: Hold `W` for 3 s, then release it on the ground.
+- You should see: Continuous hops: 3 f `Pre_Jump` + 26 f `Jump` = 29 f cycle. After release it stops after the next landing.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-12. [ ] **Late-cancel u,u (gaps 9..12)**
-   - Keys: Tap `W` twice with 9, 10, 11, 12 frames between presses (F1 raw readout / slow-mo if needed); then 13 frames.
-   - You should see: Gaps 9..12: a 1..4 frame hop pop (`Jump`, y > 0 on HUD), then `Sidestep` with y back at 0 and a normal 18 f arc, no landing. Gap 13: a normal jump, no sidestep. Also press `D`/`A` between the two taps: no sidestep.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Pending cancel**
+
+- Keys: Tap `W` twice, 4-8 frames apart.
+- You should see: `Pre_Jump` then `Sidestep` (no jump at all).
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Late-cancel u,u (gaps 9..12)**
+
+- Keys: Tap `W` twice with 9, 10, 11, 12 frames between presses (F1 raw readout / slow-mo if needed); then 13 frames.
+- You should see: Gaps 9..12: a 1..4 frame hop pop (`Jump`, y > 0 on HUD), then `Sidestep` with y back at 0 and a normal 18 f arc, no landing. Gap 13: a normal jump, no sidestep. Also press `D`/`A` between the two taps: no sidestep.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
 ### 12.C. Sidestep, Sidewalk, chain grace
 
-13. [ ] **Sidestep up / down**
-   - Keys: Tap `W`,`W` quickly; then `S`,`S`.
-   - You should see: `Sidestep` 18 frames, ~1.0 m lateral arc, distance to P2 stays constant (HUD), ends `Neutral`. Up goes into the screen, Down toward the camera.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Sidestep up / down**
 
-14. [ ] **Sidewalk**
-   - Keys: Tap `W`, then press and HOLD `W` (>= 7 frames).
-   - You should see: `Sidestep` becomes `Sidewalk` at about 7 frames, orbits at 1.8 m/s until release, then `Neutral`.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: Tap `W`,`W` quickly; then `S`,`S`.
+- You should see: `Sidestep` 18 frames, ~1.0 m lateral arc, distance to P2 stays constant (HUD), ends `Neutral`. Up goes into the screen, Down toward the camera.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-15. [ ] **Sidewalk reversal**
-   - Keys: In Sidewalk (holding `W`), release `W` and press `S` without a gap.
-   - You should see: Orbit direction flips without dropping to `Neutral`.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Sidewalk**
 
-16. [ ] **Chain grace**
-   - Keys: Do a sidestep, wait for it to end, then tap `W` once within 12 frames.
-   - You should see: New `Sidestep` immediately (no `Pre_Jump`). Wait > 12 frames: single `W` is a jump again.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: Tap `W`, then press and HOLD `W` (>= 7 frames).
+- You should see: `Sidestep` becomes `Sidewalk` at about 7 frames, orbits at 1.8 m/s until release, then `Neutral`.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Sidewalk reversal**
+
+- Keys: In Sidewalk (holding `W`), release `W` and press `S` without a gap.
+- You should see: Orbit direction flips without dropping to `Neutral`.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Chain grace**
+
+- Keys: Do a sidestep, wait for it to end, then tap `W` once within 12 frames.
+- You should see: New `Sidestep` immediately (no `Pre_Jump`). Wait > 12 frames: single `W` is a jump again.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
 ### 12.D. Dashes, Run, Run cancels
 
-17. [ ] **Dash / backdash**
-   - Keys: `D`,`D` (tap); `A`,`A` (tap).
-   - You should see: `Dash_F` 14 f, ~1.51 m; `Backdash` 18 f, ~1.64 m.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Dash / backdash**
 
-18. [ ] **Run**
-   - Keys: From > 2.5 m apart press `D`,`D` and keep holding `D`.
-   - You should see: `Dash_F` then `Run` (at dash frame 12), ~7.6 m/s; auto-exits to `Walk_F` at 1.2 m. Within 2.5 m it never runs.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: `D`,`D` (tap); `A`,`A` (tap).
+- You should see: `Dash_F` 14 f, ~1.51 m; `Backdash` 18 f, ~1.64 m.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-19. [ ] **Run + single vertical (new)**
-   - Keys: While `Run`, tap `W` once. Repeat with `S`.
-   - You should see: `Sidestep` immediately, NO jump or crouch. Hold the key >= 7 f for `Sidewalk`.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Run**
 
-20. [ ] **Run + back (new)**
-   - Keys: While `Run`, keep `D` held and press `A`.
-   - You should see: `Guard` for 8 frames even though `D` is still down.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: From > 2.5 m apart press `D`,`D` and keep holding `D`.
+- You should see: `Dash_F` then `Run` (at dash frame 12), ~7.6 m/s; auto-exits to `Walk_F` at 1.2 m. Within 2.5 m it never runs.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-21. [ ] **Dash with f held + vertical**
-   - Keys: `D`,`D`, hold `D`, tap `W` around dash frame 5-11.
-   - You should see: Dash cancels into `Sidestep` (no jump).
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Run + single vertical (new)**
+
+- Keys: While `Run`, tap `W` once. Repeat with `S`.
+- You should see: `Sidestep` immediately, NO jump or crouch. Hold the key >= 7 f for `Sidewalk`.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Run + back (new)**
+
+- Keys: While `Run`, keep `D` held and press `A`.
+- You should see: `Guard` for 8 frames even though `D` is still down.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Dash with f held + vertical**
+
+- Keys: `D`,`D`, hold `D`, tap `W` around dash frame 5-11.
+- You should see: Dash cancels into `Sidestep` (no jump).
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
 ### 12.E. Body push and wall
 
-22. [ ] **Body push**
-   - Keys: Walk `D` into idle P2 and keep walking.
-   - You should see: P2 is shoved ahead of you, P1 only creeps (85 % defender / 15 % walker); no `Run` in contact, no clipping.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Body push**
 
-23. [ ] **Wall**
-   - Keys: Push P2 against the gold arena ring, keep walking; also walk both into the wall.
-   - You should see: Nobody leaves the ring, no visible overlap or jitter at the wall.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: Walk `D` into idle P2 and keep walking.
+- You should see: P2 is shoved ahead of you, P1 only creeps (85 % defender / 15 % walker); no `Run` in contact, no clipping.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Wall**
+
+- Keys: Push P2 against the gold arena ring, keep walking; also walk both into the wall.
+- You should see: Nobody leaves the ring, no visible overlap or jitter at the wall.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
 ### 12.F. KBD and cancels
 
-24. [ ] **KBD loop**
-   - Keys: `A`,`A`, then hold `S`+`A` around Backdash frame 8, release, `A`,`A` again.
-   - You should see: `Backdash` -> `Crouch_Block` at frame 8 -> next `Backdash`. F1 transitions log shows `CANCEL BD>CrouchBlock (KBD)`.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **KBD loop**
 
-25. [ ] **Backdash -> sidestep**
-   - Keys: `A`,`A`, then `W`,`W` from backdash frame 8 on.
-   - You should see: `Sidestep` (F1: `BD>Sidestep U`).
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: `A`,`A`, then hold `S`+`A` around Backdash frame 8, release, `A`,`A` again.
+- You should see: `Backdash` -> `Crouch_Block` at frame 8 -> next `Backdash`. F1 transitions log shows `CANCEL BD>CrouchBlock (KBD)`.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-26. [ ] **Dash -> guard**
-   - Keys: `D`,`D`, then tap `A` at frame 5 or later.
-   - You should see: `Guard` 8 frames (F1: `DF>Guard`).
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Backdash -> sidestep**
 
-27. [ ] **Crouch release then d again (not a sidestep)**
-   - Keys: Hold `S` 2 s, release, then press `S` again (immediately, and also after Rising). Repeat with `S`+`A` (d/b).
-   - You should see: NO `Sidestep`. Plain `S`: `Rising` then standing 8 f then `Crouch` again; `S`+`A`: `Crouch_Block` as soon as Rising ends. Then tap `S` twice quickly from standing: `Sidestep`.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: `A`,`A`, then `W`,`W` from backdash frame 8 on.
+- You should see: `Sidestep` (F1: `BD>Sidestep U`).
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-28. [ ] **Hold `W` then re-press (not a sidestep)**
-   - Keys: Hold `W` through a few hops, release, press `W` again (immediately and later); then tap `W`,`W` quickly.
-   - You should see: re-press after a held `W` = a jump, NO `Sidestep`; only a quick tap-tap (first press <= 6 f, gap <= 12) sidesteps.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Dash -> guard**
 
-29. [ ] **Crouch -> dash**
-   - Keys: Hold `S` 12 f, release, then `D`,`D` inside Rising.
-   - You should see: `Rising` -> `Dash_F` with no `Neutral` frame.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: `D`,`D`, then tap `A` at frame 5 or later.
+- You should see: `Guard` 8 frames (F1: `DF>Guard`).
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Crouch release then d again (not a sidestep)**
+
+- Keys: Hold `S` 2 s, release, then press `S` again (immediately, and also after Rising). Repeat with `S`+`A` (d/b).
+- You should see: NO `Sidestep`. Plain `S`: `Rising` then standing 8 f then `Crouch` again; `S`+`A`: `Crouch_Block` as soon as Rising ends. Then tap `S` twice quickly from standing: `Sidestep`.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Hold `W` then re-press (not a sidestep)**
+
+- Keys: Hold `W` through a few hops, release, press `W` again (immediately and later); then tap `W`,`W` quickly.
+- You should see: re-press after a held `W` = a jump, NO `Sidestep`; only a quick tap-tap (first press <= 6 f, gap <= 12) sidesteps.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **Crouch -> dash**
+
+- Keys: Hold `S` 12 f, release, then `D`,`D` inside Rising.
+- You should see: `Rising` -> `Dash_F` with no `Neutral` frame.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
 ### 12.G. Anti-mistake rules (these must NOT trigger)
 
-30. [ ] **Down-Right-Down**
-   - Keys: Press `S`, then `D`, then `S` quickly (< 12 f).
-   - You should see: NO `Sidestep` (a different direction between taps voids the double-tap).
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Down-Right-Down**
 
-31. [ ] **Up-Right-Up and Left-Right-Left**
-   - Keys: `W`,`D`,`W` quickly; `A`,`D`,`A` quickly.
-   - You should see: No `Sidestep`, no `Backdash`.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: Press `S`, then `D`, then `S` quickly (< 12 f).
+- You should see: NO `Sidestep` (a different direction between taps voids the double-tap).
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
-32. [ ] **One frame past the window**
-   - Keys: `D`,`D` with an 11-frame gap; `W`,`W` with a 13-frame gap.
-   - You should see: No dash; the 13-frame `W` is a plain jump.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+ 1. [ ] **Up-Right-Up and Left-Right-Left**
 
-33. [ ] **SOCD**
-   - Keys: Hold `A`+`D` together; hold `W`+`S` together.
-   - You should see: `Neutral` both times, no dash or jump when one is released.
-   - Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+- Keys: `W`,`D`,`W` quickly; `A`,`D`,`A` quickly.
+- You should see: No `Sidestep`, no `Backdash`.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **One frame past the window**
+
+- Keys: `D`,`D` with an 11-frame gap; `W`,`W` with a 13-frame gap.
+- You should see: No dash; the 13-frame `W` is a plain jump.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
+
+ 1. [ ] **SOCD**
+
+- Keys: Hold `A`+`D` together; hold `W`+`S` together.
+- You should see: `Neutral` both times, no dash or jump when one is released.
+- Feels: `ok` / `too slow` / `too fast` / `wrong`   Notes: ______
 
 ### 12.H Latency budget (what you feel, honestly)
 
 Input event -> sampled at the NEXT sim tick (0 to 1 tick wait, 8 ms on average) -> `sim.step` (~1 microsecond) -> drawn. In LOW LATENCY mode the frame that runs the tick draws that state immediately; the display then adds its own scanout wait (about 1 frame at 60 Hz, `swap_interval` default 1 = vsync). Worst case from key press to first visible change: 1 tick of sampling + 1 display refresh = about 2 frames (33 ms) at 60 Hz; SMOOTH mode adds up to one more tick. Move startup delays (8 f jump, 7 f crouch, ...; tuning knobs) are on top and are in section 10.
-
 
 ### 12.I Blocking and movement together
 
@@ -759,7 +782,6 @@ Tell the engineer "raise X". After changing a sim constant run `make test` and `
 | `KD_STAY_AFTER_ROLL` | 1 (marker value, not a tuning knob) | `src/sim/fighter.odin:114` | marks a post-roll `Wake_Stand` |
 
 Combat constants (attack table, hit/hurt bands, buffer, pushback) live in [combat.md](combat.md) section 7.
-
 
 ## 14. Decision log (history, oldest first)
 
@@ -925,7 +947,7 @@ Before, one big `if / else` chain decided which rule won, so adding a rule in th
 Render-only (ADR 0008, details in [render.md](render.md), code in `src/anim`). The capsules are replaced by a procedural stick figure so you can SEE the movement. Nothing here changes the sim: hit volumes, frame data and goldens are untouched. Limb mapping (visual only): button 1 = left hand (High), 2 = right hand (Mid), 3 = left foot (Low), 4 = right foot (Absolute). The pose is a pure function of the sim fighter, so replays and LOW LATENCY / SMOOTH show the same figure.
 
 | State | What the feet / hands do |
-|---|---|
+| --- | --- |
 | Neutral | fighting stance, left foot forward, hands at chin, tiny breathing |
 | Walk_F | alternating steps, stride 1.2 m per cycle (0.045 m/f), planted foot never slides, arms swing a little |
 | Walk_B | backpedal, shorter stride 0.9 m (0.035 m/f), guard hands up (it is a High/Mid block) |
@@ -941,6 +963,7 @@ Render-only (ADR 0008, details in [render.md](render.md), code in `src/anim`). T
 Gait phase = (sim speed x `state_frame`) / stride, so the step rate follows the real speed. Stance feet move back at exactly the body speed.
 
 ### 18.1 Play-test (hands and feet)
+
 Keys: `F3` capsules <-> rig, `F4` foot trail (fading dots, last 60 ticks), `F1` overlay lines `feet: L planted/air R planted/air`, `stride phase`, `striking: L-hand R-hand L-foot R-foot`. Not visually verified by the agent.
 
 1. [ ] **Rig on by default**: a figure with a head, two arms with hands, two legs with feet; yellow nub on the head = facing the opponent.
@@ -1126,7 +1149,7 @@ The last non-attack movement item (user, 2026-12-23: "smooth, fast, compatible t
 > **Generated by `make transitions` from the real sim (`tools/transitions/main.odin`). Do not edit between the markers.**
 > Regenerate after any change to `src/sim/` states, constants or rules. Full matrix: [transitions.md](transitions.md).
 
-#### Per-state summary (idle duration, lockout, lost taps)
+## Per-state summary (idle duration, lockout, lost taps)
 
 Duration = steps in the state under its baseline input (`-` = leaves only when the held key changes / stable idle). Lockout = steps after the entry step before ANY input class is accepted on its press step (0 = free state). Edge taps lost = of the 8 EDGE classes (`u`, `u/f`, `u/b`, `u,u`, `d,d`, `f,f`, `b,b`, `f,n,d,d/f`) the ones a timed state does not remember at all (no look-back before its first eligible frame) when they are pressed inside the lockout (the buffer gap that ADR 0015 closes for the free movement states; the knockdown / wake chain and the committed turn keep it by design). Lost taps (all) = every class that reacts only while HELD or never (walking and crouching read the held key, so most of these are by design; attacks have their own 4 f buffer).
 
@@ -1180,10 +1203,9 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Bt_Crouch | - | - | 0 f | 0 | 0 | Bt_Neutral (L0) |
 | Landing | 4 f | Neutral | 3 f | 0 | 5 | n/a |
 
-#### Findings (flags)
+## Findings (flags)
 
 No DEAD FRAME, FLICKER, STUCK, ASYMMETRY or RECIPE flags.
-
 <!-- transitions:end -->
 
 ### 21.7 Tests
@@ -1193,7 +1215,6 @@ Category `trans` (21 tests, `tests/sim/sim_suite_trans_test.odin`): finite exit 
 ### 21.8 Open numbers
 
 `GUARD_CANCEL_FRAME` 4, `LANDING_REJUMP_FROM` 1, `GUARD_FRAMES` 8 (placeholder), the shared 6 f buffer, whether Rising (7 f) and the wake chain become cancellable earlier.
-
 
 ## 22. Back-turned, landing, full crouch + rise window, wall slide, sidewalk ease-out, crouch-dash chain (ADR 0014)
 

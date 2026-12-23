@@ -96,7 +96,7 @@
 
 ## Open questions / inconsistencies in the spec
 
-3. `1` is +1 on block and `1,2` is -1, but `1,2,4` is -10: confirm intended string-gap/interrupt rules.
+1. `1` is +1 on block and `1,2` is -1, but `1,2,4` is -10: confirm intended string-gap/interrupt rules.
 2. Wake-up lists 5 options but says "4".
 3. Gray-health recovery rate and armor frame ranges undefined.
 4. Throw break: window 15f vs. 12f startup, and what happens on throw vs. throw?

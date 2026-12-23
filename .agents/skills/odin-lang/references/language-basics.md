@@ -58,7 +58,7 @@ odin test <system-temp>/odin-probe -vet                 # assertions
 odin run <system-temp>/odin-probe                       # runtime behavior only
 ```
 
-5. Reduce failures to the first useful diagnostic, adjust one assumption at a time, and delete the probe afterwards.
+1. Reduce failures to the first useful diagnostic, adjust one assumption at a time, and delete the probe afterwards.
 
 Prefer `odin check` for syntax and type questions because it neither executes the program nor needs a runtime experiment. Use `odin test` for semantic expectations and `odin run` only when execution, allocation, FFI, or other runtime behavior is the question.
 
@@ -403,4 +403,4 @@ add_test :: proc(t: ^testing.T) {
 }
 ```
 
-Run it with `odin test <package-dir> -vet`. Use `odin doc core:testing -short` and https://odin-lang.org/docs/testing/ for the current assertion and runner options.
+Run it with `odin test <package-dir> -vet`. Use `odin doc core:testing -short` and <https://odin-lang.org/docs/testing/> for the current assertion and runner options.

@@ -12,7 +12,7 @@ Deterministic 60 Hz fighting-game core (ADR 0002/0003/0005): 3D ground-plane mov
 
 Each `Fighter_State` OWNS its behaviour through one row of the read-only `STATE_TABLE` (`src/sim/state.odin`). The table lives outside `Game_State` (no proc pointer is ever hashed, copied or rolled back); `Fighter.state` is a plain 4-byte enum and the same snapshot/hash rules as before apply.
 
-```
+```odin
 State_Handlers :: struct {
     enter, exit:     proc(f)              // seed / clear per-state fields
     update:          proc(f, ^Step_Ctx)   // pass 1: timers, physics, timeouts

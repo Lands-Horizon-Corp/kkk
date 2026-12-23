@@ -562,7 +562,7 @@ main :: proc() {
 		fmt.sbprintf(b, format, ..args)
 	}
 	// ---- per-state table ----
-	w(&out, "#### Per-state summary (idle duration, lockout, lost taps)\n\n")
+	w(&out, "## Per-state summary (idle duration, lockout, lost taps)\n\n")
 	w(&out, "Duration = steps in the state under its baseline input (`-` = leaves only when the held key changes / stable idle). Lockout = steps after the entry step before ANY input class is accepted on its press step (0 = free state). Edge taps lost = of the 8 EDGE classes (`u`, `u/f`, `u/b`, `u,u`, `d,d`, `f,f`, `b,b`, `f,n,d,d/f`) the ones a timed state does not remember at all (no look-back before its first eligible frame) when they are pressed inside the lockout (the buffer gap that ADR 0015 closes for the free movement states; the knockdown / wake chain and the committed turn keep it by design). Lost taps (all) = every class that reacts only while HELD or never (walking and crouching read the held key, so most of these are by design; attacks have their own 4 f buffer).\n\n")
 	w(&out, "| State | Duration | Exits to | Lockout | Edge taps lost | Lost taps (all) | Release of the held key |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 	for st in State {
@@ -586,7 +586,7 @@ main :: proc() {
 	}
 	w(&out, "\n")
 	// ---- flags ----
-	w(&out, "#### Findings (flags)\n\n")
+	w(&out, "## Findings (flags)\n\n")
 	counts := map[string]int{}
 	for fl in flags {counts[fl.kind] += 1}
 	if len(flags) == 0 {
@@ -620,5 +620,5 @@ main :: proc() {
 			w(&out, "\n")
 		}
 	}
-	fmt.print(strings.to_string(out))
+	fmt.println(strings.trim_right_space(strings.to_string(out))) // exactly one trailing newline (markdownlint MD012/MD047)
 }

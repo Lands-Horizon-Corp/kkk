@@ -7,6 +7,7 @@ A deterministic, **60 FPS Tekken-light 3D fighting game** featuring historical f
 ---
 
 ## Features
+
 - **3D-plane "Tekken-light" movement:** radial spacing, Z-axis sidestep/sidewalk, auto-block high/mid, simplified backdash-cancel (KBD), crouch/rising (`ws`) transitions.
 - **4-button limb combat:** `1 (LP)`, `2 (RP)`, `3 (LK)`, `4 (RK)`; string combos, counter-hits (`CH`), high/low crush, armor/power crush, wall splats, air juggle scaling.
 - **Deterministic 60 Hz simulation:** fixed timestep, fixed-point math ([ADR 0005](docs/decisions/0005-sim-math-float-vs-fixed.md)), one flat heap-free `Game_State` ([ADR 0002](docs/decisions/0002-deterministic-sim-entity-model.md)), so any frame can be snapshotted, replayed or rolled back.
@@ -15,6 +16,7 @@ A deterministic, **60 FPS Tekken-light 3D fighting game** featuring historical f
 ---
 
 ## Planned roster
+
 | Faction / Era | Fighters |
 | :--- | :--- |
 | **Revolutionaries** | José Rizal, Andrés Bonifacio, Emilio Aguinaldo, Antonio Luna, Gregorio del Pilar, Apolinario Mabini, Melchora Aquino, Emilio Jacinto, Macario Sakay |
@@ -30,6 +32,7 @@ First playable match: **José Rizal vs. Emilio Aguinaldo**, stage: Luneta.
 ## Controls
 
 ### Movement (relative to facing)
+
 | Input | Action |
 | :--- | :--- |
 | `f` / `b` | Walk forward / backward (**auto-blocks HIGH & MID**) |
@@ -53,6 +56,7 @@ First playable match: **José Rizal vs. Emilio Aguinaldo**, stage: Luneta.
 Full rules, frame data and the play-test checklist: [docs/systems/movement.md](docs/systems/movement.md). In game: `F1` debug overlay, `F2` render mode (LOW LATENCY / SMOOTH), `F3` capsule bodies instead of the humanoid rig, `F4` foot trail, `F5` on-screen state label above each fighter (default ON), `F6` record inputs (stop + save to `recordings/last.kkkrec`), `F7` replay them ([replay.md](docs/systems/replay.md)).
 
 ### Attacks & keybindings
+
 | Button | Role | P1 Keyboard | P2 Keyboard | Gamepad (Xbox / PS) |
 | :--- | :--- | :--- | :--- | :--- |
 | **`1`** | Left Punch — fast jab (`10f`) | `U` | `Numpad 7` | `X` / `Square` |
@@ -68,6 +72,7 @@ Movement defaults: P1 = `WASD`, P2 = arrow keys.
 **Graybox attack buttons (current build, see [combat.md](docs/systems/combat.md)):** `1` = High jab (left hand), `2` = Mid (right hand), `3` = Low (left foot), `4` = Absolute (right foot) (very slow, unblockable, evadable). P1 `U I J K`, P2 numpad `7 8 4 5`. Block by holding `b` (stands: stops High/Mid) or `d/b` (crouch: stops Low). Hit/blockstun and pushback are live (no health, damage or KO yet: blocking only); a HIT / BLOCKED / WHIFF flash shows at the top, `F1` shows hit/hurt volumes.
 
 ### Universal moveset template
+
 - **Standing:** `1` (jab), `1,2,4` (BnB string), `4` (CH launcher), `1+2` (power crush/armor), `3+4` (signature/stance)
 - **Command:** `d/f+1` (mid check), `d/f+2` (primary launcher), `f+4` (homing anti-step), `u/f+4` (low-crush hopkick), `d/b+4` (low poke)
 - **Crouch / rising:** `FC+1` (crouch jab), `FC+d/f+4` (low sweep), `ws+2` (rising launcher), `ws+4` (safe rising punish)
@@ -76,6 +81,7 @@ Movement defaults: P1 = `WASD`, P2 = arrow keys.
 ---
 
 ## Tech stack
+
 Decisions and pins: [ADR 0004](docs/decisions/0004-rendering-sokol-3d.md), [docs/setup.md](docs/setup.md).
 
 | Layer | Library | Purpose |
@@ -94,6 +100,7 @@ Decisions and pins: [ADR 0004](docs/decisions/0004-rendering-sokol-3d.md), [docs
 ---
 
 ## Project structure
+
 ```text
 src/                  # game code (code only, no tests)
   main.odin           # sokol_app callbacks, fixed 60 Hz accumulator loop
@@ -113,6 +120,7 @@ third_party/          # downloaded deps (gitignored)
 ---
 
 ## Roadmap
+
 - [x] **Phase 1 — Graybox engine:** Sokol window, 60 Hz fixed loop, humanoid rig, midpoint camera, radial/tangent movement, blocking, knockdown, wakeup and rolls.
 - [x] **Phase 1b — Non-attack movement COMPLETE** ([movement.md](docs/systems/movement.md), ADR 0014 and 0015): back-turned stance, landing recovery, crouch-rise buffer + full crouch, wall slide, crouch-dash chaining, sidewalk ease-out, and smooth, fast, compatible transitions between all movement states (no dead frames; generated matrix in [transitions.md](docs/systems/transitions.md)).
 - [ ] **Phase 2 — Core combat:** (16-frame input buffer, state-pattern FSM and hit/hurt volumes are built) counter-hit, launchers, ImGui frame-data viewer.
@@ -123,6 +131,7 @@ third_party/          # downloaded deps (gitignored)
 ---
 
 ## Build (macOS)
+
 Requires [Odin](https://odin-lang.org/), Xcode command-line tools, Python 3, git, Homebrew.
 
 ```bash
@@ -134,4 +143,5 @@ make test                              # all tests (tests/sim, tests/pace, tests
 ```
 
 ## License
+
 TBD

@@ -8,6 +8,7 @@ model: sonnet
 Review recent changes (`git diff` if a repo, otherwise files named by the caller). Read `docs/architecture.md` and relevant ADRs first.
 
 Check:
+
 - Correctness, bounds, integer overflow, uninitialized/`defer` ordering
 - Memory: every alloc has an owner and a free; arena/temp allocator lifetimes; no dangling slices into dynamic arrays after append
 - Performance in hot loops: allocations, copies of large structs, cache layout
