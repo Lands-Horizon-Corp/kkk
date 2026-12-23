@@ -1,5 +1,9 @@
 # Journal (newest first)
 
+## 2026-12-23 (roadmap saved)
+
+- Saved the user's master checklist (Phases 0-13) as [roadmap.md](roadmap.md) with a built / not built table and six decisions to settle before Phase 2 (health returns or not, hit levels `sl` / `throw`, buffers 8 / 6 vs ours 4 / 6, sidestep 42 f, per-fighter numbers, just-frame matcher). Plan only, no code.
+
 ## 2026-12-23 (markdown lint, knowledge sync)
 
 - Added `.markdownlint-cli2.jsonc`, `make lint` / `make lint-fix` (markdownlint-cli2 via npx): 238 auto-fixes in 35 files plus 8 by hand; the transitions generator now emits valid headings and one trailing newline. Rules turned off on purpose: MD013 line length, MD060 table style, MD033, MD041; hard tabs allowed in code blocks.
