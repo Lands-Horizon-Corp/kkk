@@ -4,59 +4,59 @@
 >
 > Probe: every state is reached through the real `step` (the recipes of the movement audit), the move is started through the real command table, P1 and P2 are probed separately and compared. Flags: LOST PRESS = a press inside the 4 f buffer that never fires, PHANTOM = a move started by a press that was spent or by the wrong row / twice, BLOCKS ATTACK = a free state that never starts a move, CANCELS = a movement key leaves a move before its end, plus DEAD FRAME / FLICKER / STUCK / ASYMMETRY as in the movement matrix.
 
-## Attack-in: every state x every hand-move class
+## Attack-in: every state x every attack class
 
 Cell = the first press step that starts the move with latency 0 (`1` = the step right after entry, i.e. a free state), then `/bK` = the deepest buffer proven (a press up to K steps before that step still starts the move at it; the sim buffer is 4). `!` = a LOST PRESS (a press inside the 4 f buffer that never fires), `?` = PHANTOM / wrong row, `-` = never accepted within 80 steps. P1 and P2 are probed separately and compared (ASYMMETRY). The press is a 2 f tap of the class pad (direction + button) from step 1 on, replacing the state's baseline key.
 
-| State | 1 | 2 | f+2 | f+1 | b+1 | b+2 | d+1 | d/f+1 | d/f+2 | d/b+2 | 3 | 4 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Neutral | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Walk_F | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Walk_B | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Sidestep | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 |
-| Sidewalk | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Dash_F | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 |
-| Run | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Backdash | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 |
-| Crouch | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Pre_Jump | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
-| Jump | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 |
-| Crouch_Block | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Rising | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 |
-| Guard | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Attack | see attack-out | | | | | | | | | | | |
-| Hit_Stun | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 |
-| Block_Stun | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 |
-| Air_Hit | - | - | - | - | - | - | - | - | - | - | - | - |
-| Kd_Bounce | - | - | - | - | - | - | - | - | - | - | - | - |
-| FUFA | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
-| FDFT | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
-| FUFT | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
-| FDFA | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
-| Wake_Stand | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 |
-| Wake_Crouch | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 |
-| Roll_F | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
-| Roll_B | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
-| Side_Roll_L | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
-| Side_Roll_R | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
-| Wake_Backdash | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 |
-| Tech_Roll_L | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
-| Tech_Roll_R | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
-| Quick_Back_Roll | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
-| Wake_Low_Kick | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 |
-| Wake_Mid_Kick | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 |
-| Toe_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
-| Spring_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
-| Crouch_Walk | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Crouch_Dash | 21/b4 | 21/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 21/b4 | 21/b4 |
-| Quick_Stand | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 |
-| Roll_FL | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
-| Roll_FR | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
-| Bt_Neutral | - | - | - | - | - | - | - | - | - | - | - | - |
-| Bt_Walk_Away | - | - | - | - | - | - | - | - | - | - | - | - |
-| Bt_Turn | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 |
-| Bt_Crouch | - | - | - | - | - | - | - | - | - | - | - | - |
-| Landing | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 |
+| State | 1 | 2 | f+2 | f+1 | b+1 | b+2 | d+1 | d/f+1 | d/f+2 | d/b+2 | 3 | 4 | f+3 | f+4 | b+3 | b+4 | d+3 | d+4 | d/f+3 | d/f+4 | d/b+4 | d/b+3 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Neutral | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Walk_F | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Walk_B | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Sidestep | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 |
+| Sidewalk | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Dash_F | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 |
+| Run | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Backdash | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 |
+| Crouch | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Pre_Jump | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
+| Jump | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 |
+| Crouch_Block | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Rising | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 |
+| Guard | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Attack | see attack-out | | | | | | | | | | | | | | | | | | | | | |
+| Hit_Stun | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 |
+| Block_Stun | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 |
+| Air_Hit | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| Kd_Bounce | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| FUFA | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
+| FDFT | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
+| FUFT | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
+| FDFA | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
+| Wake_Stand | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 |
+| Wake_Crouch | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 |
+| Roll_F | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
+| Roll_B | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
+| Side_Roll_L | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
+| Side_Roll_R | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
+| Wake_Backdash | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 |
+| Tech_Roll_L | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
+| Tech_Roll_R | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
+| Quick_Back_Roll | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
+| Wake_Low_Kick | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 |
+| Wake_Mid_Kick | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 |
+| Toe_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
+| Spring_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
+| Crouch_Walk | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Crouch_Dash | 21/b4 | 21/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 21/b4 | 21/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 |
+| Quick_Stand | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 |
+| Roll_FL | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
+| Roll_FR | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
+| Bt_Neutral | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| Bt_Walk_Away | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| Bt_Turn | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 |
+| Bt_Crouch | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - |
+| Landing | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 |
 
 ## Attack-out: every move row
 
@@ -98,7 +98,7 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | b,b | - | Walk_B | Walk_B | - |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
-### 3 Low (41 f)
+### 3 Left high kick (37 f)
 
 | Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
 | --- | --- | --- | --- | --- |
@@ -116,7 +116,7 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | b,b | - | Walk_B | Walk_B | - |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
-### 4 Absolute (72 f)
+### 4 Right roundhouse (39 f)
 
 | Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
 | --- | --- | --- | --- | --- |
@@ -332,6 +332,240 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | b,b | - | Walk_B | Walk_B | - |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
+### 20 d/b+3 Absolute (graybox) (72 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 21 f+3 Left sidekick (44 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 22 f+4 Front thrust kick (42 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 23 d+3 Crouching low kick (44 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 24 d+4 Right sweep (46 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 25 d/b+4 Right low roundhouse (49 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 26 b+3 Left knee (42 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 27 b+4 Spinning sidekick (45 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 28 d/f+3 Left roundhouse (36 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 29 d/f+4 Right spinning axe kick (46 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 30 d+3,3 Left (Mid) (34 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 31 d/f+3,3 Left (High) (32 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 32 f+3~3 Stinger (High) (32 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
 ## Stun-out: Hit_Stun and Block_Stun
 
 ### Hit_Stun (jab, 1.0 m recipe) (26 f)
@@ -413,6 +647,36 @@ The first move is started on step 0; the follow-up button is tapped on step N (s
 | 17..27 | link on the press step | 17..27 |
 | 28..33 | nothing (never starts) | -1..-1 |
 | 34..46 | fresh move row 2 after the move ends | 38..46 |
+
+### 21 f+3 Left sidekick then 32 f+3~3 Stinger (High) (window Tekken frames 16..19, parent 44 f)
+
+| Press steps (button B3 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..10 | nothing (never starts) | -1..-1 |
+| 11..14 | link, buffered to the window | 15..15 |
+| 15..18 | link on the press step | 15..18 |
+| 19..39 | nothing (never starts) | -1..-1 |
+| 40..52 | fresh move row 3 after the move ends | 44..52 |
+
+### 23 d+3 Crouching low kick then 30 d+3,3 Left (Mid) (window Tekken frames 18..30, parent 44 f)
+
+| Press steps (button B3 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..12 | nothing (never starts) | -1..-1 |
+| 13..16 | link, buffered to the window | 17..17 |
+| 17..29 | link on the press step | 17..29 |
+| 30..39 | nothing (never starts) | -1..-1 |
+| 40..52 | fresh move row 3 after the move ends | 44..52 |
+
+### 28 d/f+3 Left roundhouse then 31 d/f+3,3 Left (High) (window Tekken frames 15..26, parent 36 f)
+
+| Press steps (button B3 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..9 | nothing (never starts) | -1..-1 |
+| 10..13 | link, buffered to the window | 14..14 |
+| 14..25 | link on the press step | 14..25 |
+| 26..31 | nothing (never starts) | -1..-1 |
+| 32..44 | fresh move row 3 after the move ends | 36..44 |
 
 ## Attack findings (flags)
 

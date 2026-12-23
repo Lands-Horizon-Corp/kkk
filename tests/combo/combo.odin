@@ -29,6 +29,8 @@ UB :: Input{.Up, .Left}
 N :: Input{}
 P1 :: Input{.B1}
 P2 :: Input{.B2}
+K3 :: Input{.B3}
+K4 :: Input{.B4}
 
 @(private)
 S_IDLE := [?]Seg{{N, 4}}
@@ -94,6 +96,32 @@ S_SDB22 := [?]Seg{{DB | P2, 2}, {N, 14}, {P2, 2}}
 S_K3 := [?]Seg{{Input{.B3}, 2}}
 @(private)
 S_K4 := [?]Seg{{Input{.B4}, 2}}
+@(private)
+S_F3 := [?]Seg{{F | K3, 2}}
+@(private)
+S_F4 := [?]Seg{{F | K4, 2}}
+@(private)
+S_D3 := [?]Seg{{D | K3, 2}}
+@(private)
+S_D4 := [?]Seg{{D | K4, 2}}
+@(private)
+S_DB4 := [?]Seg{{DB | K4, 2}}
+@(private)
+S_B3 := [?]Seg{{B | K3, 2}}
+@(private)
+S_B4 := [?]Seg{{B | K4, 2}}
+@(private)
+S_DF3 := [?]Seg{{DF | K3, 2}}
+@(private)
+S_DF4 := [?]Seg{{DF | K4, 2}}
+@(private)
+S_ABS := [?]Seg{{DB | K3, 2}} // d/b+3: the graybox Absolute (the only knockdown, ADR 0023)
+@(private)
+S_SD33 := [?]Seg{{D | K3, 2}, {N, 16}, {K3, 2}} // d+3,3
+@(private)
+S_SDF33 := [?]Seg{{DF | K3, 2}, {N, 13}, {K3, 2}} // d/f+3,3
+@(private)
+S_SF33 := [?]Seg{{F | K3, 2}, {N, 13}, {K3, 2}} // f+3~3 (narrow link window)
 
 FAMILIES := [?]Family {
 	{"idle", S_IDLE[:], false},
@@ -128,6 +156,20 @@ FAMILIES := [?]Family {
 	{"d/b+2,2", S_SDB22[:], true},
 	{"3", S_K3[:], true},
 	{"4", S_K4[:], true},
+	// Phase 2 leg moves (appended: DEFENCES indices above stay valid)
+	{"f+3", S_F3[:], true},
+	{"f+4", S_F4[:], true},
+	{"d+3", S_D3[:], true},
+	{"d+4", S_D4[:], true},
+	{"d/b+4", S_DB4[:], true},
+	{"b+3", S_B3[:], true},
+	{"b+4", S_B4[:], true},
+	{"d/f+3", S_DF3[:], true},
+	{"d/f+4", S_DF4[:], true},
+	{"d/b+3 (Absolute)", S_ABS[:], true},
+	{"d+3,3", S_SD33[:], true},
+	{"d/f+3,3", S_SDF33[:], true},
+	{"f+3~3", S_SF33[:], true},
 }
 
 FAMILY_COUNT :: len(FAMILIES)

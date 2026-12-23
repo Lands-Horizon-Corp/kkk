@@ -13,7 +13,8 @@
       "Not included: the 44 combo routes (Combos section) and the page's button-grid images. Re-fetch on request.",
       "Rows in 'heat' that repeated 'attacks' rows on the page (Median Line Destruction, Tanden Nidan-uchi, Right Spinning Axe Kick, Demon's Paw, Brimstone Bite) are not duplicated here.",
       "Checklist fields: implemented, tested (false until a move with that input exists in our sim and has a p<N> test); phase_guess is a heuristic mapping to docs/roadmap.md phases, not a decision.",
-      "Phase 1 (2026-12-23, ADR 0019): rows with implemented / tested true have a move of ours (`ours` = its name and row in sim.ATTACKS) AND our startup and block / hit advantage equal this row (checked by make framedata and the p1 tests); our active / recovery split is our own. Rows whose input we built but whose numbers differ stay false (df+2: ours is i15, this row i16~17; f+2 and d+1 have no matching row, our d+1 is not the throw special)."
+      "Phase 1 (2026-12-23, ADR 0019): rows with implemented / tested true have a move of ours (`ours` = its name and row in sim.ATTACKS) AND our startup and block / hit advantage equal this row (checked by make framedata and the p1 tests); our active / recovery split is our own. Rows whose input we built but whose numbers differ stay false (df+2: ours is i15, this row i16~17; f+2 and d+1 have no matching row, our d+1 is not the throw special).",
+      "Phase 2 (2026-12-23, ADR 0023): leg singles 3, 4, f+3, f+4, d+3, d+4, d/b+4 (db+4), b+3, d/f+3 (df+3), d/f+4 (df+4) and the f+3 string (built as the narrow-window link f+3~3 from the reference f+3,3 numbers) have implemented / tested true with `ours`; b+4 stays false (our hit advantage is +5, the reference +15a is a launch). d+3,3 and d/f+3,3 are placeholders of ours (the reference has d+3,4 and df+3~3 only), so no reference row is marked for them."
     ],
     "phase_guess_rules": "throws 9; heat/rage/ki 13; ZEN stance 7; crouch dash 6; parry 8; ws/FC/run/jump/stance-entry/tilde 6; chords 1+2 and 3+4 = 4; punches only 1; kicks only 2; mixed 3",
     "move_count": 129
@@ -385,8 +386,9 @@
           "on_block": "-7",
           "on_hit": "+4",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "3 Left high kick (row 3)"
         },
         {
           "name": "Left High Kick > Follow-up Punch",
@@ -447,8 +449,9 @@
           "on_hit": "+10g CH +13c",
           "on_ch": "+13c",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "4 Right roundhouse (row 4, Homing: tracks the attacker's left until frame 15)"
         },
         {
           "name": "Spinning Flare Kick",
@@ -505,8 +508,9 @@
           "on_block": "-16",
           "on_hit": "-5",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "21 f+3 Left sidekick (row 21)"
         },
         {
           "name": "Tanden Nidan-uchi",
@@ -545,8 +549,9 @@
           "on_block": "-8",
           "on_hit": "+8",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "32 f+3~3 Stinger (row 32, link of row 21: narrow window f16..f19 = the slide input)"
         },
         {
           "name": "Front Thrust Kick",
@@ -564,8 +569,9 @@
           "on_hit": "+4 CH +42a",
           "on_ch": "+42a",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "22 f+4 Front thrust kick (row 22; the CH launch +42a is Phase 10, flag Launches_On_CH only)"
         },
         {
           "name": "Double Chamber Punch",
@@ -701,8 +707,9 @@
           "on_block": "-8",
           "on_hit": "+3",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "28 d/f+3 Left roundhouse (row 28, Forced_Crouch)"
         },
         {
           "name": "Brazilian Kick",
@@ -737,8 +744,9 @@
           "on_block": "+0",
           "on_hit": "+8c",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "29 d/f+4 Right spinning axe kick (row 29, Forced_Crouch, the +8c)"
         },
         {
           "name": "Corpse Thrust > Black Wing Flash",
@@ -794,8 +802,9 @@
           "on_block": "-14",
           "on_hit": "-3",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "23 d+3 Crouching low kick (row 23, High_Crush f4..f18, placeholder window)"
         },
         {
           "name": "Low Kick > Knee Blast",
@@ -874,8 +883,9 @@
           "on_block": "-12",
           "on_hit": "-1",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "24 d+4 Right sweep (row 24, High_Crush f4..f19, placeholder window)"
         },
         {
           "name": "Double Lift Kick",
@@ -1031,8 +1041,9 @@
           "on_hit": "+3 CH +13g",
           "on_ch": "+13g",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "25 d/b+4 Right low roundhouse (row 25)"
         },
         {
           "name": "Power Stance",
@@ -1146,8 +1157,9 @@
           "on_block": "-6",
           "on_hit": "+5",
           "phase_guess": 2,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "26 b+3 Left knee (row 26, Crumple_On_CH flag only)"
         },
         {
           "name": "Left Knee > Right Thrust",
@@ -1185,7 +1197,8 @@
           "on_hit": "+15a",
           "phase_guess": 2,
           "implemented": false,
-          "tested": false
+          "tested": false,
+          "ours_note": "27 b+4 Spinning sidekick (row 27) is built with our own hit advantage +5: the reference +15a is a launch (Phase 10), so implemented stays false"
         },
         {
           "name": "Suigetsu Strike",

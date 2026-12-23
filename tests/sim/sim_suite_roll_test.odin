@@ -371,7 +371,7 @@ test_roll_happy_a_hit_interrupts_the_second_roll :: proc(t: ^testing.T) {
 			dir := vec2_normalize(vec2_sub(o.pos, f.pos))
 			o.pos = vec2_add(f.pos, vec2_scale(dir, FIXED_ONE * 95 / 100))
 			o.face = vec2_neg(dir)
-			inject_attack(o, 3)
+			inject_attack(o, ROW_LOW)
 			step(&s, {})
 			w := wk_label(idx, FUFA, fmt.tprintf("%v (roll 2) hit by a Low", st))
 			testing.expectf(t, f.state == .Hit_Stun, "%s: state %v", w, f.state)

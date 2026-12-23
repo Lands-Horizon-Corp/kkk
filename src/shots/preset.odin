@@ -54,6 +54,23 @@ PRESETS := [?]Preset {
 	{name = "seq_hit_exit_walkf", p1 = "20 f", p2 = "4 1;5 n", every = 4, count = 20, dist = 1.0, volumes = true, note = "hit by a jab, hold forward: Hit_Stun ends in Walk_F"},
 	{name = "seq_attack_backdash", p1 = "4 1;5 n;32 b;33 n;34 b;35 n", every = 3, count = 20, dist = 2.5, volumes = true, note = "jab, then b,b the moment the move is over: backdash"},
 	{name = "seq_hit_interrupts_attack", p1 = "4 d/b+2;5 n", p2 = "8 1;9 n", every = 2, count = 20, dist = 1.0, volumes = true, note = "a slow d/b+2 is interrupted by the faster jab (counter-hit)"},
+	// ---- ADR 0023: Phase 2 leg moves (P2 stands 1.3 m away, volumes drawn) ----
+	{name = "p2_3", p1 = "4 3;5 n", every = 2, count = 14, dist = 1.3, volumes = true, note = "3 left high kick (i14 High)"},
+	{name = "p2_4", p1 = "4 4;5 n", every = 2, count = 14, dist = 1.3, volumes = true, note = "4 right roundhouse (i13 High, Homing)"},
+	{name = "p2_f3", p1 = "4 f+3;5 n", every = 2, count = 14, dist = 1.3, volumes = true, note = "f+3 left sidekick (i14 Mid)"},
+	{name = "p2_f4", p1 = "4 f+4;5 n", every = 2, count = 14, dist = 1.3, volumes = true, note = "f+4 front thrust kick (i16 Mid)"},
+	{name = "p2_d3", p1 = "4 d+3;5 n", every = 3, count = 16, dist = 1.3, volumes = true, note = "d+3 crouching low kick (i15 Low, high crush)"},
+	{name = "p2_d4", p1 = "4 d+4;5 n", every = 3, count = 16, dist = 1.3, volumes = true, note = "d+4 right sweep (i16 Low, high crush)"},
+	{name = "p2_db4", p1 = "4 d/b+4;5 n", every = 3, count = 16, dist = 1.3, volumes = true, note = "d/b+4 right low roundhouse (i20 Low)"},
+	{name = "p2_b3", p1 = "4 b+3;5 n", every = 3, count = 14, dist = 1.3, volumes = true, note = "b+3 left knee (i16 Mid)"},
+	{name = "p2_b4", p1 = "4 b+4;5 n", every = 3, count = 14, dist = 1.3, volumes = true, note = "b+4 spinning sidekick (i17 Mid)"},
+	{name = "p2_df3", p1 = "4 d/f+3;5 n", every = 2, count = 14, dist = 1.3, volumes = true, note = "d/f+3 left roundhouse (i12 Mid, forced crouch on hit)"},
+	{name = "p2_df4", p1 = "4 d/f+4;5 n", every = 3, count = 16, dist = 1.3, volumes = true, note = "d/f+4 right spinning axe kick (i20 Mid, forced crouch on hit)"},
+	{name = "p2_abs", p1 = "4 d/b+3;5 n", every = 6, count = 14, dist = 1.3, volumes = true, note = "d/b+3 graybox Absolute (knockdown)"},
+	{name = "p2_string_d33", p1 = "4 d+3;5 n;22 3;23 n", every = 3, count = 20, dist = 1.3, volumes = true, note = "d+3,3 (Low, Mid)"},
+	{name = "p2_string_df33", p1 = "4 d/f+3;5 n;18 3;19 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "d/f+3,3 (Mid, High; the High is ducked on hit by the forced crouch)"},
+	{name = "p2_string_f33", p1 = "4 f+3;5 n;18 3;19 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "f+3~3 (the slide input: narrow window)"},
+	{name = "p2_df3_block", p1 = "4 d/f+3;5 n", p2 = "0 b", every = 3, count = 12, dist = 1.2, volumes = true, note = "d/f+3 against a stand guard"},
 }
 
 

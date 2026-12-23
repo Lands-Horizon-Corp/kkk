@@ -632,7 +632,7 @@ test_wake_sad_no_tech_when_the_row_forbids_it :: proc(t: ^testing.T) {
 test_wake_happy_real_absolute_can_be_teched :: proc(t: ^testing.T) {
 	s: Game_State
 	duel_init(&s)
-	inject_attack(&s.fighters[0], 4)
+	inject_attack(&s.fighters[0], ROW_ABS)
 	step(&s, {{}, {}})
 	testing.expect_value(t, s.fighters[1].state, Fighter_State.Air_Hit)
 	testing.expect(t, kd_can_tech(&s.fighters[1]), "Absolute must be techable")
@@ -670,7 +670,7 @@ test_wake_happy_rolls_pass_high_and_mid_but_not_low_and_absolute :: proc(t: ^tes
 				w := want[int(attack_row(atk).level)]
 				testing.expectf(t, k == w, "%v frame %d vs atk %d: %v want %v", st, frame, atk, k, w)
 				if w == .Hit { // a hit that reaches a roller interrupts it (not a lockout)
-					expect: Fighter_State = atk == 4 ? .Air_Hit : .Hit_Stun
+					expect: Fighter_State = atk == ROW_ABS ? .Air_Hit : .Hit_Stun
 					testing.expectf(t, after == expect, "%v vs atk %d: reacted with %v", st, atk, after)
 				} else {
 					testing.expectf(t, after == st, "%v vs atk %d: left the roll (%v)", st, atk, after)
@@ -690,7 +690,7 @@ test_wake_happy_tech_rolls_are_invulnerable_for_their_first_8_frames :: proc(t: 
 				if frame < TECH_INVULN_FRAMES {
 					want = .Whiff // everything passes through
 				} else {
-					want = (atk == 3 || atk == 4) ? .Hit : .Whiff // then: the grounded 0.3 m volume
+					want = (atk == ROW_LOW || atk == ROW_ABS) ? .Hit : .Whiff // then: the grounded 0.3 m volume
 				}
 				testing.expectf(t, k == want, "%v frame %d vs atk %d: %v want %v", st, frame, atk, k, want)
 			}
@@ -1039,7 +1039,7 @@ test_wake_happy_hit_interrupts_wake_backdash_and_wake_kicks :: proc(t: ^testing.
 		enter_state(d, st)
 		d.kd_orient = i32(Fighter_State.FUFA)
 		d.kd_stay = GROUNDED_MAX_FRAMES
-		inject_attack(&s.fighters[0], 3) // the low (a Mid / High passes over the low startup volume)
+		inject_attack(&s.fighters[0], ROW_LOW) // the low (a Mid / High passes over the low startup volume)
 		step(&s, {{}, {}})
 		testing.expectf(t, d.state == .Hit_Stun, "%v was not interrupted: %v", st, d.state)
 		testing.expect_value(t, d.atk, 0)
@@ -1115,7 +1115,7 @@ test_wake_poison_wake_attack_rows_are_forced_by_the_state :: proc(t: ^testing.T)
 	// an Attack with a wake row id is meaningless: it ends
 	s: Game_State
 	duel_init(&s)
-	inject_attack(&s.fighters[0], 4)
+	inject_attack(&s.fighters[0], ROW_ABS)
 	s.fighters[0].atk = 7
 	step(&s, {{}, {}})
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Neutral)
@@ -1279,8 +1279,8 @@ wk_fuzz_inputs :: proc(w: ^Wk_Fuzz, r: ^Rng, i: int) -> (in2: [2]Input) {
 			in2[k] = fz_next(&w.fz[k], r)
 		}
 	}
-	if i % 43 == 7 {in2[0] += {.B4}}
-	if i % 59 == 11 {in2[1] += {.B4}}
+	if i % 43 == 7 {in2[0] = ABS_PAD_P1}
+	if i % 59 == 11 {in2[1] = mirror(ABS_PAD_P1)}
 	return
 }
 

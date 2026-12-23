@@ -731,7 +731,7 @@ measure_advantage :: proc(id: i32, def: Input, ch := false) -> (adv: int, kind: 
 		case first == 0 && i == 2:
 			p1 = move_pad(id)
 		}
-		if ch && i == 2 {p2 = {.B4}}
+		if ch && i == 2 {p2 = {.Down, .Right, .B3}} // P2 d/b+3 = the graybox Absolute (row 20, 40 f startup)
 		sim.step(&s, {p1, p2})
 		a, d := &s.fighters[0], &s.fighters[1]
 		in_a := a.state == .Attack
@@ -747,7 +747,7 @@ measure_advantage :: proc(id: i32, def: Input, ch := false) -> (adv: int, kind: 
 
 attack_section :: proc() {
 	out("\n### 10.6 Attack frame data (Move_Def, ADR 0017 / 0019)\n\n")
-	out("Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun after the hit frame minus attacker active + recovery) and `sim` is the same number MEASURED by stepping the real sim (P1 swings at 1.2 m with the defender at the wall; block = back held, Low = d/b; CH = the defender starts its own 40 f Absolute, so the hit lands in its startup; a string link is measured from its own start after the starter, ADR 0019). `damage`, `chip` and `hitstop` are data only (health-free game, hitstop not applied). The Absolute knocks down, so it has no hit advantage. `src` = where the numbers come from (`Jin_TK8` = startup and advantage adopted from the reference list, `Placeholder` = our own, `Graybox` = the pre-Phase-1 test rows).\n\n")
+	out("Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun after the hit frame minus attacker active + recovery) and `sim` is the same number MEASURED by stepping the real sim (P1 swings at 1.2 m with the defender at the wall; block = back held, Low = d/b; CH = the defender starts its own 40 f Absolute (`d/b+3`, row 20), so the hit lands in its startup; a string link is measured from its own start after the starter, ADR 0019). `damage`, `chip` and `hitstop` are data only (health-free game, hitstop not applied). The Absolute knocks down, so it has no hit advantage. `src` = where the numbers come from (`Jin_TK8` = startup and advantage adopted from the reference list, `Placeholder` = our own, `Graybox` = the pre-Phase-1 test rows).\n\n")
 	out("| Row | Input | Level | Startup | Active | Recovery | Total | Blockstun | Hitstun | CH hitstun | adv block | sim block | adv hit | sim hit | adv CH | sim CH | src | Verified |\n")
 	out("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 	fails := 0
@@ -763,17 +763,28 @@ attack_section :: proc() {
 			continue
 		}
 		ab, hb, cb := sim.frame_advantage(m, .Blocked), sim.frame_advantage(m, .Hit), sim.frame_advantage(m, .Hit, true)
+		// A link row of a string whose first hit decides the second: a Low starter is not blocked by the stand guard that blocks the
+		// Mid link (and the crouch guard does not block a Mid), and a forced-crouch hit ducks a High link. Those cells have no measurement.
+		na_block, na_hit := false, false
+		if first := starter_of(id); first != 0 {
+			st := sim.attack_row(first)
+			na_block = st.level == .Low && m.level != .Low
+			na_hit = .Forced_Crouch in st.flags && m.level == .High
+		}
 		sb, kb, okb := measure_advantage(id, block_pose)
 		sh, kh, okh := measure_advantage(id, {})
 		sc, kc, okc := measure_advantage(id, {}, true)
 		verified := "yes"
-		if !okb || kb != .Blocked || sb != int(ab) {verified = "FAIL"}
-		if !okh || kh != .Hit || sh != int(hb) {verified = "FAIL"}
-		if !okc || kc != .Hit || sc != int(cb) {verified = "FAIL"}
+		if !na_block && (!okb || kb != .Blocked || sb != int(ab)) {verified = "FAIL"}
+		if !na_hit && (!okh || kh != .Hit || sh != int(hb)) {verified = "FAIL"}
+		if !na_hit && (!okc || kc != .Hit || sc != int(cb)) {verified = "FAIL"}
 		if verified == "FAIL" {fails += 1}
-		out("| %s | %s | %v | %d | %d | %d | %d | %d | %d | %s | %+d | %+d | %+d | %+d | %+d | %+d | %v | %s |\n", m.name, input, m.level, m.startup, m.active, m.recovery, sim.attack_total(m), m.blockstun, m.hitstun, ch, ab, sb, hb, sh, cb, sc, m.source, verified)
+		sbs := na_block ? "n/a" : fmt.tprintf("%+d", sb)
+		shs := na_hit ? "n/a (ducked)" : fmt.tprintf("%+d", sh)
+		scs := na_hit ? "n/a (ducked)" : fmt.tprintf("%+d", sc)
+		out("| %s | %s | %v | %d | %d | %d | %d | %d | %d | %s | %+d | %s | %+d | %s | %+d | %s | %v | %s |\n", m.name, input, m.level, m.startup, m.active, m.recovery, sim.attack_total(m), m.blockstun, m.hitstun, ch, ab, sbs, hb, shs, cb, scs, m.source, verified)
 	}
-	out("\nAttack rows that did not verify: %d. Hand rows 9..15 are the singles, 16..19 the string links (advantage measured from the link). `d/f+2` declares `Launches_On_CH`: only its `ch_hitstun` applies (juggles are Phase 10). WS+1 / WS+2 (hands out of the crouch rise) are Phase 6, not built.\n", fails)
+	out("\nAttack rows that did not verify: %d. Hand rows 9..15 are the singles, 16..19 the hand string links; rows 21..29 are the Phase 2 leg singles (row 20 is the graybox Absolute `d/b+3`, the only knockdown) and 30..32 the leg string links (advantage measured from the link). `d/f+2` / `f+4` declare `Launches_On_CH` and `b+3` / `b+4` `Crumple_On_CH`: only their `ch_hitstun` applies (juggles are Phase 10). `4` is Homing (tracking tested in `p2`, not part of the advantage). WS+1 / WS+2 / WS+4 (out of the crouch rise) are Phase 6, not built.\n", fails)
 }
 
 // Notation of the input of row `id` (`d/f+2`, `1`).

@@ -342,6 +342,17 @@ PRESSES := [?]Press {
 	{"d/f+2", sim.Input{.Down, .Right, .B2}, 10},
 	{"d+1", sim.Input{.Down, .B1}, 14},
 	{"d/b+2", sim.Input{.Down, .Left, .B2}, 15},
+	// Phase 2 leg moves (ADR 0023); appended so the indices above stay valid
+	{"f+3", sim.Input{.Right, .B3}, 21},
+	{"f+4", sim.Input{.Right, .B4}, 22},
+	{"d+3", sim.Input{.Down, .B3}, 23},
+	{"d+4", sim.Input{.Down, .B4}, 24},
+	{"d/b+4", sim.Input{.Down, .Left, .B4}, 25},
+	{"b+3", sim.Input{.Left, .B3}, 26},
+	{"b+4", sim.Input{.Left, .B4}, 27},
+	{"d/f+3", sim.Input{.Down, .Right, .B3}, 28},
+	{"d/f+4", sim.Input{.Down, .Right, .B4}, 29},
+	{"d/b+3 (Absolute)", sim.Input{.Down, .Left, .B3}, 20},
 }
 
 @(private = "file")
@@ -411,6 +422,9 @@ test_move_strike_tip_hits_the_volume_on_string_links :: proc(t: ^testing.T) {
 		{B2, B1, 17}, // 2,1
 		{sim.Input{.Left, .B2}, B1, 19}, // b+2,1
 		{sim.Input{.Down, .Left, .B2}, B2, 18}, // d/b+2,2
+		{sim.Input{.Down, .B3}, sim.Input{.B3}, 30}, // d+3,3
+		{sim.Input{.Down, .Right, .B3}, sim.Input{.B3}, 31}, // d/f+3,3
+		{sim.Input{.Right, .B3}, sim.Input{.B3}, 32}, // f+3~3
 	}
 	for l in links {
 		row := sim.attack_row(l.link)

@@ -1,5 +1,12 @@
 # Journal (newest first)
 
+## 2026-12-23 (Phase 2 legs; ADR 0023)
+
+- Buttons `3` / `4` built: rows 3, 4 real, ids 20..32 appended (11 singles incl. graybox Absolute at `d/b+3`, 3 leg strings). New data: `track_left/right` (homing), `crush_from/until` (high crush), flags `Crumple_On_CH`, `Forced_Crouch` (stance bits in `block_stance`).
+- Goldens: `GOLDEN_HASH_900` and KBD unchanged; `GOLDEN_COMBAT_HASH` -> 0x899389b7efefa058 (first divergence index 561, P2 `b+3` starts a new row), proof in the constant and ADR 0023.
+- Tests: category `p2` (40), 13 combo families, anim kick poses and 16 `p2_*` presets; `make framedata` 0 FAIL; `make transitions` clean.
+- Next: Phase 3 (per roadmap). Judge the p2 sheets by eye in `build/shots/`; WS+4, CH launch outcomes deferred.
+
 ## 2026-12-23 (Phase 0 + 1 integration with movement; ADR 0022)
 
 - `tools/transitions` now audits attacks (attack-in per state x 12 classes, attack-out per row / phase, stun exits, string links): flags LOST PRESS / PHANTOM / BLOCKS ATTACK added; output split into `docs/systems/transitions-attacks.md`.

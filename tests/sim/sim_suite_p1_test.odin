@@ -12,6 +12,11 @@ import "core:testing"
 P1_SINGLES :: [?]i32{1, 2, 9, 10, 11, 12, 13, 14, 15}
 P1_STARTERS :: [?]i32{1, 2, 15, 12} // first moves of a string; `link_to` of each is the follow-up row 16, 17, 18, 19 in this order
 
+// A Phase 1 row: a hand move or hand string link (rows 1, 2 and 9..19).
+is_hand_row :: proc(id: i32) -> bool {
+	return id == 1 || id == 2 || (id >= 9 && id <= 19)
+}
+
 // What one sim step looked like, per fighter.
 P1_Step :: struct {
 	st:     [2]Fighter_State,
@@ -128,12 +133,10 @@ test_p1_happy_command_table_rows :: proc(t: ^testing.T) {
 		testing.expectf(t, r.button == w.btn && r.dir == w.dir && r.level == w.level && r.source == w.source, "row %d: %v", w.id, r)
 		testing.expectf(t, r.level != .Low && r.level != .Absolute, "row %d: a hand move is High / Mid only", w.id)
 	}
-	// the graybox rows keep their buttons and the Graybox tag; the four wake rows are never a command
-	for id in ([?]i32{3, 4, 5, 6, 7, 8}) {
+	// the four wake rows keep the Graybox tag and are never a command (buttons 3 and 4 are Phase 2 now: see the p2 tests)
+	for id in ([?]i32{5, 6, 7, 8}) {
 		testing.expect_value(t, attack_row(id).source, Move_Source.Graybox)
 	}
-	testing.expect_value(t, attack_row(3).button, Button.B3)
-	testing.expect_value(t, attack_row(4).button, Button.B4)
 }
 
 @(test)
@@ -166,13 +169,13 @@ test_p1_happy_every_command_is_unique_and_links_are_never_commands :: proc(t: ^t
 
 @(test)
 test_p1_happy_direction_priority_table :: proc(t: ^testing.T) {
-	// button x direction -> row (neutral row wherever the button has no move for that direction); buttons 3 and 4 never change
+	// button x direction -> row (neutral row wherever the button has no move for that direction)
 	//             N   f   b   d  d/f d/b
 	want := [4][6]i32{
 		{1, 1, 13, 14, 9, 1}, // button 1: f+1 and d/b+1 do not exist -> the jab
 		{2, 11, 12, 2, 10, 15}, // button 2: d+2 does not exist -> the right jab
-		{3, 3, 3, 3, 3, 3},
-		{4, 4, 4, 4, 4, 4},
+		{3, 21, 26, 23, 28, 20}, // Phase 2 (ADR 0023): 3, f+3, b+3, d+3, d/f+3, the graybox Absolute d/b+3
+		{4, 22, 27, 24, 29, 25},
 	}
 	btns := [4]Button{.B1, .B2, .B3, .B4}
 	for b, bi in btns {
@@ -192,7 +195,7 @@ test_p1_happy_press_picks_the_move_of_the_pad_direction :: proc(t: ^testing.T) {
 	cases := [?]Case {
 		{{.B1}, 1}, {{.Right, .B1}, 1}, {{.Left, .B1}, 13}, {{.Down, .B1}, 14}, {{.Down, .Right, .B1}, 9}, {{.Down, .Left, .B1}, 1},
 		{{.B2}, 2}, {{.Right, .B2}, 11}, {{.Left, .B2}, 12}, {{.Down, .B2}, 2}, {{.Down, .Right, .B2}, 10}, {{.Down, .Left, .B2}, 15},
-		{{.B3}, 3}, {{.Down, .Right, .B3}, 3}, {{.Left, .B3}, 3}, {{.B4}, 4}, {{.Down, .Left, .B4}, 4},
+		{{.B3}, 3}, {{.Down, .Right, .B3}, 28}, {{.Left, .B3}, 26}, {{.B4}, 4}, {{.Down, .Left, .B4}, 25},
 	}
 	for c in cases {
 		s: Game_State
@@ -396,7 +399,7 @@ test_p1_happy_the_whole_matrix_holds_for_every_hand_move_and_both_sides :: proc(
 @(test)
 test_p1_happy_hit_volume_band_reach_and_duration_per_move :: proc(t: ^testing.T) {
 	for r in ATTACKS {
-		if r.id < 9 && r.id > 2 {continue}
+		if !is_hand_row(r.id) {continue}
 		lo, hi := level_band(r.level)
 		testing.expectf(t, r.level == .High ? (lo == BAND_HIGH_LO && hi == BAND_HIGH_HI) : (lo == BAND_MID_LO && hi == BAND_MID_HI), "%s: band", r.name)
 		testing.expectf(t, r.reach >= FIXED_ONE * 9 / 10 && r.reach <= FIXED_ONE * 11 / 10 && r.radius >= FIXED_ONE * 3 / 10 && r.radius <= FIXED_ONE * 45 / 100, "%s: reach %d radius %d out of the hand range", r.name, r.reach, r.radius)
@@ -459,7 +462,7 @@ test_p1_happy_d_f_2_counter_hit_declares_a_launch_but_only_ch_hitstun_applies ::
 	m := attack_row(10)
 	testing.expect(t, .Launches_On_CH in m.flags, "d/f+2 must declare Launches_On_CH")
 	testing.expect_value(t, m.ch_hitstun, i32(36))
-	tr, ok := p1_run("2 P1 d/f+2\n3 P1 n", "2 P2 4\n3 P2 n", 80) // P2 starts the 40 f Absolute
+	tr, ok := p1_run("2 P1 d/f+2\n3 P1 n", "2 P2 d/b+3\n3 P2 n", 80) // P2 starts the 40 f graybox Absolute
 	testing.expect(t, ok)
 	hit_step := 2 + int(m.startup) - 1
 	testing.expect(t, tr.s[hit_step].ch[1], "not a counter-hit")
@@ -637,27 +640,14 @@ test_p1_sad_opposite_cardinals_do_not_select_forward_or_back_moves :: proc(t: ^t
 }
 
 @(test)
-test_p1_sad_buttons_3_and_4_ignore_the_direction :: proc(t: ^testing.T) {
-	for d in Cmd_Dir {
-		pad: Input
-		switch d {
-		case .Neutral:
-		case .F:
-			pad = {.Right}
-		case .B:
-			pad = {.Left}
-		case .D:
-			pad = {.Down}
-		case .DF:
-			pad = {.Down, .Right}
-		case .DB:
-			pad = {.Down, .Left}
-		}
+test_p1_sad_up_never_selects_a_kick_either :: proc(t: ^testing.T) {
+	// u, u/f and u/b have no move on any button (jumping kicks are Phase 6): buttons 3 and 4 give their neutral row
+	for pad in ([?]Input{{.Up}, {.Up, .Right}, {.Up, .Left}}) {
 		for b, i in ([?]Button{.B3, .B4}) {
 			s: Game_State
 			init(&s)
 			step(&s, {pad + {b}, {}})
-			testing.expectf(t, s.fighters[0].state == .Attack && s.fighters[0].atk == i32(3 + i), "%v + %v -> atk %d", d, b, s.fighters[0].atk)
+			testing.expectf(t, s.fighters[0].state == .Attack && s.fighters[0].atk == i32(3 + i), "%v + %v -> atk %d", pad, b, s.fighters[0].atk)
 		}
 	}
 }

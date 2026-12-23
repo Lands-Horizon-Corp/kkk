@@ -1,7 +1,7 @@
 # System: combat (hit levels, blocking, stun, pushback)
 
 - **Package:** `src/sim/combat.odin` (attack table, volumes, hit resolution), `src/sim/states_combat.odin` (Attack / Hit_Stun / Block_Stun state handlers, ADR 0007), hooks in `src/sim/sim.odin` (`step`, `sanitize`) and `src/sim/push.odin` (`realign_facing`), tests in `tests/sim/sim_suite_block_test.odin` (see [tests.md](tests.md)); render in `src/render/render.odin`.
-- **Status:** blocking-only pass built and tested; **Phase 1 built (2026-12-23, [ADR 0019](../decisions/0019-hand-moves.md)): the hand moves on buttons 1 and 2 with directions (nine singles) and four string links; buttons 3 (Low) and 4 (Absolute) are still the graybox rows.** There is **no health, damage or KO** (removed by user decision, 2026-12-22, see the ADR 0006 amendment): the visible outcome of an attack is HIT (hitstun + pushback), BLOCKED (blockstun + pushback) or WHIFF. Model decision: [ADR 0006](../decisions/0006-hit-hurt-and-blocking-model.md). Movement rules: [movement.md](movement.md).
+- **Status:** blocking-only pass built and tested; **Phase 1 built (2026-12-23, [ADR 0019](../decisions/0019-hand-moves.md)): the hand moves on buttons 1 and 2 with directions (nine singles) and four string links; **Phase 2 built (2026-12-23, [ADR 0023](../decisions/0023-leg-moves.md)): the leg moves on buttons 3 and 4 (eleven singles, three leg strings, Homing / High_Crush / Forced_Crouch read by the sim); the old graybox Low (button 3) and Absolute (button 4) rows are gone, the knockdown stays reachable through the graybox Absolute `d/b+3` (row 20).** There is **no health, damage or KO** (removed by user decision, 2026-12-22, see the ADR 0006 amendment): the visible outcome of an attack is HIT (hitstun + pushback), BLOCKED (blockstun + pushback) or WHIFF. Model decision: [ADR 0006](../decisions/0006-hit-hurt-and-blocking-model.md). Movement rules: [movement.md](movement.md).
 - **Not visually verified** (no window screenshots possible from the agent): text flashes and F1 wireframes are compiled and run for 120 frames without leaks, but their look is unchecked.
 
 ## 1. Hit levels and the defence matrix
@@ -47,8 +47,8 @@ Rules behind the table:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Jab | High | 10 | 2 | 15 | 27 | 19 | 26 | +1 | +8 | 0.15 m | 0.95 m | 0.35 m | 1.75 m |
 | 2 | Right jab | High | 10 | 2 | 17 | 29 | 20 | 29 | 0 | +9 | 0.20 m | 1.00 m | 0.35 m | 1.80 m |
-| 3 | Low | Low | 18 | 3 | 20 | 41 | 12 | 26 | -12 | +2 | 0.20 m | 1.00 m | 0.35 m | 1.80 m |
-| 4 | Absolute | Absolute | 40 | 4 | 28 | 72 | n/a (unblockable) | knockdown (`Air_Hit`, see grounded.md) | n/a | knockdown | knockback 0.616 m (replaces pushback) | 1.10 m | 0.45 m | 2.00 m |
+| 3 | Left high kick | High | 14 | 2 | 21 | 37 | 17 | 28 | -7 | +4 | 0.20 m | 1.10 m | 0.35 m | 1.90 m |
+| 4 | Right roundhouse | High | 13 | 2 | 24 | 39 | 18 | 37 | -9 | +10 (CH +13, homing) | 0.25 m | 1.15 m | 0.35 m | 1.95 m |
 | 5 | Wake low kick | Low | 14 | 3 | 22 | 39 | 12 | 24 | -14 | -2 | 0.20 m | 1.00 m | 0.40 m | 1.85 m |
 | 6 | Wake mid kick | Mid | 16 | 3 | 22 | 41 | 14 | 24 | -12 | -2 | 0.30 m | 1.05 m | 0.40 m | 1.90 m |
 | 7 | Toe kick | Low | 10 | 2 | 16 | 28 | 10 | 22 | -9 | +3 | 0.10 m | 0.85 m | 0.35 m | 1.65 m |
@@ -64,18 +64,31 @@ Rules behind the table:
 | 1 (after 2) | 2,1 Left (Mid) | Mid | 5 | 2 | 18 | 25 | 18 | 27 | -3 | +6 | 0.20 m | 1.00 m | 0.40 m | 1.85 m |
 | 2 (after d/b+2) | d/b+2,2 Right (High) | High | 7 | 2 | 24 | 33 | 15 | 20 | -12 | -7 | 0.25 m | 1.00 m | 0.35 m | 1.80 m |
 | 1 (after b+2) | b+2,1 Left (Mid) | Mid | 6 | 2 | 20 | 28 | 14 | 25 | -9 | +2 | 0.20 m | 1.00 m | 0.40 m | 1.85 m |
+| 3 + d/b | d/b+3 Absolute (graybox) | Absolute | 40 | 4 | 28 | 72 | n/a (unblockable) | knockdown (`Air_Hit`, see grounded.md) | n/a | knockdown | knockback 0.616 m (replaces pushback) | 1.10 m | 0.45 m | 2.00 m |
+| 3 + f | f+3 Left sidekick | Mid | 14 | 2 | 28 | 44 | 15 | 26 | -16 | -5 | 0.30 m | 1.15 m | 0.40 m | 2.00 m |
+| 4 + f | f+4 Front thrust kick | Mid | 16 | 2 | 24 | 42 | 19 | 31 | -8 | +4 (launches on CH: Phase 10) | 0.40 m | 1.20 m | 0.40 m | 2.05 m |
+| 3 + d | d+3 Crouching low kick | Low | 15 | 2 | 27 | 44 | 16 | 27 | -14 | -3 (high crush f4..18) | 0.20 m | 1.05 m | 0.40 m | 1.90 m |
+| 4 + d | d+4 Right sweep | Low | 16 | 2 | 28 | 46 | 19 | 30 | -12 | -1 (high crush f4..19) | 0.20 m | 1.10 m | 0.40 m | 1.95 m |
+| 4 + d/b | d/b+4 Right low roundhouse | Low | 20 | 2 | 27 | 49 | 17 | 33 | -13 | +3 (CH +13) | 0.25 m | 1.10 m | 0.40 m | 1.95 m |
+| 3 + b | b+3 Left knee | Mid | 16 | 2 | 24 | 42 | 21 | 32 | -6 | +5 (crumples on CH: Phase 10) | 0.25 m | 1.00 m | 0.40 m | 1.85 m |
+| 4 + b | b+4 Spinning sidekick | Mid | 17 | 2 | 26 | 45 | 22 | 34 | -7 | +5 (ours; reference +15a launch: Phase 10; crumples on CH: Phase 10) | 0.30 m | 1.10 m | 0.40 m | 1.95 m |
+| 3 + d/f | d/f+3 Left roundhouse | Mid | 12 | 2 | 22 | 36 | 17 | 28 | -8 | +3 (forced crouch) | 0.25 m | 1.05 m | 0.40 m | 1.90 m |
+| 4 + d/f | d/f+4 Right spinning axe kick | Mid | 20 | 2 | 24 | 46 | 27 | 35 | 0 | +8 (forced crouch) | 0.20 m | 1.10 m | 0.40 m | 1.95 m |
+| 3 (after d+3) | d+3,3 Left (Mid) | Mid | 8 | 2 | 24 | 34 | 18 | 29 | -9 | +2 | 0.20 m | 1.05 m | 0.40 m | 1.90 m |
+| 3 (after d/f+3) | d/f+3,3 Left (High) | High | 8 | 2 | 22 | 32 | 17 | 29 | -8 | +4 (ducked on hit by the forced crouch) | 0.20 m | 1.05 m | 0.35 m | 1.85 m |
+| 3 (after f+3) | f+3~3 Stinger (High) | High | 8 | 2 | 22 | 32 | 17 | 33 | -8 | +8 | 0.20 m | 1.05 m | 0.35 m | 1.85 m |
 
-Row ids (`id`, also the `atk` value): 1..4 the neutral move of each button, 5..8 the wake attacks below, then in table order 9 `d/f+1`, 10 `d/f+2`, 11 `f+2`, 12 `b+2`, 13 `b+1`, 14 `d+1`, 15 `d/b+2`, 16 `1,2`, 17 `2,1`, 18 `d/b+2,2`, 19 `b+2,1`. The old button-2 Mid is gone (button 2 is the right jab, High); tests that needed "a Mid" use `d/f+1` (row 9).
+Row ids (`id`, also the `atk` value): 1..4 the neutral move of each button, 5..8 the wake attacks below, then in table order 9 `d/f+1`, 10 `d/f+2`, 11 `f+2`, 12 `b+2`, 13 `b+1`, 14 `d+1`, 15 `d/b+2`, 16 `1,2`, 17 `2,1`, 18 `d/b+2,2`, 19 `b+2,1`, then the Phase 2 rows 20 `d/b+3` (graybox Absolute), 21 `f+3`, 22 `f+4`, 23 `d+3`, 24 `d+4`, 25 `d/b+4`, 26 `b+3`, 27 `b+4`, 28 `d/f+3`, 29 `d/f+4`, 30 `d+3,3`, 31 `d/f+3,3`, 32 `f+3~3`. The old button-2 Mid is gone (button 2 is the right jab, High); tests that needed "a Mid" use `d/f+1` (row 9).
 
 Rows 5..8 are the **wakeup attacks** (ADR 0010; **built ahead of schedule**, placeholder frame data, tunable): they have no button, they are started from the grounded states by `WAKE_RULES` (sim.md) and live in their own `Fighter_State` (`Wake_Low_Kick`, `Wake_Mid_Kick`, `Toe_Kick`, `Spring_Kick`; `atk` = 5..8 = `wake_attack_id`). Hit / block / stun / pushback / facing lock / one hit per move go through the same `resolve_combat` as the rows above. `Spring_Kick` also moves 1 m along the radial axis. Last `Attack_Row` field: `can_tech` (true for the Absolute only): the knockdown it causes can be teched in the `Kd_Bounce` window.
 
 ### 2a. `Move_Def` (Phase 0 data layer, ADR 0017)
 
-`Attack_Row` is now an alias of `Move_Def` (same numbers, rows written with named fields). Fields: `id` (1..19), `name`, `level` (the roadmap's `hit_level`), `damage`, `chip_on_block`, `hitstop` (**data only, always 0, never applied: the game stays health-free and has no hitstop**), `startup`, `active`, `recovery`, `blockstun`, `hitstun`, `ch_hitstun` (0 = same as `hitstun`), `cancel_from_frame` (0 = none; Phase 1: the first frame a string follow-up links, section 2c), `pushback`, `reach`, `radius`, `knockdown`, `orient`, `can_tech`, `flags` (`Move_Flags`: `Homing`, `High_Crush`, `Low_Crush`, `Armor`, `Launches_On_CH` declared and unread; `String_Link` read by the command table). Phase 1 added `button`, `dir` (`Cmd_Dir`), `link_to`, `cancel_until_frame` and `source` (`Move_Source`: `Graybox` / `Jin_TK8` / `Placeholder`, the provenance of the numbers; Jin numbers are archetype defaults, retuned per fighter). Not in the struct yet: `left_track_frames`, `right_track_frames` and the `cs` / `js` / `pc` / `parry` windows (Phases 2, 8). The buffers stay `ATTACK_BUFFER_FRAMES` 4 and `CANCEL_BUFFER_FRAMES` 6 with the 16-frame ring (user decision; the roadmap asks 8 f, see roadmap.md decisions).
+`Attack_Row` is now an alias of `Move_Def` (same numbers, rows written with named fields). Fields: `id` (1..32), `name`, `level` (the roadmap's `hit_level`), `damage`, `chip_on_block`, `hitstop` (**data only, always 0, never applied: the game stays health-free and has no hitstop**), `startup`, `active`, `recovery`, `blockstun`, `hitstun`, `ch_hitstun` (0 = same as `hitstun`), `cancel_from_frame` (0 = none; Phase 1: the first frame a string follow-up links, section 2c), `pushback`, `reach`, `radius`, `knockdown`, `orient`, `can_tech`, `flags` (`Move_Flags`; **read by the sim:** `String_Link` (command table), `Homing` (tracking, Phase 2), `High_Crush` (crush window, Phase 2), `Forced_Crouch` (Phase 2); **declared only:** `Low_Crush`, `Armor`, `Launches_On_CH`, `Crumple_On_CH`). Phase 2 added `track_left`, `track_right` (the last frame a Homing move still re-aims at a defender on that side) and `crush_from`, `crush_until` (the frames the attacker's own hurt cylinder is crouch height). Phase 1 added `button`, `dir` (`Cmd_Dir`), `link_to`, `cancel_until_frame` and `source` (`Move_Source`: `Graybox` / `Jin_TK8` / `Placeholder`, the provenance of the numbers; Jin numbers are archetype defaults, retuned per fighter). Not in the struct yet: `left_track_frames`, `right_track_frames` and the `cs` / `js` / `pc` / `parry` windows (Phases 2, 8). The buffers stay `ATTACK_BUFFER_FRAMES` 4 and `CANCEL_BUFFER_FRAMES` 6 with the 16-frame ring (user decision; the roadmap asks 8 f, see roadmap.md decisions).
 
 **Frame advantage** is a pure function of the data: `frame_advantage(move, kind, counter := false)` = `(stun - 1) - (active + recovery)`, `stun` = `blockstun` for `.Blocked`, `hit_stun_length(move, counter)` for `.Hit`; the hit frame is frame 1 of the stun, so the same number as `startup + stun - total - 1`. It is checked against the real sim (first step the attacker is free minus the first step the defender is free) by `test_p0_sync_frame_advantage_matches_the_real_sim` and printed, with the measured value, in section 10.6 of movement.md (`make framedata`, 0 FAIL).
 
-**Counter-hit:** a hit (not a block) that lands while the defender is inside the STARTUP of its own attack (`state_frame + 1 < startup` of its live row, wake attacks included) is a counter-hit. It is decided in the first pass of `resolve_combat` from the same snapshot as everything else, so a same-frame trade (both first active frames on one step) is NOT a counter-hit and stays symmetric. The mark is stored in `Fighter.block_stance` of the defender's `Hit_Stun` (`STANCE_COUNTER_HIT` = 2; `block_stance` was Block_Stun only, so no new field, no layout change, `is_counter_hit(f)` reads it) and ends with the stun. Effect: `hit_stun_length(row, true)` = `ch_hitstun` when it is set, else `hitstun`. `d/f+1` (25 f, +6 on CH) and `d/f+2` (36 f, +11 on CH, flag `Launches_On_CH`: the launch is Phase 10, only the hitstun applies today) have a `ch_hitstun`; every other row has 0, so a counter-hit there only sets the flag.
+**Counter-hit:** a hit (not a block) that lands while the defender is inside the STARTUP of its own attack (`state_frame + 1 < startup` of its live row, wake attacks included) is a counter-hit. It is decided in the first pass of `resolve_combat` from the same snapshot as everything else, so a same-frame trade (both first active frames on one step) is NOT a counter-hit and stays symmetric. The mark is stored in `Fighter.block_stance` of the defender's `Hit_Stun` (`STANCE_COUNTER_HIT` = 2; `block_stance` was Block_Stun only, so no new field, no layout change, `is_counter_hit(f)` reads it) and ends with the stun. Effect: `hit_stun_length(row, true)` = `ch_hitstun` when it is set, else `hitstun`. `d/f+1` (25 f, +6 on CH), `d/f+2` (36 f, +11 on CH, flag `Launches_On_CH`: the launch is Phase 10, only the hitstun applies today), `4` (40 f, +13) and `d/b+4` (43 f, +13) have a `ch_hitstun`; every other row has 0 (`f+4` declares `Launches_On_CH`, `b+3` / `b+4` `Crumple_On_CH`, no CH hitstun invented), so a counter-hit there only sets the flag.
 
 **One hit per move:** `has_hit` is set on the first connect and the resolver skips an attacker with `has_hit = 1`, so the 3 or 4 active frames never hit twice (`test_p0_happy_multi_frame_active_window_hits_once`).
 
@@ -91,14 +104,14 @@ Buttons: sim `Button.B1..B4` = 1..4 (`1` = left punch, `2` = right punch, `3` = 
 
 ### 2c. Hand moves, command table and strings (Phase 1, [ADR 0019](../decisions/0019-hand-moves.md))
 
-**Command table.** `ATTACKS` is also the command table: each row has `button` and `dir` (`Cmd_Dir`: Neutral, F, B, D, DF, DB, relative to the fighter). `move_for_command(button, dir)` returns the row with that button and exactly that direction, else the neutral row of the button (id 1..4). The direction is the canonical pad (ADR 0018: `f+b` and `u+d` are neutral) of the frame of the newest unconsumed press edge inside the 4 f attack buffer, so a direction that arrives after the button does not change the move. `u`, `u/f`, `u/b` and every direction without a move for that button give the neutral move:
+**Command table.** `ATTACKS` is also the command table: each row has `button` and `dir` (`Cmd_Dir`: Neutral, F, B, D, DF, DB, relative to the fighter). `move_for_command(button, dir)` returns the row with that button and exactly that direction, else the neutral row of the button (id 1..4). The direction is the canonical pad (ADR 0018: `f+b` and `u+d` are neutral) of the frame of the newest unconsumed press edge inside the 4 f attack buffer, so a direction that arrives after the button does not change the move. `u`, `u/f`, `u/b` and every direction without a move for that button give the neutral move (every direction has a move on buttons 3 and 4):
 
 | Button | n | f | b | d | d/f | d/b |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `1` Jab | `1` (no f+1) | `b+1` | `d+1` | `d/f+1` | `1` (no d/b+1) |
 | 2 | `2` Right jab | `f+2` | `b+2` | `2` (no d+2) | `d/f+2` | `d/b+2` |
-| 3 | `3` Low | `3` | `3` | `3` | `3` | `3` |
-| 4 | `4` Absolute | `4` | `4` | `4` | `4` | `4` |
+| 3 | `3` High kick | `f+3` | `b+3` | `d+3` | `d/f+3` | `d/b+3` (graybox Absolute) |
+| 4 | `4` Roundhouse | `f+4` | `b+4` | `d+4` | `d/f+4` | `d/b+4` |
 
 Priority (roadmap input priority): the attack rule is still the first ground rule, so a button beats every movement input; among attacks the exact direction beats neutral. Starting states are unchanged (Neutral, Walk_F, Walk_B, Crouch, Crouch_Block, Crouch_Walk), so `d/b+2` from `Crouch_Block`, `d/f+1` from `Crouch_Walk` and `d+1` from `Crouch` all work.
 
@@ -110,10 +123,23 @@ Priority (roadmap input priority): the attack rule is still the first ground rul
 | `2,1` (High, Mid) | `2`: f12 .. f22 (total 29) | `1` | 17 |
 | `d/b+2,2` (Mid, High) | `d/b+2`: f18 .. f28 (total 38) | `2` | 18 |
 | `b+2,1` (Mid, Mid) | `b+2`: f17 .. f29 (total 37) | `1` | 19 |
+| `d+3,3` (Low, Mid) | `d+3`: f18 .. f30 (total 44) | `3` | 30 |
+| `d/f+3,3` (Mid, High) | `d/f+3`: f15 .. f26 (total 36) | `3` | 31 |
+| `f+3~3` (Mid, High) | `f+3`: f16 .. f19 (total 44, the 4 f slide window) | `3` | 32 |
 
 Rules (tests `test_p1_*`): a press of the follow-up button (pressed up to 4 f before the window opens, or at any frame inside it) starts the link row on the first frame of the window it can; the link starts its OWN startup, hit level, active frames, recovery, block / hit stun and pushback, so its advantage is measured from the link (`make framedata` rows 16..19). The window opens only after the starter's active frames (so the starter's one hit is always resolved or whiffed first) and closes before the starter ends. The press is spent when the link starts, so it fires once and a held button does not repeat; the link has its own `has_hit` (one hit per move instance, two hits in a string). **A whiffed starter still links** (a string is a button timing, not a hit confirm); **a blocked starter links** (the defender in blockstun is re-stunned with the link's numbers); a starter interrupted by a hit is gone (no link); a starter that recovered past its window does not link, the late press is an ordinary press (neutral move of that button, never a link row). The defender is not guaranteed to be stunned when the link hits (it is a string, not a combo; frame traps depend on the numbers).
 
-**Not built (documented):** `WS+1` / `WS+2` (hands out of the crouch rise window, Phase 6; `Rising` ignores attack presses), the `d/f+2` counter-hit launch (Phase 10, flag only), string branches / delays (Phase 3), chords `1+2` (Phase 4; a simultaneous `1` and `2` start `1` today), hit levels `sl` and throw (Phases 6 and 9).
+### 2d. Leg moves, homing, crush, forced crouch (Phase 2, [ADR 0023](../decisions/0023-leg-moves.md))
+
+Buttons 3 (left kick) and 4 (right kick) use the same command table as the hands (section 2c): rows 3, 4 and 21..29 are the singles, 30..32 the leg string links, row 20 the graybox Absolute. Numbers are the Jin TK8 archetype defaults where the reference list has a row (`source = Jin_TK8`: startup and block / hit advantage equal the reference, active and recovery are ours), our own otherwise (`Placeholder`: `b+4` hit advantage, `d+3,3`, `d/f+3,3`).
+
+- **Homing (`4`).** Flag `Homing` plus `track_left` = 15 (`track_right` = 0). On every step the hit volume of a Homing move is evaluated, its centre is re-aimed from the attacker at the defender's CURRENT ground position (same reach, same radius, same band) when the defender is on a tracked side and the frame is `<= track_*`. Side = sign of `cross(face, defender - attacker)`: positive = the attacker's LEFT (the rig's `left` axis); a defender straight ahead needs no tracking. It never extends the range (the sphere keeps `reach + radius + 0.45` from the attacker) and never changes the level, so the 4-level matrix is untouched. Honest limit: the attacker's facing is re-aimed at the press and locked, and a sidestep moves about 0.05 m per frame, so no sidestep can leave a 13 f volume today; the effect is tested by direct placement (a defender 0.9 m to the side during the startup) and matters for longer homing moves later (Phase 8 adds the parry / sabaki and per-move tracking tables).
+- **High crush (`d+3`, `d+4`).** Flag `High_Crush` plus the window `crush_from .. crush_until` (frames 4..18 and 4..19, placeholders). Inside it the ATTACKER's hurt cylinder is crouch height (1.0 m, `in_high_crush`), so a High that reaches it whiffs by geometry (it is the existing duck rule), a Mid or Low still connects and interrupts the move. Low crush (jump) and power crush stay Phase 8.
+- **Forced crouch (`d/f+3`, `d/f+4`).** Flag `Forced_Crouch`: a HIT (never a block) leaves the victim in a `Hit_Stun` with bit `STANCE_FORCED_CROUCH` (1) of `block_stance` (bit 2 = `STANCE_COUNTER_HIT`, both can be set, `STANCE_HIT_MAX` 3). While it lasts the victim's hurt cylinder is crouch height and the rig folds into the crouch pose, so a High follow-up whiffs and a Mid hits; the mark ends with the stun (no new field). Consequence for `d/f+3,3` (Mid, High): the High second kick is ducked on hit and only connects on block (a blockstring mixup); `make framedata` prints its hit columns as `n/a (ducked)`.
+- **The graybox Absolute (`d/b+3`, row 20)** is the old button-4 row unchanged (40 f startup, knockdown `FUFT`, techable) so every knockdown test, the kd chaos and the wake tests still prove ADR 0009; it is NOT a Jin move and goes away when Phase 6 / 8 provide real launchers and unblockables. Tests reach it through `ROW_ABS`, `ABS_PAD_P1` and `move_input(20)`; `ROW_LOW` (row 25, `d/b+4`, the slowest low) replaces the old graybox Low in the level-matrix tests.
+- **Strings.** `d+3,3` (Low, Mid: block the low and the mid hits), `d/f+3,3` (Mid, High), `f+3~3` (Mid, High, built as the same link mechanism with a 4 f window = the slide input; a press outside the window is the plain `3`). Rules of 2c apply unchanged (a whiffed starter still links, one hit per move instance, the press is spent).
+
+**Not built (documented):** `WS+1` / `WS+2` / `WS+4` (out of the crouch rise window, Phase 6; `Rising` ignores attack presses), the `d/f+2` / `f+4` counter-hit launches and the `b+3` / `b+4` CH crumple (Phase 10, flags only), string branches / delays (Phase 3), chords `1+2` / `3+4` (Phase 4; a simultaneous `1` and `2` start `1`, `3` and `4` start `3` today), hit levels `sl` and throw (Phases 6 and 9).
 
 ### 2b. Invulnerability and volumes of the wake states (ADR 0010, decisions 5 and 6 of grounded.md)
 
@@ -130,13 +156,13 @@ By geometry wherever possible: `is_low_body` states (rolls incl. the diagonals R
 
 ## 4. Data added to `Fighter` (all 4 bytes)
 
-`atk` (the move row while in Attack: 1..4 or 9..19, the wake row in a wake attack state, else 0), `has_hit` (1 = this move already connected), `stun_len` (frames of the current stun, entry step included), `block_stance` (0 stand / 1 crouch in Block_Stun; 0 / `STANCE_COUNTER_HIT` 2 in Hit_Stun), `push_left` (Fixed), `out_kind` (`Hit_Kind` of this fighter's last attack: 1 hit, 2 blocked, 3 whiff), `out_level`, `out_frame` (`hist_n` when recorded; render flash age). Knockdown adds `kd_orient` and `kd_stay` (see [grounded.md](grounded.md)). `Fighter` = 164 B, `Game_State` = 336 B (see [sim.md](sim.md)). Public API: `ATTACKS`, `Move_Def`, `Move_Flags`, `frame_advantage`, `hit_stun_length`, `is_counter_hit`, `attack_row`, `attack_button`, `attack_total`, `attack_active`, `attack_volume`, `hurt_volume`, `guard_kind`, `guard_blocks`, `Hit_Level`, `Hit_Kind`.
+`atk` (the move row while in Attack: 1..4 or 9..32, the wake row in a wake attack state, else 0), `has_hit` (1 = this move already connected), `stun_len` (frames of the current stun, entry step included), `block_stance` (0 stand / 1 crouch in Block_Stun; Hit_Stun bits: `STANCE_FORCED_CROUCH` 1, `STANCE_COUNTER_HIT` 2), `push_left` (Fixed), `out_kind` (`Hit_Kind` of this fighter's last attack: 1 hit, 2 blocked, 3 whiff), `out_level`, `out_frame` (`hist_n` when recorded; render flash age). Knockdown adds `kd_orient` and `kd_stay` (see [grounded.md](grounded.md)). `Fighter` = 164 B, `Game_State` = 336 B (see [sim.md](sim.md)). Public API: `ATTACKS`, `Move_Def`, `Move_Flags`, `frame_advantage`, `hit_stun_length`, `is_counter_hit`, `is_forced_crouch`, `in_high_crush`, `attack_row`, `attack_button`, `attack_total`, `attack_active`, `attack_volume`, `hurt_volume`, `guard_kind`, `guard_blocks`, `Hit_Level`, `Hit_Kind`.
 
 ## 5. Resolution order (inside `step`)
 
 update fighters (states, attack start, stun expiry) -> displacement (+ pushback) -> pushbox / arena -> **`resolve_combat`** -> `realign_facing`. `resolve_combat` first decides both directions from the same snapshot (`hit_connects` + `guard_kind`), then applies attacker bookkeeping (`has_hit`, `out_*`) for both, then defender reactions for both (stun, pushback). Therefore trades hit both fighters, a defender interrupted mid-attack loses the move, and swapping the players gives the mirrored result. A move that reaches its last frame without connecting records a Whiff (`out_kind = 3`). A move interrupted by a hit records nothing.
 
-## 6. Tests (`tests/sim/sim_suite_block_test.odin`, 42 tests)
+## 6. Tests (`tests/sim/sim_suite_block_test.odin`, 42 tests; Phase 2: `sim_suite_p2_test.odin`, 40 tests, `make test-cat CAT=p2`)
 
 `make test-cat CAT=block` = the 19 `test_block_*` tests; `make test-cat CAT=atk` = all 42 combat tests across categories.
 
@@ -174,19 +200,19 @@ Knockdown loop tests (`tests/sim/sim_suite_kd_test.odin`, 35 tests, `make test-c
 
 ## 8. Play-test checklist (blocking), run `make run`, F1 on for wireframes
 
-Two players at the keyboard (or one controlling both). `1` jab High, `2` right jab High, `d/f+1` (hold d + f, press `1`) Mid, `3` Low, `4` Absolute. Walk into range (< 1.7 m).
+Two players at the keyboard (or one controlling both). `1` jab High, `2` right jab High, `d/f+1` (hold d + f, press `1`) Mid, `d/b+4` (hold d + b, press `4`) Low, `d/b+3` the graybox Absolute (Phase 2 moved them off the plain buttons: `3` / `4` are the high kicks now, see 8d). Walk into range (< 1.7 m).
 
-1. [ ] Defender holds nothing: every button hits. Text "HIT HIGH" shows at the top, the fighter flashes white and is locked (26 / 29 / 26 f for `1` / `2` / `3`, 40 f for `4`) and slides back.
+1. [ ] Defender holds nothing: every button hits. Text "HIT HIGH" shows at the top, the fighter flashes white and is locked (26 / 29 / 33 f for `1` / `2` / `d/b+4`, 40 f for `d/b+3`) and slides back.
 2. [ ] Defender holds **back** (walk away), you press `1`: "BLOCKED HIGH", cyan tint, a small slide back.
 3. [ ] Same with `d/f+1` (Mid): blocked, bigger slide.
-4. [ ] Defender holds back, you press `3` (Low): it HITS.
-5. [ ] Defender holds **d/b**, you press `3`: BLOCKED.
+4. [ ] Defender holds back, you press `d/b+4` (Low): it HITS.
+5. [ ] Defender holds **d/b**, you press `d/b+4`: BLOCKED.
 6. [ ] Defender holds d/b, you press `d/f+1`: it HITS (crouch guard does not stop Mid).
 7. [ ] Defender holds d/b (or plain `d` for 8 f), you press `1` or `2`: WHIFF (the jab passes over; the red volume is above the green one in F1).
-8. [ ] Defender crouches with plain `d`, you press `d/f+1` or `3`: both hit.
-9. [ ] Defender jumps (`u`) and you press `3` while he is up: WHIFF; press `1` or `d/f+1`: hit.
-10. [ ] Press `4`: nothing happens for ~0.7 s (40 f) then a hit (Absolute, 40 f hitstun); a defender holding back or d/b still gets hit.
-11. [ ] Defender sidesteps (`u,u`) right after you press `4`: WHIFF (volume misses sideways). Same with a backdash (`b,b`).
+8. [ ] Defender crouches with plain `d`, you press `d/f+1` or `d/b+4`: both hit.
+9. [ ] Defender jumps (`u`) and you press `d/b+4` while he is up: WHIFF; press `1` or `d/f+1`: hit.
+10. [ ] Press `d/b+3`: nothing happens for ~0.7 s (40 f) then a hit (Absolute, 40 f hitstun); a defender holding back or d/b still gets hit.
+11. [ ] Defender sidesteps (`u,u`) right after you press `d/b+3`: WHIFF (volume misses sideways). Same with a backdash (`b,b`).
 12. [ ] Defender sidesteps right after you press `1`: the jab usually still hits (too fast); note if that feels wrong.
 13. [ ] Trade: both press `1` together: both get the HIT flash and both are stunned.
 14. [ ] You press `d/f+1`, defender presses `1`: the jab lands first, your Mid never comes out.
@@ -204,15 +230,15 @@ Two players at the keyboard (or one controlling both). `1` jab High, `2` right j
 2. [ ] Press `2`: same, but P1 lies face down with the head toward P2.
 3. [ ] Hold Shift and press `2` / `3`: P2 falls, P1 stays.
 4. [ ] Press `1`: both fighters back at the start, trail and transition log cleared.
-5. [ ] Land the real Absolute (`4`, 40 f startup) on P2 standing, crouching (`d`) and in the air (jump): all three launch P2 away; F1 shows `knockdown: Air_Hit -> FUFT`.
-6. [ ] While P2 lies: your `1` and `2` whiff over it (F1: green volume is only 0.3 m tall), your `3` and `4` hit it but nothing happens to it (no second launch).
+5. [ ] Land the real Absolute (`d/b+3`, 40 f startup) on P2 standing, crouching (`d`) and in the air (jump): all three launch P2 away; F1 shows `knockdown: Air_Hit -> FUFT`.
+6. [ ] While P2 lies: your `1` and `2` whiff over it (F1: green volume is only 0.3 m tall), your `d/b+4` and `d/b+3` hit it but nothing happens to it (no second launch).
 7. [ ] While P2 lies, mash every key on P2: nothing responds until the rise ends.
 8. [ ] Walk into the lying fighter: you stop at 0.9 m, nobody jumps or teleports; dash into it: same.
-9. [ ] Blocking (`b`, `d/b`) does not stop the Absolute; a sidestep or backdash right after you press `4` makes it whiff (no launch).
+9. [ ] Blocking (`b`, `d/b`) does not stop the Absolute; a sidestep or backdash right after you press `d/b+3` makes it whiff (no launch).
 
 ### 8c. Hand moves and strings (play-test, `make run`; NOT verified by the agent, no window was available)
 
-Buttons: P1 `U` = 1, `I` = 2 (see main.odin); the direction is read on the frame of the button press. F1 shows the volumes and the stats line (`atk=` is the move row id, 1..19).
+Buttons: P1 `U` = 1, `I` = 2 (see main.odin); the direction is read on the frame of the button press. F1 shows the volumes and the stats line (`atk=` is the move row id, 1..32).
 
 1. [ ] `1` and `2` alone: two quick high punches (left, right). Against `b` held: BLOCKED. Against `d` / `d/b`: WHIFF (ducked).
 2. [ ] `d/f+1` (hold d + f, press 1) and `d/f+2`: slower mid punches (13 / 15 f), they HIT a crouching or d/b defender. `f+2`, `b+2`, `b+1`, `d+1`, `d/b+2` each give a different move (F1 `atk=` 11, 12, 13, 14, 15).
@@ -222,7 +248,20 @@ Buttons: P1 `U` = 1, `I` = 2 (see main.odin); the direction is read on the frame
 6. [ ] Hold `b` after blocking `d/b+2` (-10): the opponent's `1` (10 f) lands on you; after `d/f+2` or `b+1` (-9) you are free in time to block it.
 7. [ ] Counter-hit: hit the opponent with `d/f+1` while he is in the startup of his own move: he stays stunned 2 f longer (CH +6 instead of +4).
 8. [ ] `f` + `b` held together then `2`: the plain right jab (neutral), never `f+2` / `b+2`.
-9. [ ] Buttons `3` and `4` play exactly as before (Low, Absolute) whatever direction is held.
+9. [ ] Buttons `3` and `4` are the leg moves now (8d); the old Low and Absolute are `d/b+4` and `d/b+3`.
+
+### 8d. Leg moves (play-test, `make run`; NOT verified by the agent, no window was available)
+
+Buttons: P1 `J` = 3 (left kick), `K` = 4 (right kick). The direction is read on the press frame, like the hands.
+
+1. [ ] `3` and `4` alone: a high kick (`3`, 14 f) and a roundhouse (`4`, 13 f). Against `d` / `d/b`: WHIFF (ducked). Against `b`: BLOCKED. `3` is -7, `4` is -9 on block: an `1` jab (10 f) punishes both.
+2. [ ] `f+3` (sidekick, 14 f, -16 on block: very punishable), `f+4` (thrust kick, 16 f, long range 2.05 m), `b+3` (knee, 16 f), `b+4` (spinning sidekick, 17 f), `d/f+3` (12 f), `d/f+4` (20 f): F1 `atk=` 21, 22, 26, 27, 28, 29. Mids hit a crouching defender.
+3. [ ] `d+3`, `d+4`, `d/b+4`: slow lows (15 / 16 / 20 f), BLOCKED only by `d/b`, they hit a standing guard. While they start (frames 4..18) the attacker's green cylinder is crouch height: the defender's `1` / `2` (High) pass over you, a `d/f+1` (Mid) still hits.
+4. [ ] `d/f+3` or `d/f+4` on hit: the victim folds into a crouch for the whole hitstun (green cylinder 1.0 m), your next `1` / `2` whiffs over it, a Mid hits.
+5. [ ] `4` against a defender who sidesteps right after you press: still hits (13 f is faster than any sidestep); `4` and `3` behave the same here, the tracking is verified by tests only (direct placement) and will matter for slower homing moves.
+6. [ ] Strings: `d+3` then `3` at frames 18..30 (Low then Mid), `d/f+3` then `3` at 15..26 (Mid then High: on hit the second kick whiffs over the forced crouch, on block it lands), `f+3` then `3` within 4 frames (frames 16..19, the slide input; later it is a plain `3`).
+7. [ ] `d/b+3` is the knockdown (graybox Absolute): 40 f startup, unblockable, launches (8b).
+8. [ ] Look: the kicks reach the red volume (F1), no sliding support foot, the crouch lows keep the body low (the shin lying flat is the crouch pose, as in the idle crouch).
 
 ## 9. Decision log (needs the user's confirmation where marked)
 
@@ -242,6 +281,7 @@ Buttons: P1 `U` = 1, `I` = 2 (see main.odin); the direction is read on the frame
 | 13 | Phase 0 (ADR 0017): counter-hit = hit during the defender's attack startup, flag in `block_stance` of Hit_Stun; `damage` / `chip_on_block` / `hitstop` are data only; buffers stay 4 / 6; stun exit through `recover_free` (held b = Guard; decided 2026-12-23, switch removed) | user decision |
 | 15 | Phase 0 + 1 integration (ADR 0022): Run, Guard and Sidewalk can start attacks; the stance key of an attack command is never spent by a cancel row; no cancel out of Attack (only string links); movement taps during attack / stun recovery are not buffered until Phase 6; goldens `GOLDEN_HASH_900` and `GOLDEN_COMBAT_HASH` moved with a per-frame proof | user decision + **confirm** in play |
 | 14 | Phase 1 (ADR 0019): the move table is the command table (button + direction on the press-edge frame, else the neutral row); strings are link rows with a data window; a whiffed starter still links; `d/f+2` declares `Launches_On_CH` (no launch before Phase 10); numbers are archetype defaults tagged by `source` | user decision (roadmap lock-in) + **confirm** the link windows and the mid-punch rig motion |
+| 16 | Phase 2 (ADR 0023): buttons 3 / 4 are the leg moves (Jin numbers by `source`); the graybox Low and Absolute rows are replaced, the Absolute lives on as `d/b+3` (row 20) so the knockdown stays testable; `Homing` re-aims the volume, `High_Crush` crouches the attacker's cylinder, `Forced_Crouch` is a `block_stance` bit in Hit_Stun; `f+3` is i14 (reference) not the roadmap's i12; goldens: `GOLDEN_COMBAT_HASH` moved with a per-frame proof | user decision (roadmap lock-in) + **confirm** the look and the numbers in play |
 | 12 | Knockdown loop states are lockouts: hits are recorded, no reaction, no juggle; `Air_Hit` = standing volume lifted by `y`, `Kd_Bounce` = 0.3 m, `Wake_Stand` = standing | **confirm** |
 
 ## 10. Backlog

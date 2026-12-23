@@ -1,5 +1,5 @@
 // Dev tooling (not game code): the ATTACK half of the transition audit (ADR 0022). Drives the real sim:
-//  (a) attack-in  : every state x every hand-move input class -> first accepting press step, buffer depth, LOST PRESS / PHANTOM;
+//  (a) attack-in  : every state x every attack input class -> first accepting press step, buffer depth, LOST PRESS / PHANTOM;
 //  (b) attack-out : every move row (and string link row) x phase x movement class -> cancels, end-of-move exit state, buffered taps;
 //  (c) stun-out   : Hit_Stun / Block_Stun exits with every held key;
 //  (d) string link edges: which press step links, buffers, or starts a fresh move.
@@ -30,6 +30,16 @@ ACLASSES := [?]ACls {
 	{"d/b+2", D | B | B2, .B2, .DB},
 	{"3", B3, .B3, .Neutral},
 	{"4", B4, .B4, .Neutral},
+	{"f+3", F | B3, .B3, .F}, // Phase 2 leg moves (ADR 0023)
+	{"f+4", F | B4, .B4, .F},
+	{"b+3", B | B3, .B3, .B},
+	{"b+4", B | B4, .B4, .B},
+	{"d+3", D | B3, .B3, .D},
+	{"d+4", D | B4, .B4, .D},
+	{"d/f+3", D | F | B3, .B3, .DF},
+	{"d/f+4", D | F | B4, .B4, .DF},
+	{"d/b+4", D | B | B4, .B4, .DB},
+	{"d/b+3", D | B | B3, .B3, .DB}, // the graybox Absolute (row 20)
 }
 
 // Number of attack entries of a trace from step `from` (an entry = state Attack at state_frame 0, or a new row), the first one.
@@ -358,7 +368,7 @@ attack_main :: proc(summary: bool) {
 	w :: proc(b: ^strings.Builder, format: string, args: ..any) {
 		fmt.sbprintf(b, format, ..args)
 	}
-	w(&out, "## Attack-in: every state x every hand-move class\n\n")
+	w(&out, "## Attack-in: every state x every attack class\n\n")
 	w(&out, "Cell = the first press step that starts the move with latency 0 (`1` = the step right after entry, i.e. a free state), then `/bK` = the deepest buffer proven (a press up to K steps before that step still starts the move at it; the sim buffer is 4). `!` = a LOST PRESS (a press inside the 4 f buffer that never fires), `?` = PHANTOM / wrong row, `-` = never accepted within 80 steps. P1 and P2 are probed separately and compared (ASYMMETRY). The press is a 2 f tap of the class pad (direction + button) from step 1 on, replacing the state's baseline key.\n\n")
 	hdr := strings.builder_make()
 	w(&hdr, "| State |")

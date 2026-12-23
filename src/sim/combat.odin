@@ -35,9 +35,10 @@ Hit_Kind :: enum i32 {
 	Whiff,
 }
 
-// Declared flags of a move (roadmap Phase 0). Data only for now: none of them is read by the resolver yet
-// (homing = Phase 2 tracking, crushes = Phase 2 / 8, armor = Phase 8, Launches_On_CH = Phase 10 juggles). Declared so the
-// table does not change shape later. `String_Link` IS read: a link row is a string follow-up, never started from a press.
+// Declared flags of a move (roadmap Phase 0). Read today (Phase 2, ADR 0023): `Homing` (tracking windows `track_left` /
+// `track_right`), `High_Crush` (window `crush_from` .. `crush_until`), `Forced_Crouch`, and `String_Link` (a link row is a string
+// follow-up, never started from a press). Declared only: `Low_Crush` and `Armor` (Phase 6 / 8), `Launches_On_CH` and
+// `Crumple_On_CH` (Phase 10 juggles).
 Move_Flag :: enum u8 {
 	Homing,
 	High_Crush,
@@ -45,6 +46,8 @@ Move_Flag :: enum u8 {
 	Armor,
 	Launches_On_CH, // a counter-hit on this move will launch (Phase 10); today only `ch_hitstun` applies
 	String_Link, // follow-up row of a string (`1,2`): reached only through the first move's `link_to`, never from a press
+	Crumple_On_CH, // a counter-hit on this move will crumple the defender (Phase 10); declared, no reader yet
+	Forced_Crouch, // a HIT leaves the defender in a crouching Hit_Stun (hurt cylinder 1.0 m, so Highs whiff); ADR 0023
 }
 
 Move_Flags :: bit_set[Move_Flag;u8]
@@ -99,6 +102,11 @@ Move_Def :: struct {
 	link_to:           i32, // id of the string follow-up row (0 = none); `cancel_from_frame` .. `cancel_until_frame` is its window
 	cancel_until_frame: i32, // last frame (Tekken numbering) a follow-up press still links; after it the press is a fresh move
 	source:            Move_Source,
+	// ---- Phase 2 (ADR 0023): tracking and crush windows (frame numbers, entry step = 1; 0 = none) ----
+	track_left:        i32, // Homing: while n <= this frame the hit volume re-aims at a defender on the attacker's LEFT (cross(face, to_defender) > 0)
+	track_right:       i32, // Homing: same for a defender on the attacker's RIGHT
+	crush_from:        i32, // High_Crush: first frame the attacker's own hurt cylinder is crouch height (highs whiff over it)
+	crush_until:       i32, // High_Crush: last such frame
 }
 
 // Old name, kept so existing code and tests read unchanged.
@@ -115,8 +123,10 @@ ATTACKS :: [?]Move_Def {
 	{id = 1, name = "1 Jab", button = .B1, level = .High, startup = 10, active = 2, recovery = 15, blockstun = 19, hitstun = 26, pushback = FIXED_ONE * 15 / 100, reach = FIXED_ONE * 95 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 16, cancel_from_frame = 12, cancel_until_frame = 20, source = .Jin_TK8},
 	// 2 Right jab: i10, 0 block, +9 hit; string 2,1
 	{id = 2, name = "2 Right jab", button = .B2, level = .High, startup = 10, active = 2, recovery = 17, blockstun = 20, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 17, cancel_from_frame = 12, cancel_until_frame = 22, source = .Jin_TK8},
-	{id = 3, name = "3 Low", button = .B3, level = .Low, startup = 18, active = 3, recovery = 20, blockstun = 12, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
-	{id = 4, name = "4 Absolute", button = .B4, level = .Absolute, startup = 40, active = 4, recovery = 28, blockstun = 0, hitstun = 40, pushback = FIXED_ONE * 50 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 45 / 100, knockdown = true, orient = .FUFT, can_tech = true},
+	// 3 left high kick: i14 High, -7 block, +4 hit (Jin_TK8 "Left High Kick")
+	{id = 3, name = "3 Left high kick", button = .B3, level = .High, startup = 14, active = 2, recovery = 21, blockstun = 17, hitstun = 28, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, source = .Jin_TK8},
+	// 4 right roundhouse: i13 High, -9 / +10 / CH +13 (Jin_TK8), Homing: tracks a defender on the attacker's left until frame 15 (Phase 2 tracking test); the right side is not tracked
+	{id = 4, name = "4 Right roundhouse", button = .B4, level = .High, startup = 13, active = 2, recovery = 24, blockstun = 18, hitstun = 37, ch_hitstun = 40, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 115 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.Homing}, track_left = 15, track_right = 0, source = .Jin_TK8},
 	{id = 5, name = "5 Wake low kick", level = .Low, startup = 14, active = 3, recovery = 22, blockstun = 12, hitstun = 24, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
 	{id = 6, name = "6 Wake mid kick", level = .Mid, startup = 16, active = 3, recovery = 22, blockstun = 14, hitstun = 24, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
 	{id = 7, name = "7 Toe kick", level = .Low, startup = 10, active = 2, recovery = 16, blockstun = 10, hitstun = 22, pushback = FIXED_ONE * 10 / 100, reach = FIXED_ONE * 85 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
@@ -144,6 +154,33 @@ ATTACKS :: [?]Move_Def {
 	{id = 18, name = "18 d/b+2,2 Right (High)", button = .B2, level = .High, startup = 7, active = 2, recovery = 24, blockstun = 15, hitstun = 20, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
 	// 19 b+2,1 (Mid, Mid): -9 / +2
 	{id = 19, name = "19 b+2,1 Left (Mid)", button = .B1, level = .Mid, startup = 6, active = 2, recovery = 20, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	// 20 GRAYBOX Absolute (the old button-4 row, ADR 0009 knockdown tests / goldens): d/b+3, NOT a Jin move; removed when Phase 6 / 8 give real launchers and unblockables
+	{id = 20, name = "20 d/b+3 Absolute (graybox)", button = .B3, dir = .DB, level = .Absolute, startup = 40, active = 4, recovery = 28, blockstun = 0, hitstun = 40, pushback = FIXED_ONE * 50 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 45 / 100, knockdown = true, orient = .FUFT, can_tech = true},
+	// 21 f+3 left sidekick: i14 Mid, -16 / -5 (Jin_TK8); string f+3~3
+	{id = 21, name = "21 f+3 Left sidekick", button = .B3, dir = .F, level = .Mid, startup = 14, active = 2, recovery = 28, blockstun = 15, hitstun = 26, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 115 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, link_to = 32, cancel_from_frame = 16, cancel_until_frame = 19, source = .Jin_TK8},
+	// 22 f+4 front thrust kick: i16 Mid, -8 / +4 (Jin_TK8 i16-17; CH launch +42a is Phase 10, flag only)
+	{id = 22, name = "22 f+4 Front thrust kick", button = .B4, dir = .F, level = .Mid, startup = 16, active = 2, recovery = 24, blockstun = 19, hitstun = 31, pushback = FIXED_ONE * 40 / 100, reach = FIXED_ONE * 120 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Launches_On_CH}, source = .Jin_TK8},
+	// 23 d+3 crouching left low kick: i15 Low, -14 / -3 (Jin_TK8), high crush frames 4..18 (placeholder window); string d+3,3
+	{id = 23, name = "23 d+3 Crouching low kick", button = .B3, dir = .D, level = .Low, startup = 15, active = 2, recovery = 27, blockstun = 16, hitstun = 27, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush}, link_to = 30, cancel_from_frame = 18, cancel_until_frame = 30, crush_from = 4, crush_until = 18, source = .Jin_TK8},
+	// 24 d+4 right sweep: i16 Low, -12 / -1 (Jin_TK8 i16-17), high crush frames 4..19 (placeholder window)
+	{id = 24, name = "24 d+4 Right sweep", button = .B4, dir = .D, level = .Low, startup = 16, active = 2, recovery = 28, blockstun = 19, hitstun = 30, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush}, crush_from = 4, crush_until = 19, source = .Jin_TK8},
+	// 25 d/b+4 right low roundhouse: i20 Low, -13 / +3 / CH +13 (Jin_TK8 i20-21)
+	{id = 25, name = "25 d/b+4 Right low roundhouse", button = .B4, dir = .DB, level = .Low, startup = 20, active = 2, recovery = 27, blockstun = 17, hitstun = 33, ch_hitstun = 43, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Jin_TK8},
+	// 26 b+3 left knee: i16 Mid, -6 / +5 (Jin_TK8); CH crumple is Phase 10, flag only
+	{id = 26, name = "26 b+3 Left knee", button = .B3, dir = .B, level = .Mid, startup = 16, active = 2, recovery = 24, blockstun = 21, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Crumple_On_CH}, source = .Jin_TK8},
+	// 27 b+4 spinning sidekick: i17 Mid, -7 (Jin_TK8 i17-18); hit +5 is ours (reference +15a launches, Phase 10); CH crumple flag only
+	{id = 27, name = "27 b+4 Spinning sidekick", button = .B4, dir = .B, level = .Mid, startup = 17, active = 2, recovery = 26, blockstun = 22, hitstun = 34, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Crumple_On_CH}, source = .Placeholder},
+	// 28 d/f+3 left roundhouse: i12 Mid, -8 / +3 (Jin_TK8), forced crouch on hit (roadmap); string d/f+3,3
+	{id = 28, name = "28 d/f+3 Left roundhouse", button = .B3, dir = .DF, level = .Mid, startup = 12, active = 2, recovery = 22, blockstun = 17, hitstun = 28, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Forced_Crouch}, link_to = 31, cancel_from_frame = 15, cancel_until_frame = 26, source = .Jin_TK8},
+	// 29 d/f+4 right spinning axe kick: i20 Mid, 0 / +8c (Jin_TK8 i20-21), forced crouch on hit
+	{id = 29, name = "29 d/f+4 Right spinning axe kick", button = .B4, dir = .DF, level = .Mid, startup = 20, active = 2, recovery = 24, blockstun = 27, hitstun = 35, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Forced_Crouch}, source = .Jin_TK8},
+	// ---- Phase 2 string links: startup counts from the link step; advantage is measured from the link ----
+	// 30 d+3,3 (Low, Mid): -9 / +2 (placeholder: the reference has d+3,4 only)
+	{id = 30, name = "30 d+3,3 Left (Mid)", button = .B3, level = .Mid, startup = 8, active = 2, recovery = 24, blockstun = 18, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	// 31 d/f+3,3 (Mid, High): -8 / +4 (placeholder: no reference row)
+	{id = 31, name = "31 d/f+3,3 Left (High)", button = .B3, level = .High, startup = 8, active = 2, recovery = 22, blockstun = 17, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	// 32 f+3~3 Stinger (Mid, High): -8 / +8 (Jin_TK8 "Left Sidekick > Stinger"; startup from the link is ours)
+	{id = 32, name = "32 f+3~3 Stinger (High)", button = .B3, level = .High, startup = 8, active = 2, recovery = 22, blockstun = 17, hitstun = 33, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
 }
 WAKE_ATTACK_FIRST :: 5 // attack id of Wake_Low_Kick; ids 5..8 follow the state order
 WAKE_ATTACK_LAST :: 8
@@ -237,12 +274,30 @@ hit_stun_length :: proc "contextless" (m: Move_Def, counter: bool) -> i32 {
 	return (counter && m.ch_hitstun > 0) ? m.ch_hitstun : m.hitstun
 }
 
-// Counter-hit (stored in Fighter.block_stance of a Hit_Stun, which Block_Stun alone uses otherwise).
+// Hit_Stun marks, stored in Fighter.block_stance (Block_Stun alone uses 0 / 1 for stand / crouch block). Two bits: a
+// counter-hit and a forced crouch (Move_Flag.Forced_Crouch, ADR 0023); both may be set.
+STANCE_FORCED_CROUCH :: 1
 STANCE_COUNTER_HIT :: 2
+STANCE_HIT_MAX :: 3 // sanitize bound of a Hit_Stun
 
 // Is this fighter in a counter-hit Hit_Stun?
 is_counter_hit :: proc "contextless" (f: ^Fighter) -> bool {
-	return f.state == .Hit_Stun && f.block_stance == STANCE_COUNTER_HIT
+	return f.state == .Hit_Stun && f.block_stance & STANCE_COUNTER_HIT != 0
+}
+
+// Is this fighter in a Hit_Stun that left it crouching (a hit of a Forced_Crouch move)?
+is_forced_crouch :: proc "contextless" (f: ^Fighter) -> bool {
+	return f.state == .Hit_Stun && f.block_stance & STANCE_FORCED_CROUCH != 0
+}
+
+// Is the attacker inside the high-crush window of its own move (Move_Flag.High_Crush)? Its hurt cylinder is then crouch height,
+// so a High that reaches it whiffs by geometry; a Mid or Low still connects.
+in_high_crush :: proc "contextless" (f: ^Fighter) -> bool {
+	id := live_attack_id(f)
+	if id == 0 {return false}
+	r := attack_row(id)
+	n := f.state_frame + 1
+	return .High_Crush in r.flags && n >= r.crush_from && n <= r.crush_until
 }
 
 // Is the defender inside the STARTUP of its own attack (a hit now is a counter-hit)? Startup = before the first
@@ -295,7 +350,7 @@ attack_volume :: proc "contextless" (f: ^Fighter) -> (c: Vec2, r, y0, y1: Fixed,
 
 @(private)
 is_crouched :: proc "contextless" (f: ^Fighter) -> bool {
-	return f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Bt_Crouch || f.state == .Wake_Crouch || (f.state == .Block_Stun && f.block_stance == 1)
+	return f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Bt_Crouch || f.state == .Wake_Crouch || (f.state == .Block_Stun && f.block_stance == 1) || is_forced_crouch(f) || in_high_crush(f)
 }
 
 // Fighters that are rolling or still low to the ground use the 0.3 m grounded hurt volume: High and Mid pass
@@ -335,10 +390,25 @@ hurt_volume :: proc "contextless" (f: ^Fighter) -> (c: Vec2, r, y0, y1: Fixed) {
 	return f.pos, PUSHBOX_RADIUS, f.y, f.y + h
 }
 
+// Homing (ADR 0023): the hit-volume centre of a Homing move re-aimed at the defender's current ground position (same reach),
+// while the frame is inside the tracking window of the side the defender is on. Straight ahead needs no tracking.
+@(private)
+tracked_centre :: proc "contextless" (a, d: ^Fighter, row: Move_Def, c: Vec2) -> Vec2 {
+	if .Homing not_in row.flags {return c}
+	to := vec2_sub(d.pos, a.pos)
+	side := i64(a.face.x) * i64(to.z) - i64(a.face.z) * i64(to.x) // > 0: defender on the attacker's left
+	n := a.state_frame + 1
+	if (side > 0 && n <= row.track_left) || (side < 0 && n <= row.track_right) {
+		return vec2_add(a.pos, vec2_scale(vec2_normalize(to), row.reach))
+	}
+	return c
+}
+
 @(private)
 hit_connects :: proc "contextless" (a, d: ^Fighter) -> bool {
 	c, hr, y0, y1, ok := attack_volume(a)
 	if !ok || is_invulnerable(d) {return false}
+	c = tracked_centre(a, d, attack_row(live_attack_id(a)), c)
 	dc, dr, dy0, dy1 := hurt_volume(d)
 	if y1 < dy0 || y0 > dy1 {return false} // ducked under / jumped over
 	dx := i64(dc.x) - i64(c.x)
@@ -420,7 +490,9 @@ resolve_combat :: proc "contextless" (s: ^Game_State) {
 		} else if p.row.knockdown { // ground or air: launched away from the attacker (ADR 0009)
 			knock_down(d, s.fighters[i].pos, p.row.orient, GROUNDED_MAX_FRAMES, p.row.can_tech)
 		} else if d.state != .Jump { // an air hit has no reaction: the jump arc continues (juggle is backlog)
-			enter_stun(d, .Hit_Stun, hit_stun_length(p.row, p.ch), p.ch ? STANCE_COUNTER_HIT : 0, p.row.pushback)
+			stance: i32 = p.ch ? STANCE_COUNTER_HIT : 0
+				if .Forced_Crouch in p.row.flags {stance |= STANCE_FORCED_CROUCH}
+				enter_stun(d, .Hit_Stun, hit_stun_length(p.row, p.ch), stance, p.row.pushback)
 		}
 	}
 }
@@ -456,7 +528,7 @@ sanitize_combat :: proc "contextless" (f: ^Fighter) {
 	if (f.state == .Hit_Stun || f.state == .Block_Stun) && f.stun_len == 0 {
 		enter_state(f, .Neutral) // a stun without a length is meaningless
 	}
-	f.block_stance = clamp(f.block_stance, 0, f.state == .Hit_Stun ? STANCE_COUNTER_HIT : 1)
+	f.block_stance = clamp(f.block_stance, 0, f.state == .Hit_Stun ? STANCE_HIT_MAX : 1)
 	if f.state != .Hit_Stun && f.state != .Block_Stun {
 		f.stun_len = 0
 		f.block_stance = 0

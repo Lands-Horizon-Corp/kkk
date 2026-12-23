@@ -23,7 +23,7 @@ kd_put :: proc(f: ^Fighter, st: Fighter_State, orient := Fighter_State.FUFT) {
 // P1 swings the Absolute at P2 (1.2 m apart, P2 idle): returns the state right after the hit step.
 kd_duel_hit :: proc(s: ^Game_State) {
 	duel_init(s)
-	inject_attack(&s.fighters[0], 4)
+	inject_attack(&s.fighters[0], ROW_ABS)
 	step(s, {{}, {}})
 }
 
@@ -128,7 +128,7 @@ test_kd_happy_crouching_defender :: proc(t: ^testing.T) {
 	s: Game_State
 	duel_init(&s)
 	enter_state(&s.fighters[1], .Crouch)
-	inject_attack(&s.fighters[0], 4)
+	inject_attack(&s.fighters[0], ROW_ABS)
 	step(&s, {{}, {.Down}})
 	testing.expect_value(t, s.fighters[1].state, Fighter_State.Air_Hit)
 	tr: Kd_Trace
@@ -146,7 +146,7 @@ test_kd_happy_airborne_defender :: proc(t: ^testing.T) {
 	d.y = FIXED_ONE / 4
 	d.vy = 0
 	d.jump_d = {FIXED_ONE / 50, 0}
-	inject_attack(&s.fighters[0], 4)
+	inject_attack(&s.fighters[0], ROW_ABS)
 	step(&s, {{}, {}})
 	testing.expect_value(t, d.state, Fighter_State.Air_Hit)
 	testing.expect_value(t, d.y, FIXED_ONE / 4) // the arc starts at the current height
@@ -183,12 +183,12 @@ test_kd_happy_states_have_the_documented_constants :: proc(t: ^testing.T) {
 	testing.expect_value(t, GROUNDED_MAX_FRAMES, 60)
 	testing.expect(t, WAKE_STAND_FRAMES >= 14 && WAKE_STAND_FRAMES <= 18)
 	testing.expect_value(t, HURT_GROUND_H, FIXED_ONE * 3 / 10)
-	row := attack_row(4)
+	row := attack_row(ROW_ABS)
 	testing.expect(t, row.knockdown && row.orient == .FUFT, "Absolute knocks down, default FUFT")
 	for r in ATTACKS {
-		testing.expectf(t, (r.id == 4) == r.knockdown, "%s: only the Absolute knocks down", r.name)
+		testing.expectf(t, (r.id == ROW_ABS) == r.knockdown, "%s: only the Absolute knocks down", r.name)
 	}
-	testing.expect(t, is_grounded_state(attack_row(4).orient))
+	testing.expect(t, is_grounded_state(attack_row(ROW_ABS).orient))
 }
 
 // ---- orientation ----
@@ -314,7 +314,7 @@ test_kd_happy_air_hit_and_wake_stand_use_the_standing_volume :: proc(t: ^testing
 			step(&s, {{}, {}})
 			if st == .Air_Hit {
 				// the arc integrates one step first; Low (band to 5 cm) cannot reach a body 20 cm up
-				want: Hit_Kind = atk == 3 ? .None : .Hit
+				want: Hit_Kind = atk == ROW_LOW ? .None : .Hit
 				testing.expect_value(t, Hit_Kind(s.fighters[0].out_kind), want)
 			} else {
 				testing.expect_value(t, Hit_Kind(s.fighters[0].out_kind), Hit_Kind.Hit)
@@ -476,7 +476,7 @@ test_kd_happy_knockdown_at_the_wall :: proc(t: ^testing.T) {
 @(test)
 test_kd_sad_blocking_cannot_stop_the_knockdown :: proc(t: ^testing.T) {
 	for st in ([?]Stance{.Standing_Back, .Crouch_Block, .Guard, .Rising, .Run}) {
-		r := duel_run(4, st)
+		r := duel_run(ROW_ABS, st)
 		testing.expectf(t, r.kind == .Hit && !r.saw_block, "%v: %v", st, r.kind)
 		testing.expectf(t, is_knockdown_state(r.s.fighters[1].state), "%v ended in %v, not in the loop", st, r.s.fighters[1].state)
 	}
@@ -485,14 +485,14 @@ test_kd_sad_blocking_cannot_stop_the_knockdown :: proc(t: ^testing.T) {
 @(test)
 test_kd_sad_evaded_absolute_does_not_knock_down :: proc(t: ^testing.T) {
 	for st in ([?]Stance{.Sidestep, .Backdash}) {
-		r := duel_run(4, st)
+		r := duel_run(ROW_ABS, st)
 		testing.expect_value(t, r.kind, Hit_Kind.Whiff)
 		testing.expectf(t, !is_knockdown_state(r.s.fighters[1].state) && r.s.fighters[1].kd_orient == 0, "%v: %v", st, r.s.fighters[1].state)
 	}
 	// out of range
 	s: Game_State
 	init(&s)
-	inject_attack(&s.fighters[0], 4) // 4 m apart
+	inject_attack(&s.fighters[0], ROW_ABS) // 4 m apart
 	run(&s, {}, {}, 10)
 	testing.expect(t, !is_knockdown_state(s.fighters[1].state))
 }
@@ -515,8 +515,8 @@ test_kd_sad_other_attacks_never_knock_down :: proc(t: ^testing.T) {
 test_kd_happy_one_hit_one_knockdown_and_trade_is_symmetric :: proc(t: ^testing.T) {
 	s: Game_State
 	duel_init(&s)
-	inject_attack(&s.fighters[0], 4)
-	inject_attack(&s.fighters[1], 4)
+	inject_attack(&s.fighters[0], ROW_ABS)
+	inject_attack(&s.fighters[1], ROW_ABS)
 	for i in 0 ..< KD_LOOP_FRAMES + 3 {
 		step(&s, {{}, {}})
 		p1, p2 := &s.fighters[0], &s.fighters[1]
@@ -656,8 +656,8 @@ test_kd_zero_value_state_knockdown :: proc(t: ^testing.T) {
 kd_fuzz_inputs :: proc(fz: ^[2]Fuzzer, r: ^Rng, i: int) -> (in2: [2]Input) {
 	in2 = {fz_next(&fz[0], r), fz_next(&fz[1], r)}
 	// make sure the Absolute actually lands now and then: each side presses it on a different cadence
-	if i % 43 == 7 {in2[0] += {.B4}}
-	if i % 59 == 11 {in2[1] += {.B4}}
+	if i % 43 == 7 {in2[0] = ABS_PAD_P1} // d/b+3 = the graybox Absolute (Phase 2 moved it off button 4)
+	if i % 59 == 11 {in2[1] = mirror(ABS_PAD_P1)}
 	return
 }
 
@@ -726,7 +726,7 @@ test_kd_chaos_mirror_symmetry :: proc(t: ^testing.T) {
 		init(&s)
 		for i in 0 ..< CHAOS_SEG {
 			a := fz_next(&fz, &r)
-			if i % 41 == 9 {a += {.B4}}
+			if i % 41 == 9 {a = ABS_PAD_P1}
 			step(&s, {a, mirror(a)})
 			p1, p2 := &s.fighters[0], &s.fighters[1]
 			same := p2.pos.x == fixed_neg(p1.pos.x) && p2.pos.z == p1.pos.z && p1.state == p2.state && p1.y == p2.y

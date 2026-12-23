@@ -92,7 +92,7 @@ test_wake_quick_integ_is_a_lockout :: proc(t: ^testing.T) {
 	testing.expect(t, is_lockout_state(.Quick_Stand) && is_knockdown_state(.Quick_Stand))
 	for idx in 0 ..< 2 {
 		s := wk_bounce_press(idx, 2, KU)
-		inject_attack(&s.fighters[1 - idx], 3)
+		inject_attack(&s.fighters[1 - idx], ROW_LOW)
 		o := &s.fighters[1 - idx]
 		d := vec2_normalize(vec2_sub(s.fighters[idx].pos, o.pos))
 		o.pos = vec2_sub(s.fighters[idx].pos, vec2_scale(d, FIXED_ONE * 95 / 100))

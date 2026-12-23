@@ -34,6 +34,16 @@ T2_CLASSES := [?]T2_Class {
 	{"d/b+2", {.Down, .Left, .B2}, .B2, .DB},
 	{"3", {.B3}, .B3, .Neutral},
 	{"4", {.B4}, .B4, .Neutral},
+	{"f+3", {.Right, .B3}, .B3, .F},
+	{"f+4", {.Right, .B4}, .B4, .F},
+	{"b+3", {.Left, .B3}, .B3, .B},
+	{"b+4", {.Left, .B4}, .B4, .B},
+	{"d+3", {.Down, .B3}, .B3, .D},
+	{"d+4", {.Down, .B4}, .B4, .D},
+	{"d/f+3", {.Down, .Right, .B3}, .B3, .DF},
+	{"d/f+4", {.Down, .Right, .B4}, .B4, .DF},
+	{"d/b+4", {.Down, .Left, .B4}, .B4, .DB},
+	{"d/b+3", {.Down, .Left, .B3}, .B3, .DB}, // the graybox Absolute
 }
 
 // States with no attack at all by design: airborne reaction, back-turned (Phase 6 kit), the move itself.
@@ -373,7 +383,7 @@ test_trans2_string_link_window_edges_for_every_link :: proc(t: ^testing.T) {
 		}
 		links += 1
 	}
-	testing.expect_value(t, links, 4)
+	testing.expect_value(t, links, 7) // 1,2  2,1  d/b+2,2  b+2,1 (Phase 1)  d+3,3  d/f+3,3  f+3~3 (Phase 2)
 }
 
 // A link row is never started by a press: the follow-up button out of Neutral is the plain neutral move.
@@ -634,8 +644,8 @@ test_trans2_interaction_attacker_x_defender :: proc(t: ^testing.T) {
 			}
 		}
 	}
-	fmt.printfln("[trans2] %d attacker x defender sequences (%d attacker families x %d defences x 3 offsets), each with the roles swapped", runs, 15, len(combo.DEFENCES))
-	testing.expect(t, runs >= 15 * 11 * 3 - 20)
+	fmt.printfln("[trans2] %d attacker x defender sequences (%d attacker families x %d defences x 3 offsets), each with the roles swapped", runs, runs / (len(combo.DEFENCES) * 3), len(combo.DEFENCES))
+	testing.expect(t, runs >= 28 * 11 * 3 - 20)
 }
 
 // A sanity check that the interaction sequences actually reach hits, blocks and knockdowns (otherwise they prove little).

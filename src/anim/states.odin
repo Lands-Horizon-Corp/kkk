@@ -239,8 +239,14 @@ hit_stun_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	n := clamp(f.stun_len, 1, sim.STUN_CAP)
 	d := clamp(1 - f32(sf) / f32(n), 0, 1)
 	s := neutral_spec(sf)
-	s.pelvis = {-0.14 * d, 0, STAND_H - 0.06 * d}
-	s.lean_f = 0.06 - 0.55 * d
+	if sim.is_forced_crouch(f) { // a Forced_Crouch hit (ADR 0023): the victim is folded into the crouch pose, matching the 1.0 m hurt cylinder
+		s = crouch_spec(false)
+		s.pelvis += {-0.22 * d, 0, -0.03 * d}
+		s.lean_f -= 0.60 * d
+	} else {
+		s.pelvis = {-0.14 * d, 0, STAND_H - 0.06 * d}
+		s.lean_f = 0.06 - 0.55 * d
+	}
 	for side in Side {
 		s.foot[side].x -= 0.10 * d
 	}
@@ -325,6 +331,21 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	if row.level == .Mid && (look.limb == .Hand_L || look.limb == .Hand_R) {
 		lunge, drop = max(lunge, 0.38), max(drop, 0.12)
 	}
+	// Kicks (ADR 0023): the look follows the move's level. A High kick leans back and chambers the knee high, a Mid kick
+	// chambers lower, a Low (and the crouch lows d+3 / d+4 / d/b+4) sinks the hip. The step in is at least reach - 0.72 m so
+	// the straight leg (0.9 m) always reaches the hit-volume centre.
+	kick := look.limb == .Foot_L || look.limb == .Foot_R
+	if kick {
+		switch row.level {
+		case .High:
+			look.lean, look.chamber, drop = -0.22, {0.08, 0, 0.55}, 0
+		case .Mid, .Absolute:
+			look.lean, look.chamber, drop = -0.18, {0.10, 0, 0.45}, 0.05
+		case .Low:
+			drop = min(drop, 0.06) // the crouch pose already sinks the hip: a deeper drop put the knee on the floor
+		}
+		lunge = max(lunge, fx(row.reach) - 0.72)
+	}
 
 	// Crouch punches: a down input on the press frame (d+1, d/b+2 = ducking, d/f+1 / d/f+2 = half ducked) starts from the
 	// crouch pose, not the standing one, so the body stays low through the whole move and the strike goes in the lower
@@ -352,6 +373,9 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 
 	lo, hi := sim.level_band(row.level)
 	tip := V3{fx(row.reach), 0, lerp(fx(lo), fx(hi), 0.5 - 0.3 * duck)}
+	if kick && row.level == .High {
+		tip.z = fx(lo) + 0.10 // a high kick lands at the bottom of the band: the hip cannot lift the foot to its middle
+	}
 	switch look.limb {
 	case .Hand_L, .Hand_R:
 		side: Side = look.limb == .Hand_L ? .L : .R
@@ -364,7 +388,7 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 		rest := s.foot[side]
 		chamber := rest + look.chamber
 		s.foot[side] = lerp(lerp(rest, chamber, w), tip, ext)
-		s.planted[side] = w < 0.02 && ext < 0.02
+		s.planted[side] = w < 0.02 && ext < 0.004 // a kick's recovery eases out slowly: the foot counts as planted only once it has settled (ADR 0023)
 	}
 	s.striking[look.limb] = sim.attack_active(f)
 	return s

@@ -35,11 +35,14 @@ test_p0_happy_move_def_rows_are_pinned :: proc(t: ^testing.T) {
 	// id, startup, active, recovery, blockstun, hitstun. Rows 3..8 are the pre-ADR-0017 numbers, unchanged. Rows 1 and 2 became
 	// the Phase 1 jabs (ADR 0019); rows 9..19 are the Phase 1 hand moves and string links.
 	want := [?][6]i32{
-		{1, 10, 2, 15, 19, 26}, {2, 10, 2, 17, 20, 29}, {3, 18, 3, 20, 12, 26}, {4, 40, 4, 28, 0, 40},
+		{1, 10, 2, 15, 19, 26}, {2, 10, 2, 17, 20, 29}, {3, 14, 2, 21, 17, 28}, {4, 13, 2, 24, 18, 37},
 		{5, 14, 3, 22, 12, 24}, {6, 16, 3, 22, 14, 24}, {7, 10, 2, 16, 10, 22}, {8, 14, 3, 11, 14, 26},
 		{9, 13, 2, 16, 16, 23}, {10, 15, 2, 22, 16, 31}, {11, 14, 2, 18, 15, 25}, {12, 15, 2, 20, 12, 23},
 		{13, 12, 2, 17, 11, 22}, {14, 16, 2, 18, 13, 23}, {15, 16, 2, 20, 13, 19}, {16, 4, 2, 17, 17, 26},
-		{17, 5, 2, 18, 18, 27}, {18, 7, 2, 24, 15, 20}, {19, 6, 2, 20, 14, 25},
+		{17, 5, 2, 18, 18, 27}, {18, 7, 2, 24, 15, 20}, {19, 6, 2, 20, 14, 25}, {20, 40, 4, 28, 0, 40},
+		{21, 14, 2, 28, 15, 26}, {22, 16, 2, 24, 19, 31}, {23, 15, 2, 27, 16, 27}, {24, 16, 2, 28, 19, 30},
+		{25, 20, 2, 27, 17, 33}, {26, 16, 2, 24, 21, 32}, {27, 17, 2, 26, 22, 34}, {28, 12, 2, 22, 17, 28},
+		{29, 20, 2, 24, 27, 35}, {30, 8, 2, 24, 18, 29}, {31, 8, 2, 22, 17, 29}, {32, 8, 2, 22, 17, 33},
 	}
 	testing.expect_value(t, len(ATTACKS), len(want))
 	rows := ATTACKS
@@ -54,14 +57,26 @@ test_p0_happy_move_def_rows_are_pinned :: proc(t: ^testing.T) {
 @(test)
 test_p0_happy_data_only_fields_are_inert_and_never_applied :: proc(t: ^testing.T) {
 	// the health-free game: damage / chip / hitstop are data only and stay 0 in every row; ch_hitstun, the link window and
-	// the flags are set ONLY where Phase 1 gave a row one (d/f+1, d/f+2 have a CH hitstun; the four string starters have a link)
+	// the flags are set ONLY where Phases 1 and 2 gave a row one (d/f+1, d/f+2, 4, d/b+4 have a CH hitstun; the string starters have a link; flags per row)
 	for r in ATTACKS {
 		testing.expectf(t, r.damage == 0 && r.chip_on_block == 0 && r.hitstop == 0, "%s: a data-only field is set", r.name)
-		testing.expectf(t, (r.ch_hitstun != 0) == (r.id == 9 || r.id == 10), "%s: ch_hitstun %d", r.name, r.ch_hitstun)
+		testing.expectf(t, (r.ch_hitstun != 0) == (r.id == 4 || r.id == 9 || r.id == 10 || r.id == 25), "%s: ch_hitstun %d", r.name, r.ch_hitstun)
 		testing.expectf(t, (r.cancel_from_frame != 0) == (r.link_to != 0), "%s: link window without a link", r.name)
 		want_flags: Move_Flags
-		if r.id == 10 {want_flags = {.Launches_On_CH}}
-		if r.id >= 16 {want_flags = {.String_Link}}
+		switch r.id {
+		case 4:
+			want_flags = {.Homing}
+		case 10, 22:
+			want_flags = {.Launches_On_CH}
+		case 23, 24:
+			want_flags = {.High_Crush}
+		case 26, 27:
+			want_flags = {.Crumple_On_CH}
+		case 28, 29:
+			want_flags = {.Forced_Crouch}
+		case 16 ..= 19, 30 ..= 32:
+			want_flags = {.String_Link}
+		}
 		testing.expectf(t, r.flags == want_flags, "%s: flags %v", r.name, r.flags)
 	}
 }
@@ -244,7 +259,7 @@ test_p0_sad_no_counter_hit_on_a_block :: proc(t: ^testing.T) {
 @(test)
 test_p0_sad_no_counter_hit_during_recovery :: proc(t: ^testing.T) {
 	// P2 swings the low at step 2 (active 17..19), P1 crouch-blocks it, then jabs while P2 is still recovering.
-	sc, ok := note_make("0 P1 d/b\n30 P1 n\n32 P1 1\n33 P1 n", "2 P2 3\n3 P2 n", 80)
+	sc, ok := note_make("0 P1 d/b\n34 P1 n\n36 P1 1\n37 P1 n", "2 P2 d/b+4\n3 P2 n", 80)
 	testing.expect(t, ok)
 	defer note_free(&sc)
 	s: Game_State
@@ -259,7 +274,7 @@ test_p0_sad_no_counter_hit_during_recovery :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, s.fighters[1].state, Fighter_State.Hit_Stun)
 	testing.expect_value(t, p2_state_at_hit, Fighter_State.Attack)
-	testing.expectf(t, p2_frame_at_hit + 1 > attack_row(3).startup, "P2 was still in startup (frame %d)", p2_frame_at_hit)
+	testing.expectf(t, p2_frame_at_hit + 1 > attack_row(ROW_LOW).startup, "P2 was still in startup (frame %d)", p2_frame_at_hit)
 	testing.expect(t, !is_counter_hit(&s.fighters[1]), "a hit in recovery was flagged CH")
 }
 
@@ -389,7 +404,7 @@ test_p0_happy_level_vs_defence_matrix_in_the_real_sim :: proc(t: ^testing.T) {
 
 @(test)
 test_p0_happy_back_turned_eats_every_blockable_level :: proc(t: ^testing.T) {
-	for btn, i in ([?]Input{{.B1}, {.Down, .Left, .B1}, {.B3}}) { // High jab, Mid d/f+1 (P2 forward = Left), Low
+	for btn, i in ([?]Input{{.B1}, {.Down, .Left, .B1}, {.Down, .Right, .B4}}) { // High jab, Mid d/f+1 (P2 forward = Left), Low d/b+4
 		for crouched in 0 ..< 2 {
 			s := nb_place(180, 1.2) // P2 directly behind P1: P1 is back-turned
 			p1 := crouched == 1 ? Input{.Down} : Input{}
@@ -433,7 +448,7 @@ test_p0_poison_counter_hit_stance_is_clamped :: proc(t: ^testing.T) {
 		s.fighters[1].block_stance = v
 		step(&s, {{}, {}})
 		bs := s.fighters[1].block_stance
-		testing.expectf(t, bs >= 0 && bs <= STANCE_COUNTER_HIT, "Hit_Stun block_stance %d -> %d", v, bs)
+		testing.expectf(t, bs >= 0 && bs <= STANCE_HIT_MAX, "Hit_Stun block_stance %d -> %d", v, bs)
 		// Block_Stun keeps its 0..1 range: a CH value there is clamped to a crouch block
 		enter_stun(&s.fighters[1], .Block_Stun, 10, 0, 0)
 		s.fighters[1].block_stance = v
@@ -534,7 +549,7 @@ test_p0_chaos_counter_hit_state_stays_consistent :: proc(t: ^testing.T) {
 			}
 			for k in 0 ..< 2 {
 				f := &s.fighters[k]
-				if f.block_stance == STANCE_COUNTER_HIT && f.state != .Hit_Stun {
+				if f.block_stance != 0 && f.state != .Hit_Stun && f.state != .Block_Stun {
 					su_fail(t, "CH mark outside Hit_Stun", u64(seed), i, &s)
 					return
 				}
@@ -578,7 +593,7 @@ test_p0_happy_held_back_after_stun_is_guard :: proc(t: ^testing.T) {
 		testing.expectf(t, stun == .Block_Stun, "victim %d: %v", victim, stun)
 		testing.expectf(t, after == .Guard, "victim %d after blockstun: %v want Guard", victim, after)
 		// hit: P2 holds b but stands in Neutral at contact? b guards, so use a High-over-nothing: crouch-hit via Low on a stander
-		after2, stun2, _ := p0_stun_exit(victim, 3, P2_BACK, true) // Low vs standing b = hit
+		after2, stun2, _ := p0_stun_exit(victim, ROW_LOW, P2_BACK, true) // Low vs standing b = hit
 		testing.expectf(t, stun2 == .Hit_Stun, "victim %d: %v", victim, stun2)
 		testing.expectf(t, after2 == .Guard, "victim %d after hitstun: %v want Guard", victim, after2)
 	}
@@ -592,7 +607,7 @@ test_p0_happy_held_down_after_stun_is_crouch_same_step :: proc(t: ^testing.T) {
 		testing.expectf(t, stun == .Hit_Stun, "victim %d: %v", victim, stun)
 		testing.expectf(t, after == .Crouch, "victim %d after hitstun with d: %v want Crouch", victim, after)
 		testing.expect(t, !gap)
-		after2, stun2, _ := p0_stun_exit(victim, 3, P2_DB, true) // Low vs d/b = blocked
+		after2, stun2, _ := p0_stun_exit(victim, ROW_LOW, P2_DB, true) // Low vs d/b = blocked
 		testing.expectf(t, stun2 == .Block_Stun, "victim %d: %v", victim, stun2)
 		testing.expectf(t, after2 == .Crouch_Block, "victim %d after blockstun with d/b: %v want Crouch_Block", victim, after2)
 	}

@@ -55,6 +55,7 @@ GUARD_FRAMES :: sim.GUARD_FRAMES
 Game_State :: sim.Game_State
 Guard_Kind :: sim.Guard_Kind
 HIST_LEN :: sim.HIST_LEN
+BAND_LOW_LO :: sim.BAND_LOW_LO
 HURT_CROUCH_H :: sim.HURT_CROUCH_H
 HURT_GROUND_H :: sim.HURT_GROUND_H
 HURT_STAND_H :: sim.HURT_STAND_H
@@ -129,6 +130,10 @@ WAKE_ATTACK_LAST :: sim.WAKE_ATTACK_LAST
 Move_Flag :: sim.Move_Flag
 Move_Flags :: sim.Move_Flags
 STANCE_COUNTER_HIT :: sim.STANCE_COUNTER_HIT
+STANCE_FORCED_CROUCH :: sim.STANCE_FORCED_CROUCH
+STANCE_HIT_MAX :: sim.STANCE_HIT_MAX
+is_forced_crouch :: sim.is_forced_crouch
+in_high_crush :: sim.in_high_crush
 guard_blocks :: sim.guard_blocks
 attack_row :: sim.attack_row
 attack_total :: sim.attack_total

@@ -569,7 +569,7 @@ test_crouch_integ_crouch_walk_does_not_block_a_low :: proc(t: ^testing.T) {
 			duel_init(&s)
 			d := &s.fighters[idx]
 			enter_state(d, st)
-			inject_attack(&s.fighters[1 - idx], 3) // Low
+			inject_attack(&s.fighters[1 - idx], ROW_LOW) // Low
 			step(&s, {})
 			testing.expectf(t, Hit_Kind(s.fighters[1 - idx].out_kind) == .Hit, "P%d %v vs Low: %v, want Hit", idx + 1, st, Hit_Kind(s.fighters[1 - idx].out_kind))
 			testing.expect_value(t, d.state, Fighter_State.Hit_Stun) // not a lockout: the hit interrupts it
@@ -578,7 +578,7 @@ test_crouch_integ_crouch_walk_does_not_block_a_low :: proc(t: ^testing.T) {
 		s: Game_State
 		duel_init(&s)
 		enter_state(&s.fighters[idx], .Crouch_Block)
-		inject_attack(&s.fighters[1 - idx], 3)
+		inject_attack(&s.fighters[1 - idx], ROW_LOW)
 		in2: [2]Input
 		in2[idx] = idx == 0 ? DB : mirror(DB)
 		step(&s, in2)
