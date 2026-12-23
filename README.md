@@ -139,7 +139,7 @@ python3 scripts/setup_deps.py          # once: fetches and builds pinned deps in
 python3 scripts/build.py run tools/smoke   # expect: "smoke ok"
 python3 scripts/shaders.py             # compile assets/shaders/*.glsl -> .odin
 python3 scripts/build.py run src       # the game
-make test                              # all tests (tests/sim, tests/pace, tests/anim); make help lists the rest
+make test                              # all tests (tests/sim, tests/pace, tests/anim, tests/replay); make lint / lint-fix for markdown; make help lists the rest
 ```
 
 ## License

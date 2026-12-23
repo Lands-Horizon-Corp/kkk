@@ -16,19 +16,19 @@ Don't read whole `src/` to orient yourself. Use the docs, then grep/targeted rea
 ## Layout
 
 - `src/` — Odin packages (one directory = one package). `src/main.odin` is the entry. **Code only: no tests in `src/`.**
-- `tests/` — ALL tests: `tests/sim`, `tests/anim`, `tests/pace` (rule: tests live in /tests, never in src; see `docs/systems/tests.md`). `src/sim/testing.odin` and `src/anim/testing.odin` are the only test-support files in `src/`.
+- `tests/` — ALL tests: `tests/sim`, `tests/anim`, `tests/pace`, `tests/replay` (rule: tests live in /tests, never in src; see `docs/systems/tests.md`). `src/sim/testing.odin` and `src/anim/testing.odin` are the only test-support files in `src/`.
 - `assets/` — art, audio, data files.
 - `docs/` — knowledge base (GDD, architecture, systems, ADRs, journal).
 - `.claude/agents/` — subagents. `.claude/skills/` — project skills.
 
 ## Build / run
 
-Shortcuts: `make help` (setup, check, test, build, run, smoke, shaders, version). Odin is pinned in `.odin-version`; scripts refuse to run on a different version (bypass: `ODIN_SKIP_VERSION_CHECK=1`).
+Shortcuts: `make help` (setup, check, test, build, run, smoke, shaders, version, lint, lint-fix). Odin is pinned in `.odin-version`; scripts refuse to run on a different version (bypass: `ODIN_SKIP_VERSION_CHECK=1`).
 First time per machine: `python3 scripts/setup_deps.py` (macOS/Linux/Windows; see `docs/setup.md`).
 Always build through the wrapper (adds sokol collection + linker flags):
 
 - `python3 scripts/build.py check <dir>` (adds `-vet -strict-style`; add `-no-entry-point` for library pkgs like `src/sim`)
-- `python3 scripts/build.py run <dir>` / `build` / `test <tests/sim|tests/anim|tests/pace>`; `make test`, `make test-cat CAT=<category>`, `make fuzz`; packages are importable as `game:sim` / `game:anim` / `game:pace` (collection `game` = `src/`)
+- `python3 scripts/build.py run <dir>` / `build` / `test <tests/sim|tests/anim|tests/pace|tests/replay>`; `make test`, `make test-cat CAT=<category>`, `make fuzz`; packages are importable as `game:sim` / `game:anim` / `game:pace` / `game:replay` (collection `game` = `src/`)
 - `python3 scripts/shaders.py` compiles `assets/shaders/*.glsl`
 - Sanity check of the whole stack: `python3 scripts/build.py run tools/smoke`
 
@@ -36,6 +36,7 @@ Always build through the wrapper (adds sokol collection + linker flags):
 
 - Follow `.claude/skills/odin-conventions/SKILL.md` for code style.
 - Every structural change → ADR in `docs/decisions/`. Every new/changed system → update its `docs/systems/` page.
+- Markdown must pass `make lint` (auto-fix: `make lint-fix`; config `.markdownlint-cli2.jsonc`).
 - End of each work session: append a dated entry to `docs/journal.md` (what changed, why, next steps).
 - Delegate: use agents (see below) so the main context stays small.
 

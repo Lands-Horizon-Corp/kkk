@@ -1,5 +1,11 @@
 # Journal (newest first)
 
+## 2026-12-23 (markdown lint, knowledge sync)
+
+- Added `.markdownlint-cli2.jsonc`, `make lint` / `make lint-fix` (markdownlint-cli2 via npx): 238 auto-fixes in 35 files plus 8 by hand; the transitions generator now emits valid headings and one trailing newline. Rules turned off on purpose: MD013 line length, MD060 table style, MD033, MD041; hard tabs allowed in code blocks.
+- Synced CLAUDE.md, README, setup.md with `src/replay`, `tests/replay` and the lint targets. Commits: `ce64ab9` (replay, ADR 0016), `7624d92` (lint).
+- Next: user plays F6 / F7 and the new movement; Phase 2 (attacks, move matcher on the replay notation) when the user says go.
+
 ## 2026-12-23 (command pattern)
 
 - User asked for state + command pattern to record movesets. State pattern already existed (ADR 0007). Added `src/replay` (ADR 0016): `Command`/`Recording`/`Player`, Tekken notation parser/formatter, `.kkkrec` text file, F6 record / F7 replay in the game, REC/PLAY HUD line, 17 tests in `tests/replay`. Sim untouched (434 sim tests, golden hashes unchanged).

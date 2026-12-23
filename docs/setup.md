@@ -21,7 +21,7 @@ Odin has no `.nvmrc` equivalent, so `.odin-version` holds the pinned release (`d
 
 ## Make targets
 
-`make help` lists them: `setup check test build run smoke shaders version`. `make run ARGS="-frames=120"` auto-quits after N frames. (No `clean` target: delete `bin/` by hand.)
+`make help` lists them: `setup check test build run smoke shaders version lint lint-fix`. `make run ARGS="-frames=120"` auto-quits after N frames. (No `clean` target: delete `bin/` by hand.)
 
 ## Pinned deps
 
