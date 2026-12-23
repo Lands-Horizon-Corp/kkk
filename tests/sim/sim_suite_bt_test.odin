@@ -189,11 +189,11 @@ test_bt_happy_all_four_states_have_the_documented_hurt_volumes :: proc(t: ^testi
 // when it is not back-turned and holds the right guard.
 @(test)
 test_bt_sad_cannot_guard_every_blockable_level_hits :: proc(t: ^testing.T) {
-	for btn, level in ([?]Button{.B1, .B2, .B3}) {
+	for btn, level in ([?]Input{{.B1}, {.Down, .Left, .B1}, {.B3}}) { // High jab, Mid d/f+1 (P2 forward = Left), Low
 		for crouched in 0 ..< 2 {
 			s := nb_place(180, 1.2) // P2 directly behind P1
 			p1 := crouched == 1 ? Input{.Down} : Input{}
-			nb_step(&s, p1, {btn})
+			nb_step(&s, p1, btn)
 			nb_step(&s, p1, {}, 40)
 			want := (level == 0 && crouched == 1) ? Hit_Kind.Whiff : Hit_Kind.Hit // a High still ducks under a crouch (geometry), it is never "blocked"
 			testing.expectf(t, s.fighters[1].out_kind == i32(want), "level %d crouched %d: out_kind %d", level, crouched, s.fighters[1].out_kind)
@@ -201,7 +201,7 @@ test_bt_sad_cannot_guard_every_blockable_level_hits :: proc(t: ^testing.T) {
 			c := nb_place(0, 1.2)
 			c.fighters[1].face = {fixed_neg(FIXED_ONE), 0}
 			guard := level == 2 ? Input{.Down, .Left} : Input{.Left}
-			nb_step(&c, guard, {btn})
+			nb_step(&c, guard, btn)
 			nb_step(&c, guard, {}, 40)
 			testing.expectf(t, c.fighters[1].out_kind == i32(Hit_Kind.Blocked), "control level %d: out_kind %d", level, c.fighters[1].out_kind)
 		}

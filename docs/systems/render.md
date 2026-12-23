@@ -1,6 +1,6 @@
 # System: render
 
-- **Package:** `src/render` (`render.odin`) draws; `src/anim` (`pose.odin`, `states.odin`, `states_crouch.odin`, `states_wake.odin`; `testing.odin` = test support only) computes the humanoid pose; loop/input wiring in `src/main.odin`; the anim and pace tests are in `tests/anim` and `tests/pace` ([tests.md](tests.md))
+- **Package:** `src/render` (`render.odin`) draws; `src/anim` (`pose.odin`, `blend.odin`, `states.odin`, `states_crouch.odin`, `states_wake.odin`; `testing.odin` = test support only) computes the humanoid pose; loop/input wiring in `src/main.odin`; the anim and pace tests are in `tests/anim` and `tests/pace` ([tests.md](tests.md))
 - **Status:** in progress (graybox, movement slice)
 - **Owner doc updated:** 2026-12-23
 
@@ -71,15 +71,15 @@ Phase 2 additions: per fighter a two-line input strip `P1 buf d=... b=...` = the
 ## Humanoid rig (`src/anim`, ADR 0008)
 
 - `anim.pose_for(f: ^sim.Fighter, who) -> Pose`: world-space (sim axes) joints pelvis, chest, neck, head, shoulders, elbows, hands, hips, knees, feet (L/R) plus `planted[L/R]` (foot in ground contact), `striking[Hand_L/Hand_R/Foot_L/Foot_R]` (= `sim.attack_active`), `phase` (stride phase, cycles) and `gait`. A PURE function of the fighter fields: no clock, no previous pose. `who` only orients the shared sidestep tangent (`face` already points at the opponent).
-- Bones (m): pelvis-chest 0.56, chest-neck 0.12, neck-head 0.14 (head radius 0.11), shoulder offset 0.20 each side, hip offset 0.10 each side, upper arm 0.31, forearm 0.29, thigh 0.45, shin 0.45. Standing: pelvis 0.88 m, head top about 1.8 m (hurt height 1.8); crouch head top about 1.06 m (hurt 1.0). Foot joint (ankle) 0.045 m above the floor when planted.
-- Solver: torso by lean angles, arms / legs by two-bone IK (pole = knee forward, elbow down / out); out-of-reach targets are clamped, bone lengths never change. Tests (`make test`; 29 in `tests/anim` in all, incl. the knockdown, wakeup and crouch-movement poses below) check lengths over 5000 random and all enum states, NaN-free poisoned fields, P1/P2 mirror, alternating feet with the right stride, no planted-foot slide, IK reach, strike tip vs `sim.attack_volume`, purity, one pose per state (the switch in `build_spec` has no `default`, so a new `Fighter_State` is a compile error).
+- Bones (m): pelvis-chest 0.56, chest-neck 0.12, neck-head 0.14 (head radius 0.11), shoulder offset 0.20 each side, hip offset 0.10 each side, upper arm 0.31, forearm 0.29, thigh 0.45, shin 0.45. Standing: pelvis 0.88 m, head top about 1.8 m (hurt height 1.8); crouch head top about 1.11 m (hurt 1.0; 1.18 before ADR 0020). Foot joint (ankle) 0.045 m above the floor when planted.
+- Solver: torso by lean angles, arms / legs by two-bone IK (pole = knee forward, elbow down / out); out-of-reach targets are clamped, bone lengths never change. Tests (`make test`; 46 in `tests/anim` in all, 16 of them the ADR 0020 movement audit `test_move_*`, incl. the knockdown, wakeup and crouch-movement poses below) check lengths over 5000 random and all enum states, NaN-free poisoned fields, P1/P2 mirror, alternating feet with the right stride, no planted-foot slide, IK reach, strike tip vs `sim.attack_volume`, purity, one pose per state (the switch in `build_spec` has no `default`, so a new `Fighter_State` is a compile error).
 - Gaits: Walk_F stride 1.2 m / duty 0.6, Walk_B 0.9, Dash_F and Run 2.0 m / duty 0.45 (flight phase; Run continues the dash phase), Sidestep / Sidewalk 0.7 m cross-step. Phase = sim speed x `state_frame` / stride. Per-state descriptions: movement.md section 18.
 - Attacks: windup (chamber), snap, hold over the active frames, pull back over recovery; the tip goes to (`reach` forward, middle of the level band). The body slide-steps (`ATK_LOOKS`: lunge / drop / lean / twist) so a 0.6 m arm or 0.9 m leg can reach a 0.95 to 1.1 m volume.
-- Draw: bones are 8-sided prisms, joints / hands / feet spheres; left limbs darker than right, striking limb yellow, nose sphere = facing; the state tint (hit white, block cyan, attack yellow) applies to the body colour. SMOOTH mode only translates the finished pose by the lerp offset.
+- Draw: bones are 8-sided prisms, joints / hands / feet spheres; left limbs darker than right, striking limb yellow, nose sphere = facing; the state tint (hit white, block cyan, attack yellow) applies to the body colour. SMOOTH mode only translates the finished pose by the lerp offset. The renderer gets the pose from `anim.blend_pose` (below), not from `pose_for` directly.
 - Keys: `F3` capsule bodies <-> rig (`Debug.capsules`, default rig), `F4` foot trail (`Debug.trail`, default off): `render.Trail` ring of the last 60 sim ticks of each foot (pale dot = planted), pushed when `state.frame` changes; render-only. F1 overlay per fighter: `feet: L planted/air R planted/air  stride phase 0.xx  striking: L-hand R-hand L-foot R-foot`.
 - Knockdown poses (ADR 0009, `src/anim/states.odin`): `Spec.tilt` rotates the whole torso chain about the left axis (+pi/2 = head forward and horizontal). `lying_spec(head, face_up)`: pelvis 0.12 m, head toward (+1) or away (-1) from the opponent, feet the other way, straight legs; face up = arms splayed at the sides, face down = arms thrown out past the head (FU poses and FD poses are aliased per head direction: FUFA/FUFT differ only by head direction, as do FDFA/FDFT). `Air_Hit` = flailing limbs lerped into the lying pose over the arc (rides on `y`), `Kd_Bounce` = squash + rebound of the lying pose (pelvis 0.10-0.20 m), grounded = flat, `Wake_Stand` = lerp lying -> standing over 16 f. Orientation comes from the grounded state itself, or `kd_orient` in `Air_Hit` / `Kd_Bounce` / `Wake_Stand`. Capsule fallback (F3) squashes the body to 0.25 while down.
 - F1 / keys: number row `1` reset (also clears trail and transition log, `render.reset_effects`), `2` reset + target falls forward, `3` reset + target falls backward; target P1, Shift = P2 (`Debug.shift`, set from the key event modifiers); the F1 overlay lists the keys, the target and `knockdown: <state> -> <orientation>` per fighter; the F1 hurt wireframe is 0.3 m tall while a fighter is down.
-- Limits: no blending between states (only a 3 to 5 f ramp into a gait), crouch head slightly above the hurt cylinder, not visually verified by the agent (no window).
+- Limits: see "Movement audit" below (blend limits, wall slide, crouch punches keep the standing sim hurt cylinder); not visually verified by the agent (no window).
 
 ## Crouch movement poses (ADR 0012)
 
@@ -91,3 +91,41 @@ Phase 2 additions: per fighter a two-line input strip `P1 buf d=... b=...` = the
 - On-screen label (`draw_labels` in `render.odin`): the head is projected to a text cell with the same eye / look / FOV as the scene; two lines above each fighter: `P1 <Fighter_State> t=<frame>` (fighter colour) and `anim.state_note(f)` (short text such as "ROLL forward", "TECH ROLL background"). `F5` toggles it (`Debug.labels`, default ON).
 - F1 overlay: keys line (1-5), knockdown line per fighter with the orientation, and `P<n> last wake input @frame: from -> to d=... b=...` (the 16-frame input ring of the tick the fighter left a lying / bounce state, `Debug.wake`).
 - The rig draws along `face`; since ADR 0011 an idle fighter keeps its facing while the opponent orbits, so it visibly looks away from it.
+
+## Movement audit (ADR 0020, 2026-12-23)
+
+The user reported that the movement animation "does not look right" (areas: walk / dash / run / backdash, sidestep / sidewalk, crouch / jump / landing, back-turned / guard / wall slide, crouch punches). With no window, the rig was audited headless: `tests/anim/move_harness.odin` drives the real sim with scripted inputs and records the pose of P1 every tick; `tests/anim/move_test.odin` turns the measurements into guards.
+
+**What changed (render side only, `src/sim` untouched):**
+
+- `anim.blend_pose(b: ^Blender, f, who, frame) -> Pose` (`src/anim/blend.odin`). `pose_for` is still the pure pose; the Blender is render state (`render.blenders`, reset by `reset_effects`, never in `Game_State`, never hashed) keyed by `Game_State.frame` (a second call for the same frame returns the cached pose; a rewound counter or a gap above `BLEND_MAX_GAP` = 8 restarts it). It adds:
+  1. **State-change ease**: when `state`, the move row (`atk`) or a restarted `state_frame` changes, the new spec is lerped from the last drawn spec (so bone lengths stay exact) over `n` sim frames, weight `0.5 * (x + smoothstep(x))`, `x = (state_frame + 1) / (n + 1)`. `n` = 4 by default and into crouch / crouch block / crouch walk / crouch dash / back-turned crouch, 3 into Pre_Jump / Jump, 2 into Landing / Block_Stun / Backdash / Rising (0 when Rising starts from a crouch: it already starts from the crouch pose), and into an Attack `clamp(startup - 2, 0, 4)`, so the blend is over one frame before the first active frame and the striking limb is exactly at the hit volume on every live frame (tested for all move rows from stand, walk and crouch, and for the four string links). Excluded in and out: Hit_Stun, Air_Hit, Kd_Bounce, the four grounded states, every wake / roll / tech state (the impact or the authored fall is the animation). Foot `planted` is true during a blend only if both ends agree on the foot position.
+  2. **Gait phase from measured travel**: for Walk_F / Walk_B / Sidestep / Sidewalk / Dash_F / Run / Crouch_Walk / Bt_Walk_Away the phase advances with the summed per-tick body motion ALONG the gait axis (facing; left axis for the side gaits), not with `speed * state_frame`. Dash_F -> Run keeps the travel (one stride). Walking into the pushbox stops the legs; the sidewalk ease-out and a wall slide keep the planted foot fixed along the axis.
+- Pose fixes (pure `pose_for` poses): the gait entry ramps (3 to 5 f) were removed (the Blender eases the entry); Backdash feet never flagged planted and skim 4 cm (the body glides back every frame); Bt_Turn feet not planted while turning; the attack slide-step flags the feet planted only on frames where the body is not travelling; crouch pelvis 0.33 m (was 0.40, head top over the hurt cylinder 0.11 m, was 0.18); jump tuck builds over 6 f and the rising / falling arm change is eased through the apex (the hard flip moved the elbow 0.173 m in one frame).
+- **Crouch punches**: the move row's `dir` (D, DB = fully ducked; DF = 55 percent ducked) starts the attack pose from the crouch pose (`attack_duck`), keeps the body low through the move and puts the strike in the lower half of the Mid band (0.74 m), still inside it and at the hit volume centre. d+1 / d/b+2: pelvis 0.35 to 0.40 m, head centre at most 1.07 m after the ease-in; d/f+1 / d/f+2 pelvis 0.42 to 0.62 m. NOTE: the sim keeps the STANDING hurt cylinder (1.8 m) during every Attack (`is_crouched` has no Attack case), so a ducked-looking punch is still hit high by a High. That is a sim rule, not changed here.
+
+**Measured (real sim, scripted; before = pure pose, after = through the Blender; joint = largest single-joint change in one tick in the fighter's frame, pelvis = height change in one tick):**
+
+| Transition | Before | After |
+| --- | --- | --- |
+| Neutral -> Crouch (head / pelvis) | 0.82 m / 0.48 m, lean 0.62 rad in 1 tick | 0.22 m / 0.14 m, lean 0.16 rad per tick over 5 ticks |
+| Walk_F start (foot) | 0.36 m | 0.10 m |
+| Walk_F / Walk_B stop (foot) | 0.345 / 0.264 m, pelvis 0.095 | no tick above 0.12 m (the walk's own swing foot is 0.10) |
+| Dash stop (pelvis, lean) | 0.162 m, 0.24 rad | pelvis below 0.06 m, lean below 0.35 rad (not flagged by the audit) |
+| Run stop (hand) | 0.43 m, lean 0.28 | below 0.12 m (not flagged); the run's own swing foot peaks at 0.21 m per tick |
+| Run -> Guard (hand) | 0.48 m, pelvis 0.161 | hand 0.13 m, pelvis 0.04 m |
+| Pre_Jump -> Jump (hand / pelvis) | 0.58 m / 0.27 m | 0.19 m / 0.08 m |
+| Jump -> Landing (pelvis) | 0.19 m | about 0.07 m per tick |
+| Attack from crouch, entry (largest joint / pelvis) | head 0.82 m / 0.48 m | hand 0.08 m / 0.05 m |
+| Planted foot slide, Walk_F entry | 0.108 m per tick | 0 (flag false during the ease) |
+| Planted foot slide, Dash_F entry | 0.222 m per tick | 0 |
+| Planted foot slide, Backdash | 0.091 m per tick | not planted |
+| Planted foot slide, attack slide-step | 0.180 m per tick | 0 (flag only where the body stands) |
+| Planted foot slide, Bt_Turn | 0.064 m per tick | not planted |
+| Planted foot slide, Sidewalk (ease-out) | 0.025 m per tick | 0.000 |
+| Planted foot slide, wall slide | 0.034 m per tick | 0.019 m per tick (the sideways part of the slide cannot be shown by the legs) |
+| Steady gait planted foot slide (all gaits) | 0.000 | 0.000 |
+
+Guards in `tests/anim/move_test.odin`: `CONT_JOINT` 0.30 m, `CONT_PELVIS` 0.15 m, `CONT_LEAN` 0.30 rad for every tick of every scripted sequence (Attack strike motion and the Hit_Stun impact excluded), attack entry / exit 0.15 m / 0.12 m / 0.15 rad, planted slide 0.012 m per tick (0.022 on the wall, 0.02 in Rising), steady gait 0.004 m, strike tip within 0.05 m of the sim volume centre and inside its band.
+
+**Not verified (no window):** whether it looks like Tekken 8. Things to watch: walk and run stops, the 5 tick crouch drop (the sim hurt box drops in one frame, the figure follows in 5), the jump takeoff arms, the landing dip, d+1 / d/b+2 posture (body low, hit volume standing), guard transitions, feet on the wall.

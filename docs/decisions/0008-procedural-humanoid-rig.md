@@ -21,7 +21,7 @@ The fighters were two capsules (cylinder + two spheres). The user wants to SEE h
 - The user can read the movement (steps, strides, guard, which limb strikes) without any art; the F1 overlay prints planted / air per foot, stride phase and the striking limb.
 - Attacks are "slide-step lunges": the whole body glides forward by a per-attack amount so the limb can reach the volume centre (a 0.95 to 1.1 m reach is longer than a 0.6 m arm or 0.9 m leg). It looks like a lunge, not a standing punch. Tunable in `ATK_LOOKS`.
 - Hit-stun reaction, blocking recoil and the crouch are simple parametric poses, not authored animation. The crouch head is about 1.06 m versus the 1.0 m hurt cylinder.
-- Poses do not blend across state changes (only a short ramp when entering a gait), so leaving a walk snaps back to the idle stance.
+- Poses do not blend across state changes (only a short ramp when entering a gait), so leaving a walk snaps back to the idle stance. **Amended by [0020](0020-movement-animation-audit.md):** `pose_for` stays pure, but the renderer now draws through a render-side `Blender` that eases state changes and drives the gait from measured travel.
 - Cost: 2 poses per frame (a few dozen float ops each) plus the extra F1 call; negligible.
 
 ## Rejected alternatives

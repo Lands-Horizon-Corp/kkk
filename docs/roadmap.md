@@ -1,6 +1,7 @@
 # Roadmap: attacks, combat and match loop (Phases 0-13)
 
 - **Status:** plan only, saved from the user's master checklist (2026-12-23). Nothing here is built except what the "Built" column says. All frame numbers below come from the user's checklist (Tekken 7 / 8 style) and are **tuning placeholders**; our own numbers live in [moveset.md](systems/moveset.md) and the sim.
+- **Visual gate (user, 2026-12-23):** before a phase is called done and the next one starts, the phase's moves are also LOOKED AT with the headless screenshot tool (`tools/shots`, [shots.md](systems/shots.md) once built) in addition to the tests; the findings and the image paths go into the phase report. It draws the same pose data as the game, not the real renderer, so the user still checks colours, lighting and camera.
 - **Rule:** movement is finished and play-tested by the user; Phase 2 work starts only when the user says go. Every phase ends with a verification gate (tests in the six categories happy / sad / poison / zero / sync / chaos, `make framedata`, `make transitions`, golden hashes proven per frame).
 
 ## Where we are
@@ -8,7 +9,7 @@
 | Phase | Topic | Built today |
 | --- | --- | --- |
 | 0 | Attack pipeline: frame model, input latch and buffer, `Move_Def`, hit/hurt volumes, single-hit, hit level vs defence, counter-hit | Partly: 4 graybox attacks (`ATTACKS`), startup/active/recovery, hit and hurt volumes, one hit per move, High/Mid/Low/Absolute vs Guard / Crouch_Block / Bt, stun and pushback, 16-frame input ring, 4 f attack buffer, 6 f cancel buffer. **Built 2026-12-23 (ADR 0017):** `Move_Def` data layer (all roadmap fields except tracking frames and the `cs` / `js` / `pc` / `parry` windows; `damage`, `chip_on_block`, `hitstop` are data only), `frame_advantage` from the data (verified against the sim, printed by `make framedata`), counter-hit flag when hit during attack startup with `ch_hitstun` support (all rows 0), multi-frame active dedup test, full hit-level matrix test, notation-script test helper, category `p0` (35 tests). Not built: hitstop, the 8 f buffers (we keep 4 / 6, user decision), nothing else of Phase 0. **Stun exits done (2026-12-23):** hitstun and blockstun end through `recover_free` (held `b` = Guard, 0 dead frames; `GOLDEN_HASH_900` re-proved). Phase 0 is finished apart from hitstop and the 8 f buffers (user decisions) |
-| 1 | Hand moves (`1`, `2`, directional and WS hands, hand strings) | No (only the graybox buttons 1 and 2) |
+| 1 | Hand moves (`1`, `2`, directional and WS hands, hand strings) | **Built 2026-12-23 (ADR 0019), apart from the WS hands:** the move table is the command table (button + direction on the press-edge frame, else the neutral move; `u` counts as neutral), the nine singles `1`, `2`, `d/f+1`, `d/f+2`, `f+2`, `b+2`, `b+1`, `d+1`, `d/b+2` (High / Mid only, `source` tag per row) and the four string links `1,2`, `2,1`, `d/b+2,2`, `b+2,1` (own startup / level / advantage, data windows, a whiffed starter still links), `d/f+2` declares `Launches_On_CH`, the i10 punish floor is proved with scripts (-10 `d/b+2` punished, -9 `d/f+2` / `b+1` safe), category `p1` (34 tests), `make framedata` rows 9..19 (0 FAIL). Deferred: **`WS+1` / `WS+2` to Phase 6** (hands out of the crouch rise), the **`d/f+2` counter-hit launch to Phase 10** (flag + `ch_hitstun` only), string branches / delays to Phase 3, chord `1+2` to Phase 4. Buttons 3 and 4 are untouched (Phase 2) |
 | 2 | Leg moves (`3`, `4`, lows, crush flags, homing, leg strings) | No |
 | 3 | Hand + foot strings, branch priority | No |
 | 4 | Chords (`1+2`, `3+4`, chord window 1-2 f) | No |
@@ -58,7 +59,7 @@
 ### Phase 1: hands (`1` left punch, `2` right punch)
 
 - Goal: `i10` punish floor (-10 punishable, -9 safe), high ducking, mid checks, hand strings.
-- Singles: `1` (i10 h, +1 on block), `2` (i10 h, 0), `d/f+1` (i13 m), `d/f+2` (i15 m, CH launch), `f+2`, `b+2`, `d+1`, `d/b+2`, `WS+1`, `WS+2` (i14 launcher).
+- Singles: `1` (i10 h, +1 on block), `2` (i10 h, 0), `d/f+1` (i13 m), `d/f+2` (i15 m, CH launch), `f+2`, `b+2`, `d+1`, `d/b+2`, `WS+1`, `WS+2` (i14 launcher). **Built (ADR 0019): everything except `WS+1` / `WS+2` (Phase 6) and the CH launch (Phase 10); numbers in [combat.md](systems/combat.md) section 2.**
 - Strings: `1,2` (h,h), `2,1` (h,m), `d/b+2,2` (m,h), `b+2,1` (m,m).
 
 ### Phase 2: legs (`3` left kick, `4` right kick)
@@ -233,7 +234,7 @@ The user's Tekken 8-only restatement of the spec. **Where it differs from the Te
 2. **Canonical snapshot hash.** Hash only simulation state (no debug overlay, camera smoothing or audio queue) and verify P1 / P2 mirror symmetry after every phase (`state_hash` already covers `Game_State` only; keep it that way).
 3. **Input-device parity audit.** Test opposite cardinals (`f+b`, `u+d`) and diagonal-to-cardinal release edges so keyboard, leverless and pad behave the same under rollback. **Closed on our side (ADR 0018, Decision 7):** `step` canonicalizes the pad (L+R and U+D cancel to neutral, buttons untouched) before the ring and the press edges, golden hashes re-proved. Diagonal-to-cardinal release edges are covered by `test_socd_release_one_side_is_a_real_edge_of_the_other`; keyboard / leverless / pad parity beyond SOCD is still to audit before online play.
 4. **Desync canaries.** Inject 1-frame hitstop jitter and a mid-combo rollback inside a Heat Burst timestop to prove the round clock and Heat ticks never drift.
-5. **Frame-data provenance.** Every move entry carries `patch_version` and `verified_source`, so balance patches never silently overwrite hand-tuned archetype numbers. Add the two fields to `Move_Def` when the move data is authored (Phase 1); until then every number in this file is `unverified`.
+5. **Frame-data provenance.** Every move entry carries `patch_version` and `verified_source`, so balance patches never silently overwrite hand-tuned archetype numbers. Add the two fields to `Move_Def` when the move data is authored (Phase 1); until then every number in this file is `unverified`. **Phase 1 added one tag instead, `Move_Def.source` (`Graybox` / `Jin_TK8` / `Placeholder`, ADR 0019); `patch_version` / `verified_source` stay in the reference JSON `_meta` (the page gives no patch number).**
 
 ### Extra decision from this paste
 
@@ -243,7 +244,7 @@ The paste also linked a Tekken 8 frame data beginner video as a reference; it wa
 
 ## Reference move list (Jin, Tekken 8)
 
-[assets/moves/reference/jin_tk8.json](../assets/moves/reference/jin_tk8.json) holds the move list the user pointed at (<https://tekken8movelist.github.io/en/jin_tk8_movelist.html>, data from Wavu Wiki) as a checklist: 129 moves in 6 sections (throws 8, attacks 90, breaking-step crouch dash 8, Zenshin / Zanshin stances 11, Heat 12, the 10-hit combo 1). Every move has `implemented` and `tested` set to `false`, a `phase_guess` (a heuristic mapping to the phases above, not a decision) and the page's own startup, damage, hit levels, block and hit values, with counter-hit values split into `on_ch`.
+[assets/moves/reference/jin_tk8.json](../assets/moves/reference/jin_tk8.json) holds the move list the user pointed at (<https://tekken8movelist.github.io/en/jin_tk8_movelist.html>, data from Wavu Wiki) as a checklist: 129 moves in 6 sections (throws 8, attacks 90, breaking-step crouch dash 8, Zenshin / Zanshin stances 11, Heat 12, the 10-hit combo 1). Every move had `implemented` and `tested` set to `false` (**2026-12-23, Phase 1: ten rows are now `true` with an `ours` note: `1`, `2`, `df+1`, `b+1`, `b+2`, `db+2`, `1,2`, `2,1`, `b+2,1`, `db+2,2`, i.e. the rows whose input is built AND whose startup and block / hit numbers we adopted; `df+2` stays false because ours is i15, the row i16~17**), a `phase_guess` (a heuristic mapping to the phases above, not a decision) and the page's own startup, damage, hit levels, block and hit values, with counter-hit values split into `on_ch`.
 
 - **It is a reference, not our move data.** Our roster is the Filipino fighters; every number stays a placeholder until a move is authored and tested.
 - **Version:** the user said "Tekken 7 moveset" but this page is Tekken 8 Jin and says so; it gives no patch number, so provenance is `unverified` ([_meta](../assets/moves/reference/jin_tk8.json) records source and fetch date).

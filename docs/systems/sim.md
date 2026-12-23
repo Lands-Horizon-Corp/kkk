@@ -1,7 +1,7 @@
 # System: sim
 
 - **Package:** `src/sim` (files: file map below). Tests are NOT in this package: they live in `tests/sim` ([tests.md](tests.md)); `src/sim/testing.odin` is the only test-support file (public `test_*` wrappers of a few private internals).
-- **Status:** movement graybox (walk / dash / sidestep / sidewalk / crouch / jump / crouch walk / crouch dash) + input ring buffer and data-driven cancel table (KBD etc.) + blocking (4 attack levels, hitstun / blockstun, pushback; no health, damage or KO; [combat.md](combat.md)) + knockdown loop and wakeup (rolls, tech rolls, quickstand, wake attacks; [grounded.md](grounded.md)) + facing rules ([facing.md](facing.md)), all implemented and tested. The rules themselves are in [movement.md](movement.md); this page is the implementation reference.
+- **Status:** movement graybox (walk / dash / sidestep / sidewalk / crouch / jump / crouch walk / crouch dash) + input ring buffer and data-driven cancel table (KBD etc.) + blocking (4 attack levels, hitstun / blockstun, pushback; no health, damage or KO; [combat.md](combat.md)) + the Phase 1 hand moves (command table, directional singles, string links; ADR 0019) + knockdown loop and wakeup (rolls, tech rolls, quickstand, wake attacks; [grounded.md](grounded.md)) + facing rules ([facing.md](facing.md)), all implemented and tested. The rules themselves are in [movement.md](movement.md); this page is the implementation reference.
 - **Owner doc updated:** 2026-12-23 (docs pass)
 
 ## Purpose
@@ -51,7 +51,7 @@ Ground rules (stage 5, for `ground_control`, first applicable wins; Run, Crouch 
 
 | Priority | Rule | Applies when | Does |
 |---|---|---|---|
-| 1 | `attack_start` | walking or crouching AND an unconsumed attack press within `ATTACK_BUFFER_FRAMES` | start the move (beats every movement input) |
+| 1 | `attack_start` | walking or crouching AND an unconsumed attack press within `ATTACK_BUFFER_FRAMES` | start the move picked by `move_for_command(button, direction on the press frame)` (beats every movement input; ADR 0019) |
 | 2 | `dash_f` | f,f tap AND walking (Neutral/Walk) | Dash_F |
 | 3 | `backdash` | b,b tap AND (walking or Run) | Backdash |
 | 4 | `crouch_dash` | walking or crouching AND `f, n, d, d/f` read from the history ring (`crouch_dash_input`, window `CROUCH_DASH_WINDOW`) | Crouch_Dash (consumes the buffered inputs) |
@@ -123,10 +123,10 @@ No pending buffer on the ground any more (ADR 0012): a plain `u` / `d` / `f` / `
 | `states_side.odin` | Sidestep, Sidewalk, chain grace |
 | `states_air.odin` | Pre_Jump, Jump, Landing |
 | `states_back.odin` | back-turned stance: `bt_gate`, `bt_control`, `bt_turn_update`, `motion_bt_walk` (ADR 0014) |
-| `states_combat.odin` | Attack, Hit_Stun, Block_Stun, `start_attack`, `enter_stun` |
+| `states_combat.odin` | Attack (incl. the string link), Hit_Stun, Block_Stun, `cmd_dir_of`, `attack_buffered` (button + direction -> move row), `start_attack`, `enter_stun` |
 | `states_knockdown.odin` | Air_Hit, Kd_Bounce, `knock_down`, `is_grounded_state`, `is_knockdown_state` (whole chain), `is_lockout_state`, `kd_orientation`, `sanitize_knockdown` |
 | `states_wake.odin` | `WAKE_RULES`, `grounded_control`, Wake_Stand / Wake_Crouch, rolls, tech rolls (`try_tech`), Wake_Backdash, wake attacks, wake motion hooks (the shared end-of-recovery helper `recover_free` is in `states_ground.odin`) |
-| `combat.odin` | `Move_Def` attack table, `frame_advantage`, counter-hit, volumes, guard matrix, `resolve_combat`, pushback, `sanitize_combat` |
+| `combat.odin` | `Move_Def` attack table = command table (`move_for_command`, `is_move_row`, `Cmd_Dir`, `Move_Source`), `frame_advantage`, counter-hit, volumes, guard matrix, `resolve_combat`, pushback, `sanitize_combat` |
 | `push.odin` | orbit projection, `wall_slide`, pushbox, wall loop (`resolve_bodies`), facing (`realign_facing`, `starts_attack`) |
 | `sim.odin` | `init`, `rng_next`, `state_hash`, `update_fighter`, `sanitize`, `step` |
 | `fixed.odin` | 16.16 fixed-point math |
@@ -137,13 +137,13 @@ No pending buffer on the ground any more (ADR 0012): a plain `u` / `d` / `f` / `
 1. Append the name to `Fighter_State` in `fighter.odin` (append only: older state numbers must not move; the enum is hashed).
 2. Write its handlers in the matching `states_*.odin`: `update` for a timed / physical state, `control` for a free state (never both), `motion` if it moves, `enter` / `exit` only to seed or clear fields tied to the state itself.
 3. Add one row to `STATE_TABLE`. The compiler enforces nothing about missing rows, so `test_state_free_states_have_control_and_timed_states_have_update` and `test_state_motion_hooks_exactly_for_moving_states` list the expected sets: update them too.
-4. Enter it ONLY through `enter_state`. Set fields the new state needs AFTER the call whenever the OLD state has an exit hook that clears them (Jump, Attack, Hit_Stun, Block_Stun). Today `start_attack`, `rule_jump_run` and `try_cancel` set fields before the call; that is safe only because they run from states without an exit hook. Move them after the call if that ever changes. Never write `f.state =`.
+4. Enter it ONLY through `enter_state`. Set fields the new state needs AFTER the call whenever the OLD state has an exit hook that clears them (Jump, Attack, Hit_Stun, Block_Stun). `start_attack` writes `atk` / `has_hit` AFTER the call (a string link re-enters Attack, whose exit hook clears them, ADR 0019); `rule_jump_run` and `try_cancel` still set fields before the call, which is safe only because they run from states without an exit hook. Move them after the call if that ever changes. Never write `f.state =`.
 5. Need it reachable by input? Add a row to `GROUND_RULES` (mind the priority), or to `CANCEL_TABLE` (append at the end so `last_cancel` indices stay stable). Update the tables above, the golden hashes only if behaviour of existing paths changed (it must not).
 6. Add `Fighter` fields only with a hashed-layout decision (ADR + `#assert` sizes + golden hashes).
 
 ### How to add an attack
 
-Append a `Move_Def` row (named fields, `id` = row number; `damage` / `chip_on_block` / `hitstop` stay 0, they are data only) to `ATTACKS` in `combat.odin` (row i = button B(i+1); the table length is tied to `ATTACK_BUTTONS`), or extend both. The Attack state needs no change: `attack_update`, the volumes and `resolve_combat` read the row. Document it in [combat.md](combat.md) section 3 and run `make framedata`.
+Append a `Move_Def` row (named fields, `id` = row number; `damage` / `chip_on_block` / `hitstop` stay 0, they are data only) to `ATTACKS` in `combat.odin`. Give it `button` and `dir` (that is its command: `move_for_command`) and a `source` tag; rows 1..4 are the neutral move of each button, 5..8 the wake attacks (never a command), 9.. the directional moves and string links (a follow-up is a row with flag `String_Link` named by its starter's `link_to` and window `cancel_from_frame` .. `cancel_until_frame`). The Attack state needs no change: `attack_update` (which also takes the string link), the volumes and `resolve_combat` read the row. `atk` stays one `i32`, no layout change. Document it in [combat.md](combat.md) section 3 and run `make framedata`.
 
 ## Public API
 

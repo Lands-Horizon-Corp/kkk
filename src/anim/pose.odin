@@ -203,18 +203,24 @@ limb_tip :: proc "contextless" (p: ^Pose, l: Limb) -> V3 {
 	return {}
 }
 
-// Pose of one fighter from sim state ONLY. `who` = 0 for P1, 1 for P2 (only used to orient the
-// shared orbit tangent in Sidestep / Sidewalk; facing already points at the opponent via `face`).
-// Never returns NaN / Inf, whatever the fighter fields contain.
-pose_for :: proc "contextless" (f: ^sim.Fighter, who: int) -> Pose {
+// World frame of a fighter: ground origin under its feet (sim y included) and the facing / left axes.
+@(private)
+frame_of :: proc "contextless" (f: ^sim.Fighter) -> Frame {
 	fwd := [2]f32{fx(f.face.x), fx(f.face.z)}
 	fl := math.sqrt(fwd.x * fwd.x + fwd.y * fwd.y)
 	fwd = fl > 1e-4 ? fwd / fl : [2]f32{1, 0}
-	fr := Frame {
+	return Frame {
 		o = {fx(f.pos.x), clamp(fx(f.y), 0, 8), fx(f.pos.z)},
 		f = {fwd.x, 0, fwd.y},
 		l = {-fwd.y, 0, fwd.x},
 	}
+}
+
+// Pose of one fighter from sim state ONLY. `who` = 0 for P1, 1 for P2 (only used to orient the
+// shared orbit tangent in Sidestep / Sidewalk; facing already points at the opponent via `face`).
+// Never returns NaN / Inf, whatever the fighter fields contain. The renderer draws through `blend_pose`
+// (blend.odin), which wraps this pose function with a short ease at state changes and measured gait travel.
+pose_for :: proc "contextless" (f: ^sim.Fighter, who: int) -> Pose {
 	s := build_spec(f, who)
-	return solve(&s, fr)
+	return solve(&s, frame_of(f))
 }

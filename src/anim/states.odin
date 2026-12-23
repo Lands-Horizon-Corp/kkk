@@ -73,12 +73,19 @@ apply_gait :: proc "contextless" (s: ^Spec, g: Gait, phase, dir, cross: f32, axi
 	s.gait = true
 }
 
+// The distance the gait phase advances by. `travel` >= 0 is the body's MEASURED travel since the gait began (render-side
+// Blender: exact under wall slide, pushbox and the sidewalk ease-out); negative = nominal sim speed x state_frame (+ dist0).
+@(private)
+gait_dist :: #force_inline proc "contextless" (travel, dist0, speed: f32, sf: i32) -> f32 {
+	return travel >= 0 ? travel : dist0 + speed * f32(sf)
+}
+
 // Walk / dash / run along the facing axis. `dist0` = distance already covered before this state began.
 @(private)
-fwd_gait_spec :: proc "contextless" (sf: i32, g: Gait, speed, dist0, dir, pelvis_h, lean, arm_amp, hand_up: f32, ramp_frames: f32) -> Spec {
+fwd_gait_spec :: proc "contextless" (sf: i32, g: Gait, speed, dist0, dir, pelvis_h, lean, arm_amp, hand_up: f32, ramp_frames: f32, travel: f32) -> Spec {
 	base := neutral_spec(sf)
 	s := base
-	ph := (dist0 + speed * f32(sf)) / g.stride
+	ph := gait_dist(travel, dist0, speed, sf) / g.stride
 	s.pelvis.z = pelvis_h - 0.02 * (0.5 + 0.5 * math.cos(4 * math.PI * ph))
 	s.lean_f = lean
 	apply_gait(&s, g, ph, dir, 0, {1, 0, 0})
@@ -101,14 +108,14 @@ fwd_gait_spec :: proc "contextless" (sf: i32, g: Gait, speed, dist0, dir, pelvis
 
 // Sidestep / Sidewalk: lateral gait with a cross-step, body leaning into the move.
 @(private)
-side_gait_spec :: proc "contextless" (f: ^sim.Fighter, who: int, sf: i32, speed: f32, ramp_frames: f32) -> Spec {
+side_gait_spec :: proc "contextless" (f: ^sim.Fighter, who: int, sf: i32, speed: f32, ramp_frames: f32, travel: f32) -> Spec {
 	m := f32(clamp(f.side_dir, -1, 1)) * (who == 0 ? f32(1) : -1) // +1 = toward the fighter's LEFT
 	base := neutral_spec(sf)
 	base.foot = {.L = {0.06, 0.07, FOOT_REST}, .R = {-0.06, -0.07, FOOT_REST}}
 	s := base
 	s.pelvis.z = 0.82
 	s.lean_l = 0.12 * m
-	apply_gait(&s, SIDE_GAIT, speed * f32(sf) / SIDE_GAIT.stride, m, 0.12, {0, 1, 0})
+	apply_gait(&s, SIDE_GAIT, gait_dist(travel, 0, speed, sf) / SIDE_GAIT.stride, m, 0.12, {0, 1, 0})
 	set_hands(&s, HAND_GUARD)
 	if ramp_frames > 0 {
 		s = lerp_spec(base, s, f32(sf) / ramp_frames)
@@ -118,7 +125,7 @@ side_gait_spec :: proc "contextless" (f: ^sim.Fighter, who: int, sf: i32, speed:
 
 @(private)
 crouch_spec :: proc "contextless" (low_guard: bool) -> (s: Spec) {
-	s.pelvis = {0.10, 0, 0.40}
+	s.pelvis = {0.10, 0, 0.33} // head top 1.11 m over the 1.0 m sim hurt cylinder (it was 1.18 with the pelvis at 0.40)
 	s.lean_f = 0.95
 	s.foot = {.L = {0.25, 0.20, FOOT_REST}, .R = {-0.18, -0.20, FOOT_REST}}
 	s.planted = {.L = true, .R = true}
@@ -144,6 +151,9 @@ bt_turn_spec :: proc "contextless" (sf: i32) -> Spec {
 	s.twist = 0.55 * k
 	s.pelvis.z = STAND_H - 0.04 * k
 	s.lean_f = 0.02 + 0.10 * k
+	for side in Side {
+		s.planted[side] = k < 0.02 // the feet shuffle round with the turn (the figure rotates 18 deg per frame about its centre)
+	}
 	set_hands(&s, lerp_hands(HAND_GUARD, [Side]V3{.L = {0.14, 0.17, -0.20}, .R = {0.12, -0.17, -0.20}}, 1 - t))
 	return s
 }
@@ -167,7 +177,16 @@ landing_spec :: proc "contextless" (sf: i32) -> Spec {
 
 @(private)
 backdash_spec :: proc "contextless" (sf: i32) -> Spec {
-	return hop_spec(clamp(f32(sf) / sim.BACKDASH_FRAMES, 0, 1), sf)
+	t := clamp(f32(sf) / sim.BACKDASH_FRAMES, 0, 1)
+	s := hop_spec(t, sf)
+	// The body glides back at BACKDASH_SPEED on every frame: a foot can never be a fixed point. The feet skim the floor
+	// (0.04 m) through the dip frames instead of dragging on it, and the flag says "moving".
+	skim := 0.04 * math.sin(math.PI * t)
+	for side in Side {
+		s.foot[side].z += skim
+		s.planted[side] = false
+	}
+	return s
 }
 
 // The backdash hop at progress t (0..1): a dip, an airborne arc, a landing dip.
@@ -203,14 +222,14 @@ pre_jump_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 @(private)
 jump_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	y := clamp(fx(f.y), 0, 8)
-	rising := f.vy > 0
-	k := clamp(y / 0.2, 0, 1) * (rising ? f32(1) : 0.8)
+	r := smooth((fx(f.vy) + 0.02) / 0.04) // 1 rising, 0 falling, eased through the apex (a hard flip popped the arms 0.17 m)
+	k := clamp(y / 0.2, 0, 1) * smooth(f32(sf) / 6) * (0.8 + 0.2 * r) // the tuck builds over 6 frames (the body rises 0.08 m per frame at takeoff)
 	s := neutral_spec(sf)
 	s.pelvis.z = STAND_H - 0.04 * k
 	s.lean_f = 0.06 + 0.1 * k
 	s.foot = {.L = {0.10, 0.13, FOOT_REST + 0.32 * k}, .R = {-0.04, -0.13, FOOT_REST + 0.26 * k}}
 	s.planted = {.L = false, .R = false}
-	up: f32 = rising ? 0.14 : 0.02
+	up := 0.02 + 0.12 * r
 	set_hands(&s, [Side]V3{.L = {0.24, 0.20, up * k}, .R = {0.20, -0.20, up * k}})
 	return s
 }
@@ -295,23 +314,44 @@ strike_phase :: proc "contextless" (n, startup, active, recovery: i32) -> (w, ex
 
 @(private)
 attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
-	id := clamp(f.atk, 1, 4)
+	id := sim.is_move_row(f.atk) ? f.atk : 1 // any move row; a corrupt id poses as the jab
 	row := sim.attack_row(id)
-	look := ATK_LOOKS[id - 1]
+	look := ATK_LOOKS[clamp(int(row.button) - int(sim.Button.B1), 0, 3)] // the limb follows the move's button (1 = left hand, 2 = right hand)
 	w, ext := strike_phase(sf + 1, row.startup, row.active, row.recovery)
 
-	s := neutral_spec(sf)
-	s.pelvis.x = look.lunge * ext - 0.06 * w
-	s.pelvis.z = STAND_H - look.drop * ext
-	s.lean_f = 0.06 + (look.lean - 0.06) * ext
+	// A mid-height punch (band 0.6-1.3 m) sinks the body and steps in like the right hand always did, whichever hand throws it:
+	// the left-hand look alone cannot put the fist 1 m out at 0.95 m height (the IK test caught a 6 cm miss).
+	lunge, drop := look.lunge, look.drop
+	if row.level == .Mid && (look.limb == .Hand_L || look.limb == .Hand_R) {
+		lunge, drop = max(lunge, 0.38), max(drop, 0.12)
+	}
+
+	// Crouch punches: a down input on the press frame (d+1, d/b+2 = ducking, d/f+1 / d/f+2 = half ducked) starts from the
+	// crouch pose, not the standing one, so the body stays low through the whole move and the strike goes in the lower
+	// half of the Mid band (still inside it). The sim keeps the standing hurt cylinder during Attack (not changed here).
+	duck := attack_duck(row)
+	base := neutral_spec(sf)
+	if duck > 0 {
+		base = lerp_spec(base, crouch_spec(false), duck)
+	}
+	s := base
+	s.pelvis.x = base.pelvis.x + lunge * ext - 0.06 * w
+	s.pelvis.z = base.pelvis.z - drop * (1 - 0.6 * duck) * ext
+	s.lean_f = base.lean_f + (look.lean - 0.06) * (1 - duck) * ext
 	s.twist = look.twist * ext
 	for side in Side {
-		s.foot[side].x += look.lunge * ext - 0.06 * w
+		s.foot[side].x += lunge * ext - 0.06 * w
+	}
+	// The slide-step: feet are fixed points only on frames where the body is not travelling (windup / hold at either end).
+	w_prev, ext_prev := strike_phase(sf, row.startup, row.active, row.recovery)
+	moved := abs((lunge * ext - 0.06 * w) - (lunge * ext_prev - 0.06 * w_prev))
+	for side in Side {
+		s.planted[side] = moved < 0.004
 	}
 	set_hands(&s, HAND_GUARD)
 
 	lo, hi := sim.level_band(row.level)
-	tip := V3{fx(row.reach), 0, (fx(lo) + fx(hi)) * 0.5}
+	tip := V3{fx(row.reach), 0, lerp(fx(lo), fx(hi), 0.5 - 0.3 * duck)}
 	switch look.limb {
 	case .Hand_L, .Hand_R:
 		side: Side = look.limb == .Hand_L ? .L : .R
@@ -328,6 +368,18 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	}
 	s.striking[look.limb] = sim.attack_active(f)
 	return s
+}
+
+// How crouched the body is during a move, from the direction the move was entered with (Move_Def.dir).
+@(private)
+attack_duck :: proc "contextless" (row: sim.Move_Def) -> f32 {
+	#partial switch row.dir {
+	case .D, .DB:
+		return 1
+	case .DF:
+		return 0.55
+	}
+	return 0
 }
 
 // ---- Knockdown loop (sim states_knockdown.odin). LOCAL coords: +x = toward the opponent. ----
@@ -403,25 +455,25 @@ kd_bounce_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 // One case per Fighter_State and NO default: adding a state to the sim enum is a compile error here
 // until it gets a pose. Out-of-range (corrupted) enum values match nothing and keep the neutral pose.
 @(private)
-build_spec :: proc "contextless" (f: ^sim.Fighter, who: int) -> Spec {
+build_spec :: proc "contextless" (f: ^sim.Fighter, who: int, travel: f32 = -1) -> Spec {
 	sf := clamp(f.state_frame, 0, sim.STATE_FRAME_CAP)
 	s := neutral_spec(sf)
 	switch f.state {
 	case .Neutral:
 	case .Walk_F:
-		s = fwd_gait_spec(sf, WALK_F_GAIT, fx(sim.WALK_F_SPEED), 0, 1, 0.80, 0.10, 0.07, 0, 5)
+		s = fwd_gait_spec(sf, WALK_F_GAIT, fx(sim.WALK_F_SPEED), 0, 1, 0.80, 0.10, 0.07, 0, 0, travel)
 	case .Walk_B:
-		s = fwd_gait_spec(sf, WALK_B_GAIT, fx(sim.WALK_B_SPEED), 0, -1, 0.80, 0.0, 0.02, 0.10, 5)
+		s = fwd_gait_spec(sf, WALK_B_GAIT, fx(sim.WALK_B_SPEED), 0, -1, 0.80, 0.0, 0.02, 0.10, 0, travel)
 	case .Sidestep:
-		s = side_gait_spec(f, who, sf, fx(sim.SIDESTEP_SPEED), 3)
+		s = side_gait_spec(f, who, sf, fx(sim.SIDESTEP_SPEED), 0, travel)
 	case .Sidewalk:
-		s = side_gait_spec(f, who, sf, fx(sim.SIDEWALK_SPEED), 4)
+		s = side_gait_spec(f, who, sf, fx(sim.SIDEWALK_SPEED), 0, travel)
 	case .Dash_F:
-		s = fwd_gait_spec(sf, DASH_GAIT, fx(sim.DASH_SPEED), 0, 1, 0.72, 0.32, 0.25, -0.12, 3)
+		s = fwd_gait_spec(sf, DASH_GAIT, fx(sim.DASH_SPEED), 0, 1, 0.72, 0.32, 0.25, -0.12, 0, travel)
 	case .Run:
 		// continues the dash phase it was entered from (Run only starts at DASH_RUN_CHECK_FRAME)
 		d0 := fx(sim.DASH_SPEED) * f32(sim.DASH_RUN_CHECK_FRAME)
-		s = fwd_gait_spec(sf, DASH_GAIT, fx(sim.RUN_SPEED), d0, 1, 0.72, 0.36, 0.25, -0.12, 0)
+		s = fwd_gait_spec(sf, DASH_GAIT, fx(sim.RUN_SPEED), d0, 1, 0.72, 0.36, 0.25, -0.12, 0, travel)
 	case .Backdash:
 		s = backdash_spec(sf)
 	case .Crouch:
@@ -474,7 +526,7 @@ build_spec :: proc "contextless" (f: ^sim.Fighter, who: int) -> Spec {
 	case .Wake_Low_Kick, .Wake_Mid_Kick, .Toe_Kick, .Spring_Kick:
 		s = wake_attack_spec(f, sf)
 	case .Crouch_Walk:
-		s = reach_ok(crouch_walk_spec(sf))
+		s = reach_ok(crouch_walk_spec(sf, travel))
 	case .Crouch_Dash:
 		s = reach_ok(crouch_dash_spec(sf))
 	case .Quick_Stand:
@@ -482,7 +534,7 @@ build_spec :: proc "contextless" (f: ^sim.Fighter, who: int) -> Spec {
 	case .Bt_Neutral:
 		s = bt_neutral_spec(sf)
 	case .Bt_Walk_Away:
-		s = fwd_gait_spec(sf, WALK_B_GAIT, fx(sim.BT_WALK_SPEED), 0, 1, 0.80, 0.04, 0.03, -0.04, 5)
+		s = fwd_gait_spec(sf, WALK_B_GAIT, fx(sim.BT_WALK_SPEED), 0, 1, 0.80, 0.04, 0.03, -0.04, 0, travel)
 	case .Bt_Turn:
 		s = bt_turn_spec(sf)
 	case .Bt_Crouch:

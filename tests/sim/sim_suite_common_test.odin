@@ -180,7 +180,7 @@ check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 		// atk: 1..4 exactly in Attack, the row id (5..8) exactly in a wake attack state, 0 elsewhere
 		want_atk := f.state == .Attack ? f.atk : wake_attack_id(f.state)
 		if f.atk < 0 || f.atk > ATTACK_ROWS || (f.atk != 0) != (f.state == .Attack || wake_attack_id(f.state) != 0) || (f.state != .Attack && f.atk != want_atk) {return "atk inconsistent with state"}
-		if f.state == .Attack && f.atk > 4 {return "atk inconsistent with state"}
+		if f.state == .Attack && !is_move_row(f.atk) {return "atk inconsistent with state"} // a wake row (5..8) is never the atk of Attack
 		if f.has_hit < 0 || f.has_hit > 1 || (f.has_hit != 0 && f.state != .Attack && wake_attack_id(f.state) == 0) {return "has_hit outside Attack"}
 		if f.stun_len < 0 || f.stun_len > STUN_CAP {return "stun_len out of range"}
 		if (f.state == .Hit_Stun || f.state == .Block_Stun) && f.stun_len == 0 {return "stun state without stun_len"}

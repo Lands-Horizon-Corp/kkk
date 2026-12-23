@@ -9,8 +9,9 @@
 | `src/sim` | Deterministic game logic (ADR 0002/0005), fixed-point, no allocation; `testing.odin` = test support only | nothing — never `vendor:`/sokol, never other src pkgs |
 | `src/anim` | Procedural humanoid rig: `pose_for(Fighter) -> Pose` (joints, planted feet, striking limb), pure function of sim state, two-bone IK, floats allowed, no sokol (ADR 0008, [systems/render.md](systems/render.md)) | `sim` |
 | `src/replay` | Command pattern for input (ADR 0016): `Command`, `Recording`, `Player`, Tekken notation, `.kkkrec` text files. File I/O lives here, never in `sim` | `sim` |
+| `src/shots` | Headless screenshots (ADR 0021, [systems/shots.md](systems/shots.md)): software rasterizer, PNG writer, contact sheets of `anim` poses; dev tooling used by `tools/shots` and `tests/shots`, floats allowed, no sokol | `sim`, `anim`, `replay` |
 | `src/render` | Graybox rendering + HUD (sokol gfx/gl/debugtext); floats allowed only here; reads sim state read-only; draws the `anim` rig. See [systems/render.md](systems/render.md) | `sim`, `anim`, `pace`, sokol |
-| `tests/{sim,anim,pace,replay}` | ALL tests (ADR 0013, [systems/tests.md](systems/tests.md)); never in `src`. Import the code with `game:sim` / `game:anim` / `game:pace`, public API only | the package under test, `core:testing` |
+| `tests/{sim,anim,pace,replay,shots}` | ALL tests (ADR 0013, [systems/tests.md](systems/tests.md)); never in `src`. Import the code with `game:sim` / `game:anim` / `game:pace`, public API only | the package under test, `core:testing` |
 | `src` (package main, `main.odin`) | Entry: sokol_app callbacks, 60 Hz accumulator, keyboard -> `sim.Input`, `-frames=N`, tracking allocator | all |
 
 Imports use the `game` collection (`-collection:game=src`, set by `scripts/common.py`) where code outside `src/` (the tests) needs a package; `src` packages import each other relatively.

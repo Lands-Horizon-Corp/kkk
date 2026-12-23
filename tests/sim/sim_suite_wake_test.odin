@@ -8,6 +8,7 @@ package sim_tests
 // P2, so every test runs for both players. Step 0 = the first step after the setup.
 
 import "core:fmt"
+import "core:strings"
 import "core:testing"
 
 COMBAT_DOC :: #load("../../docs/systems/combat.md", string)
@@ -663,11 +664,12 @@ wk_hit_kind :: proc(st: Fighter_State, frame: i32, level_atk: i32) -> (kind: Hit
 test_wake_happy_rolls_pass_high_and_mid_but_not_low_and_absolute :: proc(t: ^testing.T) {
 	want := [4]Hit_Kind{.Whiff, .Whiff, .Hit, .Hit}
 	for st in ([?]Fighter_State{.Roll_F, .Roll_B, .Side_Roll_L, .Side_Roll_R}) {
-		for atk in i32(1) ..= 4 {
+		for atk in LEVEL_ROWS {
 			for frame in ([?]i32{1, 7, 20}) {
 				k, after := wk_hit_kind(st, frame, atk)
-				testing.expectf(t, k == want[atk - 1], "%v frame %d vs atk %d: %v want %v", st, frame, atk, k, want[atk - 1])
-				if want[atk - 1] == .Hit { // a hit that reaches a roller interrupts it (not a lockout)
+				w := want[int(attack_row(atk).level)]
+				testing.expectf(t, k == w, "%v frame %d vs atk %d: %v want %v", st, frame, atk, k, w)
+				if w == .Hit { // a hit that reaches a roller interrupts it (not a lockout)
 					expect: Fighter_State = atk == 4 ? .Air_Hit : .Hit_Stun
 					testing.expectf(t, after == expect, "%v vs atk %d: reacted with %v", st, atk, after)
 				} else {
@@ -681,7 +683,7 @@ test_wake_happy_rolls_pass_high_and_mid_but_not_low_and_absolute :: proc(t: ^tes
 @(test)
 test_wake_happy_tech_rolls_are_invulnerable_for_their_first_8_frames :: proc(t: ^testing.T) {
 	for st in ([?]Fighter_State{.Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll}) {
-		for atk in i32(1) ..= 4 {
+		for atk in LEVEL_ROWS {
 			for frame in i32(1) ..= 14 {
 				k, _ := wk_hit_kind(st, frame, atk)
 				want: Hit_Kind
@@ -1089,7 +1091,7 @@ test_wake_happy_attack_rows_documented_in_combat_doc :: proc(t: ^testing.T) {
 	rows := ATTACKS
 	names: [len(ATTACKS)]string
 	for r, i in rows {
-		names[i] = r.name[2:] // "1 High jab" -> "High jab": the combat.md table has the id in its own column
+		names[i] = r.name[strings.index_byte(r.name, ' ') + 1:] // "1 Jab" -> "Jab": the combat.md table has the id in its own column
 	}
 	expect_in_doc_in_order(t, "attack rows", names[:], COMBAT_DOC, "| ", " |")
 }

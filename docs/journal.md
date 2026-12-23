@@ -1,5 +1,28 @@
 # Journal (newest first)
 
+## 2026-12-23 (headless screenshots; ADR 0021)
+
+- New `src/shots` (software rasterizer, PNG writer, camera, scene, capture, presets), CLI `tools/shots`, `make shots ARGS=...`, 10 tests in `tests/shots` (in `make check` / `make test`). Script (.kkkrec, inline `--p1` / `--p2`, or one of 22 presets) in, contact sheet PNG + text sidecar out, so the rig can be reviewed without a window. Nothing in sim / anim / render / replay was touched.
+- Sample sheets are written to `build/shots/` (gitignored). Not the sokol look: orthographic, no lighting, bone list duplicated from `draw_rig`.
+- Next: keep `scene.odin` in step with `draw_rig`; a preset per new move.
+
+## 2026-12-23 (movement animation audit; ADR 0020)
+
+- User: the movement animation does not look right (all areas, plus crouch punches). No window, so the rig was audited headless: `tests/anim/move_harness.odin` runs the real sim with scripted inputs and measures the pose per tick (pops, planted-foot slide, stride vs speed, crouch posture, strike tip). Findings and before / after numbers: ADR 0020 and render.md "Movement audit".
+- Fixes (render side only, `git diff src/sim` identical): `anim.blend_pose` / `Blender` (2 to 4 frame ease at state changes, gait phase from measured travel, attack ease ends before the first live frame, impact and knockdown states excluded); backdash / back-turn feet not planted; attack slide-step planted flag only where the body stands; crouch pelvis 0.33 (head top 0.11 m over the hurt cylinder, was 0.18); jump tuck and apex arms eased; crouch punches (d+1, d/b+2 ducked, d/f+1, d/f+2 half) keep a low posture and strike in the lower Mid band.
+- Tests: +16 `test_move_*` (anim 30 -> 46, total 584); one assertion relaxed (`test_anim_strike_tip_matches_sim_hit_volume` home threshold 0.3 -> 0.2). Sim tests and goldens untouched.
+- Open: the sim keeps the standing hurt cylinder during Attack (a ducking d+1 is still hit high), wall slide still slides sideways 0.019 m per tick. NOT seen on screen (no window): watch list in render.md.
+
+## 2026-12-23 (roadmap Phase 1: hand moves, buttons 1 and 2; ADR 0019)
+
+- `ATTACKS` is now the command table: `Move_Def` gained `button`, `dir` (`Cmd_Dir`), `link_to`, `cancel_until_frame`, `source` (`Move_Source`), flags `Launches_On_CH` and `String_Link`. 19 rows: 1..4 neutral per button, 5..8 wake attacks, 9..15 directional hand moves, 16..19 string links. `Fighter.atk` is still one i32 (no layout change). Direction is read from the canonical pad on the press-edge frame; buttons 3 and 4 ignore it.
+- Moves: `1`, `2`, `d/f+1`, `d/f+2`, `f+2`, `b+2`, `b+1`, `d+1`, `d/b+2`; strings `1,2`, `2,1`, `d/b+2,2`, `b+2,1` (link windows in the data, buffered follow-up fires once). WS+1 / WS+2 deferred to Phase 6, `d/f+2` CH launch to Phase 10 (flag only).
+- Golden proof (per-frame dump of both fighters, old vs new vs ablated): `GOLDEN_HASH_900` 0x770c841c5b4b4397 -> 0x1c9172deca0e0060 (the script presses `{Right,B1}`, first diff at step 182 when the jab lands: stun 24 -> 26); `GOLDEN_COMBAT_HASH` 0x170b284d4673cebe -> 0x9ae02a599996d9b2 (first diff at step 315: P2 `d/f+1`, atk 1 -> 9); `GOLDEN_KBD_HASH` unchanged. Ablated tree is identical to the old tree for every frame.
+- Existing tests edited (old graybox Mid id 2 became `d/f+1`, id 9): block, kd, wake, bt, common (`is_move_row`), p0 (two renamed pins, matrix loops), smoke and sim_test (golden comments), anim (IK and strike tip loop all rows). Full list in ADR 0019.
+- Anim: Mid-level hand punches get lunge and drop so the fist reaches the volume.
+- Tests: +34 `test_p1_*` (category `p1`), 517 sim + 3 + 30 + 18 = 568. `make framedata`: 0 unverified rows; `make transitions`: no flags. Reference JSON: 10 rows `implemented` / `tested` with `ours` notes.
+- Next: Phase 2 (kicks). NOT seen on screen (no window); play-test list in combat.md 8c.
+
 ## 2026-12-23 (Decision 7: opposite cardinals are neutral; ADR 0018)
 
 - `sim.canonical_input` (junk dropped, L+R and U+D cleared, buttons untouched) now runs once in `step`, before the ring, `prev_input`, edges and taps. Recordings store the canonical pad; text format `kkk-rec 2`, v1 files rejected (`Old_Version`).

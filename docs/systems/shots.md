@@ -1,0 +1,53 @@
+# Headless screenshots (`src/shots`, `tools/shots`)
+
+Script in, PNG out, no window and no GPU (ADR 0021). It runs the real sim from input scripts and draws the rig poses with a software rasterizer, so a motion can be reviewed as a filmstrip by anyone who can read an image. It is NOT the sokol renderer (no lighting, orthographic camera, different framing): it shows the pose data, not the look of the game.
+
+## Usage
+
+```text
+make shots ARGS="--preset walk_f --every 4 --count 12 --view side"
+python3 scripts/build.py build tools/shots && ./bin/shots --preset jump          # faster for many sheets
+shots [script.kkkrec] [--preset NAME] [--p1 "SCRIPT"] [--p2 "SCRIPT"]
+      [--frames 0,5,10 | --every N --count M [--start S]]
+      [--view side|top|front|three] [--cam mid|follow|fixed] [--scale N] [--cols N]
+      [--volumes] [--raw] [--dist METRES] [--out build/shots/name.png]
+shots --list
+```
+
+- Frame N is the state after N sim steps (frame 0 = the initial state). Panels are in the order given.
+- `--p1` / `--p2`: lines separated by `;`, each `<frame> [P1|P2] <notation>` (notation as in `src/replay`: `f`, `d/f+1`, `1+2`, `n` = release). Directions are relative to the fighter. A pad holds until its next line. Example: `--p1 "0 f;2 n;4 f;7 n"` is a forward dash. A `.kkkrec` file drives both pads.
+- `--dist D` puts the fighters D metres apart (default: the game's 4 m start). Attack presets use 1.0 to 1.4 m so the hit lands.
+- `--volumes` outlines the hurt volume (green) and the live hit volume (red); attack presets turn it on by default.
+- `--raw` draws `anim.pose_for`; the default is `anim.blend_pose` (what the game draws), fed every frame.
+- `--view`: side (along the line of the fighters, 10 degrees from above), top, front, three (yaw 35, pitch 18). `--cam`: `mid` fixed axes with the centre following the fighters (default), `follow` the axes also turn with the line between the fighters (like the game camera), `fixed` one centre for the whole sheet (absolute travel is visible).
+- `--scale N` multiplies the panel size (360 x 300) and the text; `--cols N` forces the column count (default: as many as fit in 2400 px).
+- Output: `build/shots/<name>_<view>.png` and a `.txt` sidecar next to it (per panel and fighter: state, state_frame, attack row, position, y, facing, planted feet, phase, striking limbs, hand and foot joints).
+
+## Reading a panel
+
+Top left: frame number, then `P1` / `P2` state, state_frame (and `A<row>` during an attack). Blue = P1, red = P2, left limbs darker, yellow = a limb whose hit volume is live, white dot on the head = facing, green ring on the ground = a planted foot, dark disc = shadow (0.3 m), grid = 1 m lines in world x and z.
+
+## Presets (`shots --list`)
+
+`walk_f walk_b dash backdash run sidestep sidewalk crouch crouch_walk crouch_dash jump jump_f guard crouch_guard duck_high bt hit1 hit2 df1 d1 db2 string12`. Each is a script plus default `every` / `count` / `dist` / `volumes` in `src/shots/preset.odin`. `bt` has P2 sidewalking round P1 (P1 goes back-turned). `guard` / `crouch_guard` / `duck_high` have P2 attack P1 at 1 m.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `src/shots/png.odin` | PNG writer (stored deflate) and reader, CRC32, Adler32 |
+| `src/shots/canvas.odin`, `font.odin` | RGB canvas with clip, anti-aliased primitives, 5x7 font |
+| `src/shots/view.odin` | orthographic camera, `project`, sheet layout (`layout_for`) |
+| `src/shots/scene.odin` | one panel: grid, shadows, volumes, rig (same bone radii as `draw_rig`), labels |
+| `src/shots/capture.odin` | script to `Recording`, sim run to snapshots, sheet, sidecar |
+| `src/shots/preset.odin` | the named scripts |
+| `tools/shots/main.odin` | the CLI |
+| `tests/shots/shots_test.odin` | 10 tests (`make test`) |
+
+## Limits
+
+- Orthographic only; no lighting; colours and framing differ from the game. A pose that reads well here can still look different on screen (and the other way round).
+- The bone list of `scene.odin` duplicates `draw_rig` in `src/render/render.odin`: change both when the rig drawing changes.
+- Frames above 20000 are refused. A script line past the last requested frame is a parse error (the recording length is `last frame + 1`).
+- Facing is whatever the sim keeps (`--dist` only moves the fighters along x; both start facing each other).
+- Output PNGs are uncompressed (about 4 MB for a 12 panel sheet), in `build/shots/` (gitignored).

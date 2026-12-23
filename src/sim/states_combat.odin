@@ -3,34 +3,77 @@ package sim
 // Attack, Hit_Stun, Block_Stun: the states that lock a fighter for a number of frames.
 // Tables and hit resolution live in combat.odin.
 
-// Newest unconsumed attack-button press edge within ATTACK_BUFFER_FRAMES (ties: lowest button). 0 = none.
+// Command direction on one frame's pad, relative to the fighter (idx maps P1 / P2). Up counts as neutral (no hand move
+// uses it); down + fwd / back are the diagonals, down alone is `d`.
 @(private)
-attack_buffered :: proc "contextless" (f: ^Fighter) -> i32 {
+cmd_dir_of :: proc "contextless" (idx: int, inp: Input) -> Cmd_Dir {
+	d := read_dirs(idx, inp)
+	switch {
+	case d.up:
+		return .Neutral
+	case d.down && d.fwd:
+		return .DF
+	case d.down && d.back:
+		return .DB
+	case d.down:
+		return .D
+	case d.fwd:
+		return .F
+	case d.back:
+		return .B
+	}
+	return .Neutral
+}
+
+// The move row picked by the newest unconsumed attack-button press edge within ATTACK_BUFFER_FRAMES (ties: lowest button):
+// its button plus the direction held on the frame of that press edge, through the command table. 0 = no press.
+@(private)
+attack_buffered :: proc "contextless" (f: ^Fighter, idx: int) -> i32 {
 	for k in 0 ..= ATTACK_BUFFER_FRAMES {
 		if !live(f, k) {continue}
 		cur, prev := hist_input(f, k), hist_input(f, k + 1)
-		for b, i in ATTACK_BUTTONS {
-			if b in cur && b not_in prev {return i32(i + 1)}
+		for b in ATTACK_BUTTONS {
+			if b in cur && b not_in prev {return move_for_command(b, cmd_dir_of(idx, cur))}
 		}
 	}
 	return 0
 }
 
-// Starts attack row `id` (1..4). The press, and any older buffered input, is spent.
+// Is there an unconsumed press edge of `btn` within ATTACK_BUFFER_FRAMES (the string follow-up press)?
+@(private)
+button_buffered :: proc "contextless" (f: ^Fighter, btn: Button) -> bool {
+	for k in 0 ..= ATTACK_BUFFER_FRAMES {
+		if live(f, k) && btn in hist_input(f, k) && btn not_in hist_input(f, k + 1) {return true}
+	}
+	return false
+}
+
+// Starts attack row `id` (a move row). The press, and any older buffered input, is spent. The row is written AFTER the
+// transition: re-entering Attack from a string link runs attack_exit, which clears atk / has_hit of the old move.
 @(private)
 start_attack :: proc "contextless" (f: ^Fighter, id: i32) {
-	f.atk = id
-	f.has_hit = 0
 	f.hold_age = 0
 	f.prejump_len = 0
 	consume_inputs(f)
 	enter_state(f, .Attack)
+	f.atk = id
+	f.has_hit = 0
 }
 
 // Attack: locked for startup + active + recovery; a move that never connected is recorded as a whiff.
 @(private)
 attack_update :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
 	row := attack_row(f.atk)
+	// String link (ADR 0019): inside the row's window, a buffered press of the follow-up's button starts the follow-up row at
+	// once (its own startup, hit level and advantage). Taken whether the first hit landed, was blocked or whiffed; the window
+	// never opens before the first move's active frames are over, and the press is consumed so it fires once.
+	if row.link_to != 0 {
+		n := f.state_frame + 1
+		if n >= row.cancel_from_frame && n <= row.cancel_until_frame && button_buffered(f, attack_row(row.link_to).button) {
+			start_attack(f, row.link_to)
+			return
+		}
+	}
 	if f.state_frame < attack_total(row) {return}
 	if f.has_hit == 0 {
 		record_out(f, .Whiff, row.level)

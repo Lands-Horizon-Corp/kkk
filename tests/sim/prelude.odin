@@ -120,6 +120,12 @@ frame_advantage :: sim.frame_advantage
 hit_stun_length :: sim.hit_stun_length
 is_counter_hit :: sim.is_counter_hit
 Move_Def :: sim.Move_Def
+Move_Source :: sim.Move_Source
+Cmd_Dir :: sim.Cmd_Dir
+move_for_command :: sim.move_for_command
+is_move_row :: sim.is_move_row
+WAKE_ATTACK_FIRST :: sim.WAKE_ATTACK_FIRST
+WAKE_ATTACK_LAST :: sim.WAKE_ATTACK_LAST
 Move_Flag :: sim.Move_Flag
 Move_Flags :: sim.Move_Flags
 STANCE_COUNTER_HIT :: sim.STANCE_COUNTER_HIT
@@ -148,6 +154,10 @@ is_roll_state :: sim.is_roll_state
 isqrt :: sim.isqrt
 kd_can_tech :: sim.kd_can_tech
 level_band :: sim.level_band
+attack_active :: sim.attack_active
+BAND_HIGH_HI :: sim.BAND_HIGH_HI
+BAND_MID_LO :: sim.BAND_MID_LO
+BAND_MID_HI :: sim.BAND_MID_HI
 pressed_within :: sim.pressed_within
 released_within :: sim.released_within
 reset_match :: sim.reset_match

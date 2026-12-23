@@ -334,21 +334,34 @@ Numbers likely to be felt as sluggish in play. Reference = our own spec history 
 | Sidestep chain grace | 12 f | addendum: continuous sideways rule | ok |
 | Run start (2nd `f` press -> Run) | 12 f | v2: RUN checked once at dash f12 | ok |
 
-### 10.6 Attack frame data (Move_Def, ADR 0017)
+### 10.6 Attack frame data (Move_Def, ADR 0017 / 0019)
 
-Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun after the hit frame minus attacker active + recovery) and `sim` is the same number MEASURED by stepping the real sim (P1 swings at 1.2 m; block = back held, Low = d/b). `damage`, `chip` and `hitstop` are data only (health-free game, hitstop not applied). The Absolute knocks down, so it has no hit advantage.
+Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun after the hit frame minus attacker active + recovery) and `sim` is the same number MEASURED by stepping the real sim (P1 swings at 1.2 m with the defender at the wall; block = back held, Low = d/b; CH = the defender starts its own 40 f Absolute, so the hit lands in its startup; a string link is measured from its own start after the starter, ADR 0019). `damage`, `chip` and `hitstop` are data only (health-free game, hitstop not applied). The Absolute knocks down, so it has no hit advantage. `src` = where the numbers come from (`Jin_TK8` = startup and advantage adopted from the reference list, `Placeholder` = our own, `Graybox` = the pre-Phase-1 test rows).
 
-| Row | Level | Startup | Active | Recovery | Total | Blockstun | Hitstun | CH hitstun | adv block | sim block | adv hit | sim hit | Verified |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 High jab | High | 10 | 3 | 12 | 25 | 17 | 24 | - | +1 | +1 | +8 | +8 | yes |
-| 2 Mid | Mid | 14 | 3 | 16 | 33 | 14 | 24 | - | -6 | -6 | +4 | +4 | yes |
-| 3 Low | Low | 18 | 3 | 20 | 41 | 12 | 26 | - | -12 | -12 | +2 | +2 | yes |
-| 4 Absolute | Absolute | 40 | 4 | 28 | 72 | 0 | 40 | - | n/a (unblockable) | n/a | n/a (knockdown) | n/a | yes |
+| Row | Input | Level | Startup | Active | Recovery | Total | Blockstun | Hitstun | CH hitstun | adv block | sim block | adv hit | sim hit | adv CH | sim CH | src | Verified |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 Jab | 1 | High | 10 | 2 | 15 | 27 | 19 | 26 | - | +1 | +1 | +8 | +8 | +8 | +8 | Jin_TK8 | yes |
+| 2 Right jab | 2 | High | 10 | 2 | 17 | 29 | 20 | 29 | - | +0 | +0 | +9 | +9 | +9 | +9 | Jin_TK8 | yes |
+| 3 Low | 3 | Low | 18 | 3 | 20 | 41 | 12 | 26 | - | -12 | -12 | +2 | +2 | +2 | +2 | Graybox | yes |
+| 4 Absolute | 4 | Absolute | 40 | 4 | 28 | 72 | 0 | 40 | - | n/a (unblockable) | n/a | n/a (knockdown) | n/a | n/a | n/a | Graybox | yes |
+| 9 d/f+1 Mid left punch | d/f+1 | Mid | 13 | 2 | 16 | 31 | 16 | 23 | 25 | -3 | -3 | +4 | +4 | +6 | +6 | Jin_TK8 | yes |
+| 10 d/f+2 Mid right punch | d/f+2 | Mid | 15 | 2 | 22 | 39 | 16 | 31 | 36 | -9 | -9 | +6 | +6 | +11 | +11 | Placeholder | yes |
+| 11 f+2 High poke | f+2 | High | 14 | 2 | 18 | 34 | 15 | 25 | - | -6 | -6 | +4 | +4 | +4 | +4 | Placeholder | yes |
+| 12 b+2 Backsway right punch | b+2 | Mid | 15 | 2 | 20 | 37 | 12 | 23 | - | -11 | -11 | +0 | +0 | +0 | +0 | Jin_TK8 | yes |
+| 13 b+1 Backsway left punch | b+1 | High | 12 | 2 | 17 | 31 | 11 | 22 | - | -9 | -9 | +2 | +2 | +2 | +2 | Jin_TK8 | yes |
+| 14 d+1 Crouch mid punch | d+1 | Mid | 16 | 2 | 18 | 36 | 13 | 23 | - | -8 | -8 | +2 | +2 | +2 | +2 | Placeholder | yes |
+| 15 d/b+2 Ducking mid punch | d/b+2 | Mid | 16 | 2 | 20 | 38 | 13 | 19 | - | -10 | -10 | -4 | -4 | -4 | -4 | Jin_TK8 | yes |
+| 16 1,2 Right (High) | 2 (after 1) | High | 4 | 2 | 17 | 23 | 17 | 26 | - | -3 | -3 | +6 | +6 | +6 | +6 | Jin_TK8 | yes |
+| 17 2,1 Left (Mid) | 1 (after 2) | Mid | 5 | 2 | 18 | 25 | 18 | 27 | - | -3 | -3 | +6 | +6 | +6 | +6 | Jin_TK8 | yes |
+| 18 d/b+2,2 Right (High) | 2 (after d/b+2) | High | 7 | 2 | 24 | 33 | 15 | 20 | - | -12 | -12 | -7 | -7 | -7 | -7 | Jin_TK8 | yes |
+| 19 b+2,1 Left (Mid) | 1 (after b+2) | Mid | 6 | 2 | 20 | 28 | 14 | 25 | - | -9 | -9 | +2 | +2 | +2 | +2 | Jin_TK8 | yes |
+
+Attack rows that did not verify: 0. Hand rows 9..15 are the singles, 16..19 the string links (advantage measured from the link). `d/f+2` declares `Launches_On_CH`: only its `ch_hitstun` applies (juggles are Phase 10). WS+1 / WS+2 (hands out of the crouch rise) are Phase 6, not built.
 <!-- framedata:end -->
 
 ## 11. Test documentation
 
-- **Location:** every test lives in the top-level `tests/` folder, never in `src/` (rule, layout, helpers and how to add a test: [tests.md](tests.md)). `tests/sim` = **483 sim tests** (`sim_test.odin` original tests + `sim_suite_*_test.odin` categorized tests, package `sim_tests`; 42 are combat tests, 19 test the state pattern), `tests/pace` = 3 pure pacing tests, `tests/anim` = 30 rig tests. `make test` runs all three (sim about 3.4 s).
+- **Location:** every test lives in the top-level `tests/` folder, never in `src/` (rule, layout, helpers and how to add a test: [tests.md](tests.md)). `tests/sim` = **517 sim tests** (`sim_test.odin` original tests + `sim_suite_*_test.odin` categorized tests, package `sim_tests`; 42 are combat tests, 19 test the state pattern), `tests/pace` = 3 pure pacing tests, `tests/anim` = 30 rig tests. `make test` runs all three (sim about 3.4 s).
 - Tests run the REAL sim (no mocks), pure and contextless; they use `core:testing`, `core:thread` and `base:runtime` type info, and only the PUBLIC API of `src/sim` (plus the `test_*` wrappers of `src/sim/testing.odin`).
 
 ### 11.1 How to run
@@ -394,12 +407,13 @@ Category = test-name prefix (`test_<cat>_`), selected by `scripts/test_cat.py`. 
 | trans | 21 | Smooth transitions (ADR 0015, section 21): finite exit for every state, no dead frame / flicker over the whole matrix, one recovery helper, held-Up Landing cancel, buffered rows with the 6 f look-back, Guard cancel once, Run release attack, Rising Guard / Backdash, Bt_Turn lockout, P1 / P2 mirror and rollback inside every transition, poison, zero, chaos reaches every state + scale fuzz, the generated matrix has no flags |
 | socd | 14 | Opposite cardinals are neutral (ADR 0018, section 2): `canonical_input` exhaustive over all 65 536 pad values (idempotent, buttons untouched, junk dropped), zero input, junk before the ring, `f+b` / `u+d` neutral for both sides (no edge, tap, jump, crouch, sidestep), release one side = a real edge, button chords untouched, dirty stream == hand-stripped stream, P1 / P2 mirror, rollback through a burst, chaos with opposite cardinals and a clean ring, stale ring poison, crouch dash through a dirty `d` step |
 | p0 | 35 | Phase 0 attack pipeline (ADR 0017): Move_Def rows pinned to today's numbers, data-only fields zero, `frame_advantage` formula and measured against the real sim, counter-hit flag (startup yes; idle, block, recovery, trade no), `ch_hitstun` selection, one hit per move over a multi-frame active window, guard matrix from the data and in the sim, stun exit with no dead frame, CH stance clamp / wipe, P1 / P2 mirror, trade mirror, rollback through a CH, CH fuzz, and the notation-script helper (`tests/sim/script_helper.odin`, 3 helper tests plus bad-script and empty-script cases) |
+| p1 | 34 | Phase 1 hand moves (ADR 0019): the command table pinned (button x direction, unique commands, links never commands, buttons 3 and 4 ignore directions), direction priority through the real sim for P1 and P2 (d/f beats f beats neutral, u counts as neutral, the direction is read on the press frame, f+b / u+d never select f+ or b+ moves), every move starts on its input, startup / active / recovery equal the data, measured block / hit / CH advantage equal the data for every single and every string link (measured from the link), the i10 punish floor (-10 punished by the jab, -9 blocked, with scripts), High ducked / Mid hits crouchers for every hand move and the whole matrix for P1 and P2, hit-volume range edges, pushbox separate, CH on d/f+1 and d/f+2 (flag declared, no launch), link windows swept over every press step (starts only inside the window, buffer included, fires once, no link after the window, a whiffed starter still links, an interrupted starter does not), two hits per string with one `has_hit` per move, corrupted move ids and all 256 pads through a string, mirror hash for every move, rollback at every step of a string, fuzz reaches every hand move (invariants + mirror) |
 | ladder | 2 | skill tiers (11.4) and buffering-beats-late-input |
 | (uncategorized) | 51 | the 46 original `tests/sim/sim_test.odin` tests + 5 `test_tapheld_*` tests of `sim_suite_upwindow_test.odin` (fixed math, walk, sidestep, crouch, pending, tap/hold, run, body push, jump, ring buffer, cancel rows boundary/mirror/buffer/consume, KBD, held-Up re-jump, golden hash, snapshot, mirror symmetry) |
 
 `src/anim` has 30 tests (29 + 1 label test for the ADR 0014 states) (14 + 6 knockdown pose tests + 6 wakeup pose tests + 3 crouch-movement pose tests (low shuffle with alternating feet, low lunge that starts and ends in the crouch, state labels): bones / floor / mirror for every wake state, monotonic rise, rolls turn about the right axis, wake-attack tip = hit-volume centre, a fighter not facing the opponent, state labels). `src/pace` (3 tests): empty stats are zero, rolling window / judder / clamp counts, tick saturation.
 
-Category counts add up: 28 + 16 + 7 + 9 + 9 + 8 + 8 + 8 + 2 + 10 + 19 + 19 + 35 + 54 + 9 + 35 + 26 + 16 + 8 + 10 + 7 + 9 + 10 + 21 + 35 = 418, plus 51 uncategorized = 469 (ADR 0014 added 60 tests, ADR 0015 added 21) (the `atk` selector is a cross-cut of 42 combat tests, not an extra category).
+Category counts add up: 28 + 16 + 7 + 9 + 9 + 8 + 8 + 8 + 2 + 10 + 19 + 19 + 35 + 54 + 9 + 35 + 26 + 16 + 8 + 10 + 7 + 9 + 10 + 21 + 35 = 418, plus 51 uncategorized = 469 (ADR 0019 added the 34 p1 tests; ADR 0014 added 60 tests, ADR 0015 added 21) (the `atk` selector is a cross-cut of 42 combat tests, not an extra category).
 
 ### 11.3 Invariants checked per frame (`check_invariants`)
 
@@ -970,7 +984,7 @@ Render-only (ADR 0008, details in [render.md](render.md), code in `src/anim`). T
 | Dash_F / Run | long stride 2.0 m, flight phase between steps, forward lean, pumping arms; Run continues the dash phase |
 | Backdash | short hop: both feet leave the ground, knees tucked, lean back |
 | Sidestep / Sidewalk | cross-step along the orbit tangent, feet swap sides, body leans into the move |
-| Crouch / Crouch_Block / Rising | deep squat (head about 1.06 m); Crouch_Block hands low (Low guard); Rising stands up over 8 f |
+| Crouch / Crouch_Block / Rising | deep squat (head centre about 1.0 m, head top 1.11 m, ADR 0020); Crouch_Block hands low (Low guard); Rising stands up over 8 f |
 | Pre_Jump / Jump | crouch-load, then knees tucked, body follows sim `y` |
 | Guard / Block_Stun | hands up (High/Mid); crouch Block_Stun keeps the low guard; recoil decays over the stun |
 | Hit_Stun | torso snaps back, arms fly out, recovers over the stun |
@@ -1185,9 +1199,9 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Crouch_Block | - | - | 0 f | 0 | 0 | Neutral (L0) |
 | Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
 | Guard | 8 f | Neutral | 3 f | 0 | 13 | n/a |
-| Attack | 25 f | Neutral | 24 f | 8 | 21 | n/a |
-| Hit_Stun | 24 f | Neutral | 23 f | 6 | 21 | n/a |
-| Block_Stun | 17 f | Guard | 16 f | 1 | 2 | Neutral (L16) |
+| Attack | 27 f | Neutral | 26 f | 8 | 21 | n/a |
+| Hit_Stun | 26 f | Neutral | 25 f | 6 | 21 | n/a |
+| Block_Stun | 19 f | Guard | 18 f | 1 | 2 | Neutral (L18) |
 | Air_Hit | 23 f | Kd_Bounce | 21 f | 5 | 21 | n/a |
 | Kd_Bounce | 7 f | FUFT | 0 f | 2 | 5 | n/a |
 | FUFA | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |

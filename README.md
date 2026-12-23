@@ -108,7 +108,8 @@ src/                  # game code (code only, no tests)
   anim/               # procedural humanoid rig (pose from sim state)
   pace/               # frame pacing stats
   render/             # sokol presentation: scene, rig drawing, HUD
-tests/                # ALL tests: sim/ (package sim_tests), anim/, pace/, replay/ (docs/systems/tests.md)
+  shots/              # headless screenshots (software rasterizer + PNG), used by tools/shots
+tests/                # ALL tests: sim/ (package sim_tests), anim/, pace/, replay/, shots/ (docs/systems/tests.md)
 assets/
   models/  moves/  shaders/
 docs/                 # knowledge base: GDD, architecture, ADRs, journal
@@ -139,7 +140,8 @@ python3 scripts/setup_deps.py          # once: fetches and builds pinned deps in
 python3 scripts/build.py run tools/smoke   # expect: "smoke ok"
 python3 scripts/shaders.py             # compile assets/shaders/*.glsl -> .odin
 python3 scripts/build.py run src       # the game
-make test                              # all tests (tests/sim, tests/pace, tests/anim, tests/replay); make lint / lint-fix for markdown; make help lists the rest
+make shots ARGS="--preset walk_f --view side"   # headless PNG filmstrip of the rig in build/shots/ (docs/systems/shots.md)
+make test                              # all tests (tests/sim, tests/pace, tests/anim, tests/replay, tests/shots); make lint / lint-fix for markdown; make help lists the rest
 ```
 
 ## License

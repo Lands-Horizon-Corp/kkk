@@ -6,7 +6,7 @@ ARGS ?=
 .DEFAULT_GOAL := help
 FUZZ_ITERS ?= 2000000
 CAT ?= happy
-.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata transitions lint lint-fix
+.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata transitions shots lint lint-fix
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
@@ -17,29 +17,33 @@ setup: ## install/build pinned third-party deps (once per machine)
 version: ## show pinned vs installed Odin
 	@echo "pinned:    $$(cat .odin-version)"; echo "installed: $$(odin version)"
 
-check: ## type-check + vet src/sim, src/pace, src/anim, src/replay, tests/*, tools/framedata, tools/transitions and src
+check: ## type-check + vet src/sim, src/pace, src/anim, src/replay, src/shots, tests/*, tools/framedata, tools/transitions, tools/shots and src
 	$(PY) scripts/build.py check src/sim -no-entry-point
 	$(PY) scripts/build.py check src/pace -no-entry-point
 	$(PY) scripts/build.py check src/anim -no-entry-point
 	$(PY) scripts/build.py check src/replay -no-entry-point
+	$(PY) scripts/build.py check src/shots -no-entry-point
 	$(PY) scripts/build.py check tests/sim -no-entry-point
 	$(PY) scripts/build.py check tests/pace -no-entry-point
 	$(PY) scripts/build.py check tests/anim -no-entry-point
 	$(PY) scripts/build.py check tests/replay -no-entry-point
+	$(PY) scripts/build.py check tests/shots -no-entry-point
 	$(PY) scripts/build.py check tools/framedata
 	$(PY) scripts/build.py check tools/transitions
+	$(PY) scripts/build.py check tools/shots
 	@if ls src/*.odin >/dev/null 2>&1; then $(PY) scripts/build.py check src; fi
 
-test: ## run the tests in tests/{sim,pace,anim,replay}
+test: ## run the tests in tests/{sim,pace,anim,replay,shots}
 	$(PY) scripts/build.py test tests/sim
 	$(PY) scripts/build.py test tests/pace
 	$(PY) scripts/build.py test tests/anim
 	$(PY) scripts/build.py test tests/replay
+	$(PY) scripts/build.py test tests/shots
 
 fuzz: ## heavy sim fuzz (FUZZ_ITERS=2000000; categories chaos/poison/sync/integ scale with it)
 	$(PY) scripts/build.py test tests/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
 
-test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch|bt|land|rise|wall|cdchain|ease|trans|p0|socd
+test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch|bt|land|rise|wall|cdchain|ease|trans|p0|socd|p1
 	$(PY) scripts/test_cat.py $(CAT)
 
 build: ## build the game into bin/
@@ -56,6 +60,9 @@ shaders: ## compile assets/shaders/*.glsl
 
 framedata: ## regenerate the frame-data section of docs/systems/movement.md from the real sim
 	$(PY) scripts/framedata.py
+
+shots: ## headless screenshots of the rig to build/shots/*.png (ARGS="--preset walk_f --every 4 --count 12 --view side"; shots --list)
+	$(PY) scripts/build.py run tools/shots -- $(ARGS)
 
 lint: ## check all markdown with markdownlint (config: .markdownlint-cli2.jsonc; needs node)
 	npx --yes markdownlint-cli2

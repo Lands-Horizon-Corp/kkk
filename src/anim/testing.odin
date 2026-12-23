@@ -29,3 +29,12 @@ test_ik_miss :: proc "contextless" (f: ^sim.Fighter, who: int) -> f32 {
 	}
 	return worst
 }
+
+// Stride lengths (m) of the backward walk and the dash / run gait.
+test_walk_b_stride :: proc "contextless" () -> f32 {
+	return WALK_B_GAIT.stride
+}
+
+test_dash_stride :: proc "contextless" () -> f32 {
+	return DASH_GAIT.stride
+}

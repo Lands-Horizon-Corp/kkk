@@ -161,13 +161,13 @@ rule_always :: proc "contextless" (_: ^Fighter, _: ^Step_Ctx) -> bool {
 rule_keep_state :: proc "contextless" (_: ^Fighter, _: ^Step_Ctx) {}
 
 @(private)
-rule_attack_applies :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) -> bool {
-	return (is_walking(f) || is_crouching(f)) && attack_buffered(f) != 0
+rule_attack_applies :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) -> bool {
+	return (is_walking(f) || is_crouching(f)) && attack_buffered(f, c.idx) != 0
 }
 
 @(private)
-rule_attack_run :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
-	start_attack(f, attack_buffered(f))
+rule_attack_run :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
+	start_attack(f, attack_buffered(f, c.idx))
 }
 
 @(private)

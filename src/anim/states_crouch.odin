@@ -11,10 +11,10 @@ CROUCH_WALK_GAIT :: Gait{0.50, 0.60, 0.05}
 
 // Crouch_Walk: the crouch with the feet alternating along the facing axis; the pelvis dips a little on each step.
 @(private)
-crouch_walk_spec :: proc "contextless" (sf: i32) -> Spec {
+crouch_walk_spec :: proc "contextless" (sf: i32, travel: f32) -> Spec {
 	base := crouch_spec(false)
 	s := base
-	ph := fx(sim.CROUCH_WALK_SPEED) * f32(sf) / CROUCH_WALK_GAIT.stride
+	ph := gait_dist(travel, 0, fx(sim.CROUCH_WALK_SPEED), sf) / CROUCH_WALK_GAIT.stride
 	apply_gait(&s, CROUCH_WALK_GAIT, ph, 1, 0, {1, 0, 0})
 	s.pelvis.z = base.pelvis.z - 0.015 * (0.5 + 0.5 * math.cos(4 * math.PI * ph))
 	return lerp_spec(base, s, clamp(f32(sf) / 4, 0, 1))

@@ -164,7 +164,7 @@ test_kd_happy_airborne_defender :: proc(t: ^testing.T) {
 // A non-knockdown attack on an airborne fighter is still record-only (juggle stays backlog).
 @(test)
 test_kd_happy_other_attacks_keep_old_air_behaviour :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 2 {
+	for atk in ([?]i32{1, 9}) {
 		s: Game_State
 		duel_init(&s)
 		d := &s.fighters[1]
@@ -185,8 +185,8 @@ test_kd_happy_states_have_the_documented_constants :: proc(t: ^testing.T) {
 	testing.expect_value(t, HURT_GROUND_H, FIXED_ONE * 3 / 10)
 	row := attack_row(4)
 	testing.expect(t, row.knockdown && row.orient == .FUFT, "Absolute knocks down, default FUFT")
-	for id in i32(1) ..= 3 {
-		testing.expect(t, !attack_row(id).knockdown, "only the Absolute knocks down")
+	for r in ATTACKS {
+		testing.expectf(t, (r.id == 4) == r.knockdown, "%s: only the Absolute knocks down", r.name)
 	}
 	testing.expect(t, is_grounded_state(attack_row(4).orient))
 }
@@ -280,7 +280,7 @@ test_kd_happy_facing_locked_through_the_loop :: proc(t: ^testing.T) {
 test_kd_happy_grounded_hurt_volume_matrix :: proc(t: ^testing.T) {
 	want := [4]Hit_Kind{.Whiff, .Whiff, .Hit, .Hit} // High, Mid, Low, Absolute
 	for st in ([?]Fighter_State{.Kd_Bounce, .FUFA, .FDFT, .FUFT, .FDFA}) {
-		for atk in i32(1) ..= 4 {
+		for atk in LEVEL_ROWS {
 			s: Game_State
 			duel_init(&s)
 			kd_put(&s.fighters[1], st)
@@ -290,7 +290,7 @@ test_kd_happy_grounded_hurt_volume_matrix :: proc(t: ^testing.T) {
 			step(&s, {{}, {}})
 			got := Hit_Kind(s.fighters[0].out_kind)
 			if got == .None {got = .Whiff} // a move that never reached the volume records nothing yet
-			testing.expectf(t, got == want[atk - 1], "%v vs atk %d: %v want %v", st, atk, got, want[atk - 1])
+			testing.expectf(t, got == want[int(attack_row(atk).level)], "%v vs atk %d: %v want %v", st, atk, got, want[int(attack_row(atk).level)])
 			// hits on a downed body are lockouts: no reaction, no re-knockdown, no stun
 			testing.expect_value(t, s.fighters[1].state, st)
 			testing.expect_value(t, s.fighters[1].state_frame, 1)
@@ -303,7 +303,7 @@ test_kd_happy_grounded_hurt_volume_matrix :: proc(t: ^testing.T) {
 @(test)
 test_kd_happy_air_hit_and_wake_stand_use_the_standing_volume :: proc(t: ^testing.T) {
 	for st in ([?]Fighter_State{.Air_Hit, .Wake_Stand}) {
-		for atk in i32(1) ..= 4 {
+		for atk in LEVEL_ROWS {
 			s: Game_State
 			duel_init(&s)
 			kd_put(&s.fighters[1], st)
@@ -382,7 +382,7 @@ test_kd_sad_button_spam_while_grounded_does_nothing :: proc(t: ^testing.T) {
 @(test)
 test_kd_happy_no_juggle_hits_during_the_loop_change_nothing :: proc(t: ^testing.T) {
 	for st in KD_ALL_STATES {
-		for atk in i32(1) ..= 4 {
+		for atk in LEVEL_ROWS {
 			a, b: Game_State
 			duel_init(&a)
 			kd_put(&a.fighters[0], .Neutral)
@@ -500,7 +500,7 @@ test_kd_sad_evaded_absolute_does_not_knock_down :: proc(t: ^testing.T) {
 // The three weaker attacks never launch anybody, hit or not.
 @(test)
 test_kd_sad_other_attacks_never_knock_down :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 3 {
+	for atk in ([?]i32{1, 9, 3}) {
 		s: Game_State
 		duel_init(&s)
 		inject_attack(&s.fighters[0], atk)

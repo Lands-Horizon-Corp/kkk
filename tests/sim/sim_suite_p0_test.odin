@@ -31,9 +31,16 @@ p0_p2_hit :: proc(s: ^Game_State) -> bool {
 // ---------------------------------------------------------------- HAPPY: the data layer
 
 @(test)
-test_p0_happy_move_def_rows_keep_todays_numbers :: proc(t: ^testing.T) {
-	// id, startup, active, recovery, blockstun, hitstun (the pre-ADR-0017 table, pinned)
-	want := [?][6]i32{{1, 10, 3, 12, 17, 24}, {2, 14, 3, 16, 14, 24}, {3, 18, 3, 20, 12, 26}, {4, 40, 4, 28, 0, 40}, {5, 14, 3, 22, 12, 24}, {6, 16, 3, 22, 14, 24}, {7, 10, 2, 16, 10, 22}, {8, 14, 3, 11, 14, 26}}
+test_p0_happy_move_def_rows_are_pinned :: proc(t: ^testing.T) {
+	// id, startup, active, recovery, blockstun, hitstun. Rows 3..8 are the pre-ADR-0017 numbers, unchanged. Rows 1 and 2 became
+	// the Phase 1 jabs (ADR 0019); rows 9..19 are the Phase 1 hand moves and string links.
+	want := [?][6]i32{
+		{1, 10, 2, 15, 19, 26}, {2, 10, 2, 17, 20, 29}, {3, 18, 3, 20, 12, 26}, {4, 40, 4, 28, 0, 40},
+		{5, 14, 3, 22, 12, 24}, {6, 16, 3, 22, 14, 24}, {7, 10, 2, 16, 10, 22}, {8, 14, 3, 11, 14, 26},
+		{9, 13, 2, 16, 16, 23}, {10, 15, 2, 22, 16, 31}, {11, 14, 2, 18, 15, 25}, {12, 15, 2, 20, 12, 23},
+		{13, 12, 2, 17, 11, 22}, {14, 16, 2, 18, 13, 23}, {15, 16, 2, 20, 13, 19}, {16, 4, 2, 17, 17, 26},
+		{17, 5, 2, 18, 18, 27}, {18, 7, 2, 24, 15, 20}, {19, 6, 2, 20, 14, 25},
+	}
 	testing.expect_value(t, len(ATTACKS), len(want))
 	rows := ATTACKS
 	for r, i in rows {
@@ -45,9 +52,17 @@ test_p0_happy_move_def_rows_keep_todays_numbers :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_p0_happy_data_only_fields_are_zero_and_never_applied :: proc(t: ^testing.T) {
+test_p0_happy_data_only_fields_are_inert_and_never_applied :: proc(t: ^testing.T) {
+	// the health-free game: damage / chip / hitstop are data only and stay 0 in every row; ch_hitstun, the link window and
+	// the flags are set ONLY where Phase 1 gave a row one (d/f+1, d/f+2 have a CH hitstun; the four string starters have a link)
 	for r in ATTACKS {
-		testing.expectf(t, r.damage == 0 && r.chip_on_block == 0 && r.hitstop == 0 && r.ch_hitstun == 0 && r.cancel_from_frame == 0 && r.flags == {}, "%s: a data-only field is set", r.name)
+		testing.expectf(t, r.damage == 0 && r.chip_on_block == 0 && r.hitstop == 0, "%s: a data-only field is set", r.name)
+		testing.expectf(t, (r.ch_hitstun != 0) == (r.id == 9 || r.id == 10), "%s: ch_hitstun %d", r.name, r.ch_hitstun)
+		testing.expectf(t, (r.cancel_from_frame != 0) == (r.link_to != 0), "%s: link window without a link", r.name)
+		want_flags: Move_Flags
+		if r.id == 10 {want_flags = {.Launches_On_CH}}
+		if r.id >= 16 {want_flags = {.String_Link}}
+		testing.expectf(t, r.flags == want_flags, "%s: flags %v", r.name, r.flags)
 	}
 }
 
@@ -67,11 +82,11 @@ test_p0_happy_frame_advantage_from_the_data :: proc(t: ^testing.T) {
 // The formula is checked against the real sim: the first step the attacker is free minus the first step the defender is free.
 @(test)
 test_p0_sync_frame_advantage_matches_the_real_sim :: proc(t: ^testing.T) {
-	for id in 1 ..= 3 {
-		m := attack_row(i32(id))
+	for id in ([?]i32{1, 2, 3, 9, 10, 11, 12, 13, 14, 15}) {
+		m := attack_row(id)
 		for blocked in ([?]bool{true, false}) {
 			guard := m.level == .Low ? "0 P2 d/b" : "0 P2 b"
-			sc, ok := note_make(fmt.tprintf("2 P1 %d\n3 P1 n", id), blocked ? guard : "", 160)
+			sc, ok := note_make(fmt.tprintf("2 P1 %s\n3 P1 n", move_note(id)), blocked ? guard : "", 160)
 			testing.expect(t, ok)
 			s: Game_State
 			duel_init(&s)
@@ -176,7 +191,7 @@ test_p0_happy_counter_hit_when_hit_during_startup :: proc(t: ^testing.T) {
 	testing.expect_value(t, d.state, Fighter_State.Hit_Stun)
 	testing.expect(t, is_counter_hit(d), "hit during startup is not flagged CH")
 	testing.expect_value(t, d.block_stance, i32(STANCE_COUNTER_HIT))
-	testing.expect_value(t, d.stun_len, attack_row(1).hitstun) // ch_hitstun is 0 in every row: the CH changes nothing but the flag
+	testing.expect_value(t, d.stun_len, attack_row(1).hitstun) // the jab has no ch_hitstun: the CH changes nothing but the flag
 	testing.expect_value(t, d.atk, i32(0)) // the interrupted move is gone
 	testing.expect(t, !is_counter_hit(&s.fighters[0]), "the attacker is not CH")
 }
@@ -200,8 +215,9 @@ test_p0_happy_ch_hitstun_replaces_hitstun_only_when_set :: proc(t: ^testing.T) {
 	m.ch_hitstun = 34
 	testing.expect_value(t, hit_stun_length(m, false), i32(34 - 14))
 	testing.expect_value(t, hit_stun_length(m, true), i32(34))
-	for r in ATTACKS {
-		testing.expect_value(t, hit_stun_length(r, true), r.hitstun)
+	for r in ATTACKS { // only the rows that declare a counter-hit hitstun change on a CH
+		testing.expect_value(t, hit_stun_length(r, true), r.ch_hitstun > 0 ? r.ch_hitstun : r.hitstun)
+		testing.expect_value(t, hit_stun_length(r, false), r.hitstun)
 	}
 }
 
@@ -250,15 +266,15 @@ test_p0_sad_no_counter_hit_during_recovery :: proc(t: ^testing.T) {
 // A hit that lands on the first ACTIVE frame of the defender's move is a trade, not a CH.
 @(test)
 test_p0_sad_same_frame_trade_is_not_a_counter_hit_and_is_symmetric :: proc(t: ^testing.T) {
-	// P1 mid (startup 14) pressed at step 2, P2 jab (startup 10) pressed at step 6: both become active on step 15.
-	s, ok := p0_duel("2 P1 2\n3 P1 n", "6 P2 1\n7 P2 n", 17)
+	// P1 d/f+1 (startup 13) pressed at step 2, P2 jab (startup 10) pressed at step 5: both become active on step 14.
+	s, ok := p0_duel("2 P1 d/f+1\n3 P1 n", "5 P2 1\n6 P2 n", 16)
 	testing.expect(t, ok)
 	a, d := &s.fighters[0], &s.fighters[1]
 	testing.expect_value(t, a.state, Fighter_State.Hit_Stun)
 	testing.expect_value(t, d.state, Fighter_State.Hit_Stun)
 	testing.expect(t, !is_counter_hit(a) && !is_counter_hit(d), "a trade was flagged CH")
 	testing.expect_value(t, a.stun_len, attack_row(1).hitstun) // each takes the OTHER move's hitstun
-	testing.expect_value(t, d.stun_len, attack_row(2).hitstun)
+	testing.expect_value(t, d.stun_len, attack_row(9).hitstun)
 	testing.expect_value(t, Hit_Kind(a.out_kind), Hit_Kind.Hit)
 	testing.expect_value(t, Hit_Kind(d.out_kind), Hit_Kind.Hit)
 }
@@ -266,8 +282,8 @@ test_p0_sad_same_frame_trade_is_not_a_counter_hit_and_is_symmetric :: proc(t: ^t
 // Same trade with the roles swapped: the outcome mirrors (each fighter's data follows its MOVE, not its side).
 @(test)
 test_p0_sync_trade_mirror_swaps_cleanly :: proc(t: ^testing.T) {
-	s1, _ := p0_duel("2 P1 2\n3 P1 n", "6 P2 1\n7 P2 n", 17)
-	s2, _ := p0_duel("6 P1 1\n7 P1 n", "2 P2 2\n3 P2 n", 17)
+	s1, _ := p0_duel("2 P1 d/f+1\n3 P1 n", "5 P2 1\n6 P2 n", 16)
+	s2, _ := p0_duel("5 P1 1\n6 P1 n", "2 P2 d/f+1\n3 P2 n", 16)
 	for k in 0 ..< 2 {
 		x, y := &s1.fighters[k], &s2.fighters[1 - k]
 		testing.expectf(t, x.state == y.state && x.state_frame == y.state_frame && x.stun_len == y.stun_len && x.block_stance == y.block_stance && x.out_kind == y.out_kind && x.out_level == y.out_level && x.has_hit == y.has_hit && x.atk == y.atk, "fighter %d does not mirror", k)
@@ -362,9 +378,8 @@ test_p0_happy_level_vs_defence_matrix_in_the_real_sim :: proc(t: ^testing.T) {
 	}
 	for c in cases {
 		id := i32(0)
-		rows := ATTACKS
-		for r in rows[:4] {
-			if r.level == c.level {id = r.id}
+		for lr in LEVEL_ROWS {
+			if attack_row(lr).level == c.level {id = lr}
 		}
 		testing.expectf(t, id != 0, "no row of level %v", c.level)
 		r := duel_run(id, c.st)
@@ -374,11 +389,11 @@ test_p0_happy_level_vs_defence_matrix_in_the_real_sim :: proc(t: ^testing.T) {
 
 @(test)
 test_p0_happy_back_turned_eats_every_blockable_level :: proc(t: ^testing.T) {
-	for btn, i in ([?]Button{.B1, .B2, .B3}) {
+	for btn, i in ([?]Input{{.B1}, {.Down, .Left, .B1}, {.B3}}) { // High jab, Mid d/f+1 (P2 forward = Left), Low
 		for crouched in 0 ..< 2 {
 			s := nb_place(180, 1.2) // P2 directly behind P1: P1 is back-turned
 			p1 := crouched == 1 ? Input{.Down} : Input{}
-			nb_step(&s, p1, {btn})
+			nb_step(&s, p1, btn)
 			nb_step(&s, p1, {}, 40)
 			want := (i == 0 && crouched == 1) ? Hit_Kind.Whiff : Hit_Kind.Hit
 			testing.expectf(t, Hit_Kind(s.fighters[1].out_kind) == want, "row %d crouched %d: %v", i + 1, crouched, Hit_Kind(s.fighters[1].out_kind))

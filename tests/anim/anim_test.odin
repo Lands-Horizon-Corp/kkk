@@ -143,7 +143,7 @@ test_anim_bone_lengths_constant_all_states :: proc(t: ^testing.T) {
 	worst: f32
 	for st in ALL_STATES {
 		for sf in 0 ..< 70 {
-			for atk in 1 ..= 4 {
+			for atk in 1 ..= sim.ATTACK_ROWS { // every move row (a wake row in Attack poses as the jab)
 				f := mk(st, i32(sf), i32(atk))
 				f.y = st == .Jump ? fixed(0.3) : 0
 				p := pose_for(&f, 0)
@@ -304,29 +304,34 @@ test_anim_planted_foot_does_not_slide :: proc(t: ^testing.T) {
 test_anim_ik_reaches_targets :: proc(t: ^testing.T) {
 	for st in ALL_STATES {
 		worst: f32
+		worst_atk, worst_sf := 0, 0
 		for sf in 0 ..< 70 {
-			for atk in 1 ..= 4 {
+			for atk in 1 ..= sim.ATTACK_ROWS { // every move row (a wake row in Attack poses as the jab)
 				f := mk(st, i32(sf), i32(atk))
 				f.y = st == .Jump ? fixed(0.3) : 0
-				worst = max(worst, anim.test_ik_miss(&f, 0))
+				if m := anim.test_ik_miss(&f, 0); m > worst {
+					worst, worst_atk, worst_sf = m, atk, sf
+				}
 			}
 		}
-		testing.expectf(t, worst < 0.01, "%v: an effector missed its target by %v m (unreachable pose)", st, worst)
+		testing.expectf(t, worst < 0.01, "%v: an effector missed its target by %v m (unreachable pose; move row %d, frame %d)", st, worst, worst_atk, worst_sf)
 	}
 }
 
 @(test)
 test_anim_strike_tip_matches_sim_hit_volume :: proc(t: ^testing.T) {
 	limbs := [4]Limb{.Hand_L, .Hand_R, .Foot_L, .Foot_R}
-	for id in 1 ..= 4 {
+	for id in 1 ..= sim.ATTACK_ROWS {
+		if !sim.is_move_row(i32(id)) {continue}
 		row := sim.attack_row(i32(id))
+		limb := limbs[int(row.button) - int(sim.Button.B1)] // 1-moves strike with the left hand, 2-moves with the right hand, 3 / 4 with the feet
 		total := sim.attack_total(row)
 		for sf in 0 ..< total {
 			f := mk(.Attack, sf, i32(id))
 			f.pos = {fixed(1.25), fixed(-0.75)}
 			f.face = {fixed(0.6), fixed(0.8)}
 			p := pose_for(&f, 0)
-			tip := limb_tip(&p, limbs[id - 1])
+			tip := limb_tip(&p, limb)
 			centre := [2]f32{anim.test_fx(f.pos.x) + anim.test_fx(f.face.x) * anim.test_fx(row.reach), anim.test_fx(f.pos.z) + anim.test_fx(f.face.z) * anim.test_fx(row.reach)}
 			dh := math.sqrt((tip.x - centre.x) * (tip.x - centre.x) + (tip.z - centre.y) * (tip.z - centre.y))
 			if c, _, y0, y1, ok := sim.attack_volume(&f); ok {
@@ -335,12 +340,12 @@ test_anim_strike_tip_matches_sim_hit_volume :: proc(t: ^testing.T) {
 				testing.expectf(t, dh < 0.05, "atk %d sf %d: tip %v m from the hit-volume centre", id, sf, dh)
 				testing.expectf(t, tip.y >= anim.test_fx(y0) - 0.005 && tip.y <= anim.test_fx(y1) + 0.005, "atk %d sf %d: tip height %v outside band", id, sf, tip.y)
 				for l in Limb {
-					testing.expect_value(t, p.striking[l], l == limbs[id - 1])
+					testing.expect_value(t, p.striking[l], l == limb)
 				}
 			} else {
-				testing.expectf(t, !p.striking[limbs[id - 1]], "atk %d sf %d striking flagged outside active frames", id, sf)
+				testing.expectf(t, !p.striking[limb], "atk %d sf %d striking flagged outside active frames", id, sf)
 				if sf == 0 || sf == total - 1 {
-					testing.expectf(t, dh > 0.3, "atk %d sf %d: limb should be home, tip is %v m from the volume centre", id, sf, dh)
+					testing.expectf(t, dh > 0.2, "atk %d sf %d: limb should be home, tip is %v m from the volume centre", id, sf, dh) // 0.2: a crouched guard hand (d+1, d/b+2) starts 0.28 m from the centre
 				}
 			}
 		}

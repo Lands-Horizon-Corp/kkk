@@ -9,7 +9,7 @@ package sim_tests
 import "core:fmt"
 import "core:testing"
 
-GOLDEN_COMBAT_HASH: u64 : 0x170b284d4673cebe // ADR 0018 (opposite cardinals = neutral at the input boundary): per-frame dumps (every Fighter field, both fighters, 900 frames) old vs new first differ at step 124 (P2 holds U+D: prev_input 3 -> 0 as the canonical pad is neutral) and 776 of 900 frames differ after it; with L+R / U+D stripped from the script input the old and new trees are IDENTICAL for all 900 frames; the script has 47 opposite-cardinal ticks. Old 0xa35a5d944d497e4f. ADR 0015 (smooth transitions): per-frame dumps are IDENTICAL to the pre-ADR-0015 tree for every frame with the four SMOOTH_* switches off; Run pass / one-helper recovery never trigger here; buffered recovery rows alone first diverge at frame 25, held-Up Landing cancel alone at frame 399. Old 0xad52c211375a9899. ADR 0014 (back-turned, landing, rise window, wall slide, sidewalk ease, crouch-dash chain): per-frame dumps (all Fighter fields, hold_age zeroed in crouch posture / Sidewalk states) are IDENTICAL to the pre-ADR-0014 tree for every frame with all six features ablated; each feature switched on alone: back-turned / wall slide / chain never trigger in this script, landing first diverges at frame 42, rise window at frame 31, sidewalk ease at frame 494. Old 0xf4c310e980b95c36. ADR 0012: crouch walk (d/f is instant now) moved the old script (seed 424242, 0xfb19d89ac78af639, identical to the pre-ADR-0012 tree until the first d/f at frame 0 and with the new rules off) out of combat, so the script seed is 424245. Earlier: ADR 0011 facing change (was 0xa05c0f29626e73ec). atk_golden_run(): two fuzzed fighters with attacks, 900 frames. Layout change only (Fighter 156 -> 164 B, kd_orient + kd_stay); this script never lands an Absolute so no knockdown occurs. Old 0xd4fcf391b2e8b9cc
+GOLDEN_COMBAT_HASH: u64 : 0x9ae02a599996d9b2 // ADR 0019 (Phase 1 hand moves): per-frame dumps (every Fighter field of both fighters, 900 frames, old tree = HEAD vs new) are IDENTICAL until frame index 314 (sim frame 315): the first B1 press edge (index 34, P2 f+1) lands in a Jump and starts nothing, and the next one at index 314 is P2 d/f+1 from Neutral, which now selects row 9 (d/f+1, atk 9) instead of row 1; 586 of 900 frames differ afterwards. With the hand moves ablated (rows 1 and 2 back to the old data, direction selection off, string links off) the new tree is IDENTICAL to the old one for all 900 frames. Old 0x170b284d4673cebe. Before that: ADR 0018 (opposite cardinals = neutral at the input boundary): per-frame dumps (every Fighter field, both fighters, 900 frames) old vs new first differ at step 124 (P2 holds U+D: prev_input 3 -> 0 as the canonical pad is neutral) and 776 of 900 frames differ after it; with L+R / U+D stripped from the script input the old and new trees are IDENTICAL for all 900 frames; the script has 47 opposite-cardinal ticks. Old 0xa35a5d944d497e4f. ADR 0015 (smooth transitions): per-frame dumps are IDENTICAL to the pre-ADR-0015 tree for every frame with the four SMOOTH_* switches off; Run pass / one-helper recovery never trigger here; buffered recovery rows alone first diverge at frame 25, held-Up Landing cancel alone at frame 399. Old 0xad52c211375a9899. ADR 0014 (back-turned, landing, rise window, wall slide, sidewalk ease, crouch-dash chain): per-frame dumps (all Fighter fields, hold_age zeroed in crouch posture / Sidewalk states) are IDENTICAL to the pre-ADR-0014 tree for every frame with all six features ablated; each feature switched on alone: back-turned / wall slide / chain never trigger in this script, landing first diverges at frame 42, rise window at frame 31, sidewalk ease at frame 494. Old 0xf4c310e980b95c36. ADR 0012: crouch walk (d/f is instant now) moved the old script (seed 424242, 0xfb19d89ac78af639, identical to the pre-ADR-0012 tree until the first d/f at frame 0 and with the new rules off) out of combat, so the script seed is 424245. Earlier: ADR 0011 facing change (was 0xa05c0f29626e73ec). atk_golden_run(): two fuzzed fighters with attacks, 900 frames. Layout change only (Fighter 156 -> 164 B, kd_orient + kd_stay); this script never lands an Absolute so no knockdown occurs. Old 0xd4fcf391b2e8b9cc
 
 duel_init :: proc(s: ^Game_State) {
 	init(s)
@@ -22,6 +22,51 @@ P2_BACK :: Input{.Right} // P2 faces left, so its back is Right
 P2_FWD :: Input{.Left}
 P2_DB :: Input{.Down, .Right} // P2 d/b
 P2_DF :: Input{.Down, .Left} // P2 d/f (crouch walk)
+
+// The graybox matrix rows, one per hit level in Hit_Level order: 1 = High (Jab), 9 = Mid (d/f+1, which replaced the old
+// button-2 Mid in Phase 1, ADR 0019), 3 = Low, 4 = Absolute. Old loops over "rows 1..4" iterate these.
+LEVEL_ROWS :: [4]i32{1, 9, 3, 4}
+
+// The pad that starts move row `id` as P1: its button plus the direction of its `dir` (P1 forward = Right). P2 mirrors it.
+// Notation of move row `id` as a script line value (`d/f+1`, `b+2`, `1`).
+move_note :: proc(id: i32) -> string {
+	row := attack_row(id)
+	pre: string
+	switch row.dir {
+	case .Neutral:
+		pre = ""
+	case .F:
+		pre = "f+"
+	case .B:
+		pre = "b+"
+	case .D:
+		pre = "d+"
+	case .DF:
+		pre = "d/f+"
+	case .DB:
+		pre = "d/b+"
+	}
+	return fmt.tprintf("%s%d", pre, int(attack_button(id)) - int(Button.B1) + 1)
+}
+
+move_input :: proc(id: i32) -> Input {
+	row := attack_row(id)
+	p := Input{attack_button(id)}
+	switch row.dir {
+	case .Neutral:
+	case .F:
+		p += {.Right}
+	case .B:
+		p += {.Left}
+	case .D:
+		p += {.Down}
+	case .DF:
+		p += {.Down, .Right}
+	case .DB:
+		p += {.Down, .Left}
+	}
+	return p
+}
 
 GAP_STD :: FIXED_ONE * 12 / 10 // 1.2 m between the fighters at the start of every matrix duel
 
@@ -92,7 +137,7 @@ duel_run :: proc(atk: i32, st: Stance, swap := false) -> (r: Duel) {
 	steps := a0 + int(attack_total(row)) + 4
 	for i in 0 ..< steps {
 		pa, pd: Input
-		if i == a0 {pa = {attack_button(atk)}}
+		if i == a0 {pa = swap ? mirror(move_input(atk)) : move_input(atk)}
 		#partial switch st {
 		case .Standing_Back:
 			pd = P2_BACK
@@ -152,9 +197,9 @@ MATRIX :: [Stance][4]Hit_Kind {
 test_block_matrix_levels_by_stance :: proc(t: ^testing.T) {
 	m := MATRIX
 	for st in Stance {
-		for atk in i32(1) ..= 4 {
+		for atk in LEVEL_ROWS {
 			r := duel_run(atk, st)
-			want := m[st][atk - 1]
+			want := m[st][int(attack_row(atk).level)]
 			row := attack_row(atk)
 			testing.expectf(t, r.kind == want, "%v vs %v: want %v got %v", row.level, st, want, r.kind)
 			switch want {
@@ -173,7 +218,7 @@ test_block_matrix_levels_by_stance :: proc(t: ^testing.T) {
 @(test)
 test_block_matrix_role_swap_symmetry :: proc(t: ^testing.T) {
 	for st in Stance {
-		for atk in i32(1) ..= 4 {
+		for atk in LEVEL_ROWS {
 			a := duel_run(atk, st)
 			b := duel_run(atk, st, swap = true)
 			ok := a.kind == b.kind && a.hits == b.hits && a.contact == b.contact && a.stun_n == b.stun_n
@@ -201,7 +246,7 @@ test_block_absolute_never_blocked :: proc(t: ^testing.T) {
 test_block_high_ducked_mid_low_not :: proc(t: ^testing.T) {
 	for st in ([?]Stance{.Crouch, .Crouch_Block}) {
 		testing.expect_value(t, duel_run(1, st).kind, Hit_Kind.Whiff)
-		testing.expect_value(t, duel_run(2, st).kind, Hit_Kind.Hit)
+		testing.expect_value(t, duel_run(9, st).kind, Hit_Kind.Hit)
 	}
 	testing.expect_value(t, duel_run(3, .Crouch).kind, Hit_Kind.Hit)
 	testing.expect_value(t, duel_run(3, .Crouch_Block).kind, Hit_Kind.Blocked)
@@ -238,7 +283,7 @@ test_block_low_vs_air_boundary :: proc(t: ^testing.T) {
 // ---- whiffs: range ----
 @(test)
 test_block_whiff_by_range :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		row := attack_row(atk)
 		max_gap := row.reach + row.radius + PUSHBOX_RADIUS
 		for off, i in ([?]Fixed{-FIXED_ONE / 100, FIXED_ONE / 100}) {
@@ -255,7 +300,7 @@ test_block_whiff_by_range :: proc(t: ^testing.T) {
 		}
 	}
 	// far away: nothing ever connects
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		r := duel_run(atk, .Standing)
 		testing.expect(t, r.kind == .Hit) // control: at 1.2 m it does
 	}
@@ -283,7 +328,7 @@ test_block_whiff_by_sidestep_sidewalk_backdash :: proc(t: ^testing.T) {
 		testing.expectf(t, s.fighters[0].out_kind == i32(Hit_Kind.Whiff), "%s vs sidewalk: %d", row.name, s.fighters[0].out_kind)
 	}
 	// everything is out of range of a backdash
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		testing.expect_value(t, duel_run(atk, .Backdash).kind, Hit_Kind.Whiff)
 	}
 }
@@ -320,7 +365,7 @@ inject_attack :: proc(f: ^Fighter, id: i32) {
 
 @(test)
 test_block_contact_step_is_startup :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		row := attack_row(atk)
 		r := duel_run(atk, .Standing)
 		// button at step 2 = Tekken frame 1; first active frame = frame `startup` = step 2 + startup - 1
@@ -330,7 +375,7 @@ test_block_contact_step_is_startup :: proc(t: ^testing.T) {
 
 @(test)
 test_block_hitstun_frames_on_hit :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		row := attack_row(atk)
 		s: Game_State
 		duel_init(&s)
@@ -359,7 +404,7 @@ test_block_stun_frames_and_no_chip :: proc(t: ^testing.T) {
 		atk:  i32,
 		inp:  Input,
 		next: Fighter_State,
-	}{{1, P2_BACK, .Guard}, {2, P2_BACK, .Guard}, {3, P2_DB, .Crouch_Block}} // ADR 0017: the stun exit runs recover_free, a held b is Guard (it was Walk_B)
+	}{{1, P2_BACK, .Guard}, {9, P2_BACK, .Guard}, {3, P2_DB, .Crouch_Block}} // ADR 0017: the stun exit runs recover_free, a held b is Guard (it was Walk_B)
 	for c in cases {
 		row := attack_row(c.atk)
 		s: Game_State
@@ -386,7 +431,7 @@ test_block_stun_frames_and_no_chip :: proc(t: ^testing.T) {
 test_block_stun_is_lockout :: proc(t: ^testing.T) {
 	s: Game_State
 	duel_init(&s)
-	inject_attack(&s.fighters[0], 2)
+	inject_attack(&s.fighters[0], 9)
 	step(&s, {{}, {}})
 	z0 := s.fighters[1].pos.z
 	for _ in 0 ..< 10 {
@@ -398,7 +443,7 @@ test_block_stun_is_lockout :: proc(t: ^testing.T) {
 
 @(test)
 test_block_pushback_exact_and_radial :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		row := attack_row(atk)
 		if row.knockdown {continue} // a knockdown replaces the radial pushback by the Air_Hit knockback (test_kd_*)
 		s: Game_State
@@ -416,12 +461,12 @@ test_block_pushback_exact_and_radial :: proc(t: ^testing.T) {
 	s: Game_State
 	duel_init(&s)
 	s.fighters[1].state = .Walk_B
-	inject_attack(&s.fighters[0], 2)
+	inject_attack(&s.fighters[0], 9)
 	step(&s, {{}, P2_BACK})
 	testing.expect_value(t, s.fighters[1].state, Fighter_State.Block_Stun)
 	x0 := s.fighters[1].pos.x // after the (walk-back) step that was blocked
 	for _ in 0 ..< 40 {step(&s, {{}, {}})}
-	testing.expect_value(t, s.fighters[1].pos.x - x0, attack_row(2).pushback)
+	testing.expect_value(t, s.fighters[1].pos.x - x0, attack_row(9).pushback)
 }
 
 // A pushed fighter at the arena wall stays inside the arena (and the pair never overlaps).
@@ -448,7 +493,7 @@ test_block_pushback_at_wall_stays_in_arena :: proc(t: ^testing.T) {
 
 @(test)
 test_block_one_hit_per_move :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		row := attack_row(atk)
 		r := duel_run(atk, .Standing)
 		testing.expectf(t, r.hits == 1, "%s hit %d times", row.name, r.hits)
@@ -459,7 +504,7 @@ test_block_one_hit_per_move :: proc(t: ^testing.T) {
 	s.fighters[1].state = .Jump
 	s.fighters[1].y = FIXED_ONE / 4
 	s.fighters[1].vy = 0
-	inject_attack(&s.fighters[0], 2) // Mid (the Absolute would now launch the victim)
+	inject_attack(&s.fighters[0], 9) // Mid (the Absolute would now launch the victim)
 	step(&s, {{}, {}})
 	testing.expect_value(t, s.fighters[0].out_kind, i32(Hit_Kind.Hit))
 	frame := s.fighters[0].out_frame
@@ -470,7 +515,7 @@ test_block_one_hit_per_move :: proc(t: ^testing.T) {
 
 @(test)
 test_block_simultaneous_trade_is_symmetric :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		row := attack_row(atk)
 		s: Game_State
 		duel_init(&s)
@@ -497,7 +542,7 @@ test_block_hit_interrupts_attack :: proc(t: ^testing.T) {
 	s: Game_State
 	duel_init(&s)
 	for i in 0 ..< 2 + 12 {
-		step(&s, {i == 2 ? Input{.B2} : Input{}, i == 2 ? Input{.B1} : Input{}}) // P1 Mid (14f) vs P2 jab (10f)
+		step(&s, {i == 2 ? move_input(9) : Input{}, i == 2 ? Input{.B1} : Input{}}) // P1 d/f+1 Mid (13f) vs P2 jab (10f)
 	}
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Hit_Stun)
 	testing.expect_value(t, s.fighters[0].atk, i32(0))
@@ -513,7 +558,7 @@ test_block_stance_kept_during_blockstun :: proc(t: ^testing.T) {
 		stance: i32,
 		atk:    i32,
 		want:   Hit_Kind,
-	}{{0, 1, .Blocked}, {0, 2, .Blocked}, {0, 3, .Hit}, {1, 3, .Blocked}, {1, 2, .Hit}, {1, 1, .Whiff}, {0, 4, .Hit}, {1, 4, .Hit}}
+	}{{0, 1, .Blocked}, {0, 9, .Blocked}, {0, 3, .Hit}, {1, 3, .Blocked}, {1, 9, .Hit}, {1, 1, .Whiff}, {0, 4, .Hit}, {1, 4, .Hit}}
 	for c in cases {
 		s: Game_State
 		duel_init(&s)
@@ -562,7 +607,7 @@ test_happy_atk_buttons_map_to_rows :: proc(t: ^testing.T) {
 // Attack is a lockout: movement is ignored and the move lasts exactly startup + active + recovery.
 @(test)
 test_happy_atk_lockout_length :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 4 {
+	for atk in LEVEL_ROWS {
 		row := attack_row(atk)
 		s: Game_State
 		init(&s)
@@ -570,7 +615,7 @@ test_happy_atk_lockout_length :: proc(t: ^testing.T) {
 		update_facing(&s)
 		x0 := s.fighters[0].pos
 		n := 0
-		step(&s, {{attack_button(atk), .Right}, {}})
+		step(&s, {move_input(atk), {}})
 		for s.fighters[0].state == .Attack && n < 300 {
 			n += 1
 			step(&s, {{.Right, .Up}, {}}) // movement input during the move
@@ -917,11 +962,11 @@ test_smoke_atk_table_sane :: proc(t: ^testing.T) {
 		testing.expect_value(t, attack_row(i32(i + 1)).name, row.name)
 	}
 	testing.expect_value(t, rows[0].level, Hit_Level.High)
-	testing.expect_value(t, rows[1].level, Hit_Level.Mid)
+	testing.expect_value(t, rows[8].level, Hit_Level.Mid) // d/f+1 (the old button-2 Mid, replaced in Phase 1)
 	testing.expect_value(t, rows[2].level, Hit_Level.Low)
 	testing.expect_value(t, rows[3].level, Hit_Level.Absolute)
 	// Absolute is the slowest (and longest hitstun); the jab is the fastest
-	testing.expect(t, rows[3].startup >= 40 && rows[3].hitstun == 40 && rows[3].hitstun > rows[1].hitstun && rows[0].startup < rows[1].startup)
+	testing.expect(t, rows[3].startup >= 40 && rows[3].hitstun == 40 && rows[3].hitstun > rows[8].hitstun && rows[0].startup < rows[8].startup)
 }
 
 // ---- INTEG: real input paths (no state injection) ----
@@ -955,14 +1000,14 @@ test_integ_atk_pressure_string_at_wall :: proc(t: ^testing.T) {
 	s.fighters[0].pos = {ARENA_RADIUS - GAP_STD, 0}
 	s.fighters[1].pos = {ARENA_RADIUS, 0}
 	update_facing(&s)
-	order := [?]i32{1, 2, 3, 4}
+	order := LEVEL_ROWS
 	want := [?]Hit_Kind{.Blocked, .Blocked, .Hit, .Hit}
 	for atk, k in order {
 		for _ in 0 ..< 120 { // hold back, wait for both fighters to be free
 			step(&s, {{}, P2_BACK})
 			if s.fighters[0].state == .Neutral && s.fighters[1].state == .Walk_B {break}
 		}
-		step(&s, {{attack_button(atk)}, P2_BACK})
+		step(&s, {move_input(atk), P2_BACK})
 		for _ in 0 ..< 80 {
 			step(&s, {{}, P2_BACK})
 		}
@@ -974,7 +1019,7 @@ test_integ_atk_pressure_string_at_wall :: proc(t: ^testing.T) {
 // Frame advantage is derived, not typed: advantage = startup + stun - total - 1, measured from real steps.
 @(test)
 test_integ_atk_frame_advantage_measured :: proc(t: ^testing.T) {
-	for atk in i32(1) ..= 3 {
+	for atk in ([?]i32{1, 9, 3}) {
 		row := attack_row(atk)
 		for blocked in ([?]bool{false, true}) {
 			if blocked && row.level == .Absolute {continue}

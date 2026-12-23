@@ -1,7 +1,7 @@
 # System: Universal moveset & combat rules ("Tekken-light")
 
 - **Package:** `src/sim` (`combat.odin`, `moves.odin`) + data in `assets/moves/*.json`
-- **Status:** design only (no code). Input notation (`d/f+2`, `1+2`) already exists as code in `src/replay` ([replay.md](replay.md), ADR 0016); the move matcher reads moves in that notation. All numbers are **tuning placeholders**.
+- **Status:** design, with Phase 1 BUILT (2026-12-23, [ADR 0019](../decisions/0019-hand-moves.md)): buttons `1` and `2` with directions (`1`, `2`, `d/f+1`, `d/f+2`, `f+2`, `b+2`, `b+1`, `d+1`, `d/b+2`) and the strings `1,2`, `2,1`, `d/b+2,2`, `b+2,1`; their real numbers are in [combat.md](combat.md) section 2 (the tables below stay the design spec and differ in places: e.g. built `2` is i10 0 / +9 and `d/f+2` is i15 -9 / +6 with the CH launch only declared). Everything else here is still unbuilt (kicks Phase 2, hand+foot strings Phase 3, chords Phase 4, `ws+1` / `ws+2` and crouch / run / sidestep attacks Phase 6). Input notation (`d/f+2`, `1+2`) already exists as code in `src/replay` ([replay.md](replay.md), ADR 0016); the move matcher reads moves in that notation. All numbers are **tuning placeholders**.
 - **Source:** user design spec, 2026-12-22. Frames at 60 FPS (1f = 16.67 ms). Every fighter inherits this template; archetypes only retune values/animations/reach.
 - Notation: `f b u d` directions, `1 2 3 4` = LP RP LK RK, `FC` fully crouched, `ws` while-standing (rising from crouch), `SS` sidestep, `wr` while running, `KND` knockdown. "On block / on hit" are frame advantage.
 
@@ -85,6 +85,7 @@
 - Move = data record (id, input, level, startup/active/recovery, block/hit adv, flags: `highCrush lowCrush hasArmor homing launch`, tracking, damage, hitstop). Loaded from JSON into fixed arrays; sim refers to moves by index (ADR 0002).
 - Frame advantage must be **derived/verified** from startup/active/recovery + hitstun/blockstun in the training-mode overlay, not hand-typed twice.
 - Per-character values override a universal template.
+- **Built move data (Phase 1):** each `Move_Def` carries `source` (`Jin_TK8` = startup and advantage adopted from the Jin reference list `assets/moves/reference/jin_tk8.json`, `Placeholder` = ours, `Graybox` = the pre-Phase-1 rows). The Jin numbers are archetype defaults only; every number is retuned per Filipino fighter when the roster is authored (roadmap lock-in 5). WS+1 / WS+2 are not built (Phase 6).
 
 ## Decisions (2026-12-22, user)
 

@@ -36,20 +36,44 @@ Hit_Kind :: enum i32 {
 }
 
 // Declared flags of a move (roadmap Phase 0). Data only for now: none of them is read by the resolver yet
-// (homing = Phase 2 tracking, crushes = Phase 2 / 8, armor = Phase 8). Declared so the table does not change shape later.
+// (homing = Phase 2 tracking, crushes = Phase 2 / 8, armor = Phase 8, Launches_On_CH = Phase 10 juggles). Declared so the
+// table does not change shape later. `String_Link` IS read: a link row is a string follow-up, never started from a press.
 Move_Flag :: enum u8 {
 	Homing,
 	High_Crush,
 	Low_Crush,
 	Armor,
+	Launches_On_CH, // a counter-hit on this move will launch (Phase 10); today only `ch_hitstun` applies
+	String_Link, // follow-up row of a string (`1,2`): reached only through the first move's `link_to`, never from a press
 }
 
 Move_Flags :: bit_set[Move_Flag;u8]
 
+// The direction a command needs, relative to the fighter, read from the pad on the frame of the button press edge
+// (roadmap input priority 5 over 6: a directional normal beats the neutral one). `Neutral` also covers every direction
+// that has no row of its own for the button (u, u/f, u/b, and d/f / f / b / d when the button has no such move).
+Cmd_Dir :: enum u8 {
+	Neutral,
+	F,
+	B,
+	D,
+	DF,
+	DB,
+}
+
+// Where a move's numbers come from (roadmap lock-in 5: Jin numbers are archetype defaults, retuned per fighter).
+// Graybox = the pre-Phase-1 test rows. Jin_TK8 = startup and block / hit advantage adopted from assets/moves/reference/jin_tk8.json
+// (active / recovery are ours, split so the advantage comes out exactly). Placeholder = our own number, no reference.
+Move_Source :: enum u8 {
+	Graybox,
+	Jin_TK8,
+	Placeholder,
+}
+
 // One row of the move table (ADR 0017). `level` is the roadmap's `hit_level`. The game stays health-free (ADR 0006
 // amendment): `damage`, `chip_on_block` and `hitstop` are DATA ONLY and never applied by the sim.
 Move_Def :: struct {
-	id:                i32, // row number, 1-based (1..4 = B1..B4, 5..8 = wake attacks)
+	id:                i32, // row number, 1-based (1..4 = B1..B4 neutral, 5..8 = wake attacks, 9.. = directional hand moves and string links)
 	name:              string,
 	level:             Hit_Level,
 	damage:            i32, // data only (no HP in this game)
@@ -61,7 +85,7 @@ Move_Def :: struct {
 	blockstun:         i32, // frames the blocker is locked (entry step included)
 	hitstun:           i32, // frames the victim is locked
 	ch_hitstun:        i32, // hitstun when the hit is a counter-hit (0 = same as hitstun)
-	cancel_from_frame: i32, // first frame the move can be cancelled into the next (0 = none; not wired yet)
+	cancel_from_frame: i32, // first frame (Tekken numbering) the move can link into `link_to` (0 = none); never before the active frames are over
 	pushback:          Fixed, // radial pushback given to the defender
 	reach:             Fixed, // hit-volume centre, from the attacker along its (locked) facing
 	radius:            Fixed, // hit-volume radius (sphere on the ground plane; vertical band by level)
@@ -69,24 +93,60 @@ Move_Def :: struct {
 	orient:            Fighter_State, // grounded orientation the knockdown ends in (FU/FD, FT/FA relative to the attacker); ignored without knockdown
 	can_tech:          bool, // a knockdown by this row can be teched in the Kd_Bounce window (ignored without knockdown)
 	flags:             Move_Flags,
+	// ---- Phase 1 (ADR 0019): command and string data ----
+	button:            Button, // the attack button that starts the move (a String_Link row: the button of the follow-up press)
+	dir:               Cmd_Dir, // direction required on the press frame (ignored by String_Link rows)
+	link_to:           i32, // id of the string follow-up row (0 = none); `cancel_from_frame` .. `cancel_until_frame` is its window
+	cancel_until_frame: i32, // last frame (Tekken numbering) a follow-up press still links; after it the press is a fresh move
+	source:            Move_Source,
 }
 
 // Old name, kept so existing code and tests read unchanged.
 Attack_Row :: Move_Def
 
-// Rows 1..4 = buttons B1..B4 (state Attack). Rows 5..8 = the wake attacks, one Fighter_State each
-// (wake_attack_id); they are never started by the normal move table. Total lockout = startup + active + recovery.
+// THE MOVE TABLE and the command table in one (ADR 0019). Rows 1..4 = the neutral move of each button (B1..B4, state
+// Attack). Rows 5..8 = the wake attacks, one Fighter_State each (wake_attack_id); they are never started by a press.
+// Rows 9.. = the Phase 1 hand moves: a directional single (`dir` + `button`) or a String_Link (`1,2`, reached only through
+// the first move's `link_to`). A press picks the row with its button and the direction held on the press frame, else the
+// neutral row of the button (move_for_command). Total lockout = startup + active + recovery. The advantage of each row
+// (block / hit / CH) is derived by frame_advantage from the stun columns; `make framedata` measures it in the real sim.
 ATTACKS :: [?]Move_Def {
-	{id = 1, name = "1 High jab", level = .High, startup = 10, active = 3, recovery = 12, blockstun = 17, hitstun = 24, pushback = FIXED_ONE * 15 / 100, reach = FIXED_ONE * 95 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
-	{id = 2, name = "2 Mid", level = .Mid, startup = 14, active = 3, recovery = 16, blockstun = 14, hitstun = 24, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
-	{id = 3, name = "3 Low", level = .Low, startup = 18, active = 3, recovery = 20, blockstun = 12, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
-	{id = 4, name = "4 Absolute", level = .Absolute, startup = 40, active = 4, recovery = 28, blockstun = 0, hitstun = 40, pushback = FIXED_ONE * 50 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 45 / 100, knockdown = true, orient = .FUFT, can_tech = true},
+	// 1 Jab (left hand): i10, +1 block, +8 hit; string 1,2
+	{id = 1, name = "1 Jab", button = .B1, level = .High, startup = 10, active = 2, recovery = 15, blockstun = 19, hitstun = 26, pushback = FIXED_ONE * 15 / 100, reach = FIXED_ONE * 95 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 16, cancel_from_frame = 12, cancel_until_frame = 20, source = .Jin_TK8},
+	// 2 Right jab: i10, 0 block, +9 hit; string 2,1
+	{id = 2, name = "2 Right jab", button = .B2, level = .High, startup = 10, active = 2, recovery = 17, blockstun = 20, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 17, cancel_from_frame = 12, cancel_until_frame = 22, source = .Jin_TK8},
+	{id = 3, name = "3 Low", button = .B3, level = .Low, startup = 18, active = 3, recovery = 20, blockstun = 12, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
+	{id = 4, name = "4 Absolute", button = .B4, level = .Absolute, startup = 40, active = 4, recovery = 28, blockstun = 0, hitstun = 40, pushback = FIXED_ONE * 50 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 45 / 100, knockdown = true, orient = .FUFT, can_tech = true},
 	{id = 5, name = "5 Wake low kick", level = .Low, startup = 14, active = 3, recovery = 22, blockstun = 12, hitstun = 24, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
 	{id = 6, name = "6 Wake mid kick", level = .Mid, startup = 16, active = 3, recovery = 22, blockstun = 14, hitstun = 24, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
 	{id = 7, name = "7 Toe kick", level = .Low, startup = 10, active = 2, recovery = 16, blockstun = 10, hitstun = 22, pushback = FIXED_ONE * 10 / 100, reach = FIXED_ONE * 85 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
 	{id = 8, name = "8 Spring kick", level = .Mid, startup = 14, active = 3, recovery = 11, blockstun = 14, hitstun = 26, pushback = FIXED_ONE * 40 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
+	// 9 d/f+1 mid left punch: i13, -3 / +4 / CH +6
+	{id = 9, name = "9 d/f+1 Mid left punch", button = .B1, dir = .DF, level = .Mid, startup = 13, active = 2, recovery = 16, blockstun = 16, hitstun = 23, ch_hitstun = 25, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Jin_TK8},
+	// 10 d/f+2 mid right punch: i15, -9 / +6 / CH +11 (roadmap: launches on CH = Phase 10, flag only; reference is i16~17, so Placeholder)
+	{id = 10, name = "10 d/f+2 Mid right punch", button = .B2, dir = .DF, level = .Mid, startup = 15, active = 2, recovery = 22, blockstun = 16, hitstun = 31, ch_hitstun = 36, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Launches_On_CH}, source = .Placeholder},
+	// 11 f+2 high poke: i14, -6 / +4 (placeholder, no reference row)
+	{id = 11, name = "11 f+2 High poke", button = .B2, dir = .F, level = .High, startup = 14, active = 2, recovery = 18, blockstun = 15, hitstun = 25, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, source = .Placeholder},
+	// 12 b+2 backsway right punch: i15, -11 / 0; string b+2,1
+	{id = 12, name = "12 b+2 Backsway right punch", button = .B2, dir = .B, level = .Mid, startup = 15, active = 2, recovery = 20, blockstun = 12, hitstun = 23, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, link_to = 19, cancel_from_frame = 17, cancel_until_frame = 29, source = .Jin_TK8},
+	// 13 b+1 backsway left punch: i12 High, -9 / +2
+	{id = 13, name = "13 b+1 Backsway left punch", button = .B1, dir = .B, level = .High, startup = 12, active = 2, recovery = 17, blockstun = 11, hitstun = 22, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 95 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, source = .Jin_TK8},
+	// 14 d+1 crouch mid punch: i16, -8 / +2 (placeholder; NOT the Jin d+1 throw special)
+	{id = 14, name = "14 d+1 Crouch mid punch", button = .B1, dir = .D, level = .Mid, startup = 16, active = 2, recovery = 18, blockstun = 13, hitstun = 23, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Placeholder},
+	// 15 d/b+2 ducking mid punch: i16, -10 / -4; string d/b+2,2
+	{id = 15, name = "15 d/b+2 Ducking mid punch", button = .B2, dir = .DB, level = .Mid, startup = 16, active = 2, recovery = 20, blockstun = 13, hitstun = 19, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, link_to = 18, cancel_from_frame = 18, cancel_until_frame = 28, source = .Jin_TK8},
+	// ---- string links: startup counts from the link step; advantage is measured from the link (own active / recovery) ----
+	// 16 1,2 (High, High): -3 / +6
+	{id = 16, name = "16 1,2 Right (High)", button = .B2, level = .High, startup = 4, active = 2, recovery = 17, blockstun = 17, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	// 17 2,1 (High, Mid): -3 / +6
+	{id = 17, name = "17 2,1 Left (Mid)", button = .B1, level = .Mid, startup = 5, active = 2, recovery = 18, blockstun = 18, hitstun = 27, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	// 18 d/b+2,2 (Mid, High): -12 / -7
+	{id = 18, name = "18 d/b+2,2 Right (High)", button = .B2, level = .High, startup = 7, active = 2, recovery = 24, blockstun = 15, hitstun = 20, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	// 19 b+2,1 (Mid, Mid): -9 / +2
+	{id = 19, name = "19 b+2,1 Left (Mid)", button = .B1, level = .Mid, startup = 6, active = 2, recovery = 20, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
 }
 WAKE_ATTACK_FIRST :: 5 // attack id of Wake_Low_Kick; ids 5..8 follow the state order
+WAKE_ATTACK_LAST :: 8
 ATTACK_ROWS :: len(ATTACKS)
 
 // Attack id (row 5..8) of a wake attack state, 0 for every other state.
@@ -104,10 +164,16 @@ wake_attack_id :: proc "contextless" (st: Fighter_State) -> i32 {
 	return 0
 }
 
-// The attack row a fighter is currently running (0 = none): Attack uses `atk` 1..4, a wake attack state its own id.
+// Is `id` a row a press (or a string link) can start in the Attack state? Rows 1..4 and 9.. yes; the wake rows 5..8 belong
+// to their own states and are never the `atk` of Attack.
+is_move_row :: proc "contextless" (id: i32) -> bool {
+	return id >= 1 && id <= ATTACK_ROWS && (id < WAKE_ATTACK_FIRST || id > WAKE_ATTACK_LAST)
+}
+
+// The attack row a fighter is currently running (0 = none): Attack uses a move row, a wake attack state its own id.
 live_attack_id :: proc "contextless" (f: ^Fighter) -> i32 {
 	if f.state == .Attack {
-		return (f.atk >= 1 && f.atk <= 4) ? f.atk : 0
+		return is_move_row(f.atk) ? f.atk : 0
 	}
 	id := wake_attack_id(f.state)
 	return (id != 0 && f.atk == id) ? id : 0
@@ -115,9 +181,28 @@ live_attack_id :: proc "contextless" (f: ^Fighter) -> i32 {
 
 ATTACK_BUTTONS :: [4]Button{.B1, .B2, .B3, .B4}
 
+// The button that starts row `id` (rows 1..4 = B1..B4; every other row carries its own `button`).
 attack_button :: proc "contextless" (id: i32) -> Button {
-	b := ATTACK_BUTTONS
-	return b[clamp(int(id) - 1, 0, len(b) - 1)]
+	if id >= 1 && id <= len(ATTACK_BUTTONS) {
+		b := ATTACK_BUTTONS
+		return b[id - 1]
+	}
+	return attack_row(id).button
+}
+
+// The command table lookup (roadmap input priority 5 over 6): the row of `button` whose `dir` is exactly `d`, else the
+// neutral row of the button (id 1..4). String links and wake rows are never a command. Pure data scan.
+move_for_command :: proc "contextless" (button: Button, d: Cmd_Dir) -> i32 {
+	if d != .Neutral {
+		rows := ATTACKS
+		for r in rows {
+			if r.button == button && r.dir == d && is_move_row(r.id) && .String_Link not_in r.flags {return r.id}
+		}
+	}
+	for b, i in ATTACK_BUTTONS {
+		if b == button {return i32(i + 1)}
+	}
+	return 0
 }
 
 attack_row :: proc "contextless" (id: i32) -> Move_Def {
@@ -357,7 +442,7 @@ pushback_step :: proc "contextless" (f: ^Fighter, i: int, dir: Vec2) -> Vec2 {
 @(private)
 sanitize_combat :: proc "contextless" (f: ^Fighter) {
 	f.atk = clamp(f.atk, 0, ATTACK_ROWS)
-	if f.state == .Attack && (f.atk < 1 || f.atk > len(ATTACK_BUTTONS)) {
+	if f.state == .Attack && !is_move_row(f.atk) {
 		enter_state(f, .Neutral)
 	}
 	if id := wake_attack_id(f.state); id != 0 {

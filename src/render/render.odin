@@ -330,6 +330,9 @@ Trail :: struct {
 @(private)
 trail: Trail
 
+// Render-side pose smoothing (ADR 0020): one Blender per fighter, keyed by the sim frame counter, never fed back into the sim.
+blenders: [2]anim.Blender
+
 // Call once per render frame; it only records when the sim frame advanced (or restarted).
 @(private)
 trail_record :: proc(state: ^sim.Game_State, poses: ^[2]anim.Pose) {
@@ -527,6 +530,7 @@ debug_record :: proc(d: ^Debug, prev, cur: ^sim.Game_State, inputs: [2]sim.Input
 // drawn from sim fields, which the reset already cleared.
 reset_effects :: proc(d: ^Debug) {
 	trail = {}
+	blenders = {}
 	d.count = 0
 	d.inputs = {}
 	d.wake = {}
@@ -601,7 +605,7 @@ draw_debug :: proc(state: ^sim.Game_State, d: ^Debug) {
 		)
 	}
 	for i in 0 ..< 2 {
-		pose := anim.pose_for(&state.fighters[i], i)
+		pose := anim.blend_pose(&blenders[i], &state.fighters[i], i, state.frame)
 		yn :: proc(b: bool) -> string {return b ? "YES" : "-"}
 		pl :: proc(b: bool) -> string {return b ? "planted" : "air"}
 		sdtx.printf(
@@ -724,7 +728,7 @@ draw :: proc(state: ^sim.Game_State, prev: ^sim.Game_State, alpha_in: f32, dbg: 
 	draw_ground()
 	poses: [2]anim.Pose
 	for i in 0 ..< 2 {
-		poses[i] = anim.pose_for(&state.fighters[i], i)
+		poses[i] = anim.blend_pose(&blenders[i], &state.fighters[i], i, state.frame)
 	}
 	trail_record(state, &poses)
 	for i in 0 ..< 2 {

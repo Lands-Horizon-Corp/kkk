@@ -12,7 +12,8 @@
       "Move names in 'name' are the page's own; where Wavu has no name the page uses a description.",
       "Not included: the 44 combo routes (Combos section) and the page's button-grid images. Re-fetch on request.",
       "Rows in 'heat' that repeated 'attacks' rows on the page (Median Line Destruction, Tanden Nidan-uchi, Right Spinning Axe Kick, Demon's Paw, Brimstone Bite) are not duplicated here.",
-      "Checklist fields: implemented, tested (false until a move with that input exists in our sim and has a p<N> test); phase_guess is a heuristic mapping to docs/roadmap.md phases, not a decision."
+      "Checklist fields: implemented, tested (false until a move with that input exists in our sim and has a p<N> test); phase_guess is a heuristic mapping to docs/roadmap.md phases, not a decision.",
+      "Phase 1 (2026-12-23, ADR 0019): rows with implemented / tested true have a move of ours (`ours` = its name and row in sim.ATTACKS) AND our startup and block / hit advantage equal this row (checked by make framedata and the p1 tests); our active / recovery split is our own. Rows whose input we built but whose numbers differ stay false (df+2: ours is i15, this row i16~17; f+2 and d+1 have no matching row, our d+1 is not the throw special)."
     ],
     "phase_guess_rules": "throws 9; heat/rage/ki 13; ZEN stance 7; crouch dash 6; parry 8; ws/FC/run/jump/stance-entry/tilde 6; chords 1+2 and 3+4 = 4; punches only 1; kicks only 2; mixed 3",
     "move_count": 129
@@ -129,8 +130,9 @@
           "on_block": "+1",
           "on_hit": "+8",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "1 Jab (row 1)"
         },
         {
           "name": "Left Right Combo",
@@ -149,8 +151,9 @@
           "on_block": "-3",
           "on_hit": "+6",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "1,2 Right (High) (row 16, link of row 1)"
         },
         {
           "name": "Left Right > Black Wing Rondo",
@@ -276,8 +279,9 @@
           "on_block": "+0",
           "on_hit": "+9",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "2 Right jab (row 2)"
         },
         {
           "name": "Double Thrust",
@@ -296,8 +300,9 @@
           "on_block": "-3",
           "on_hit": "+6",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "2,1 Left (Mid) (row 17, link of row 2)"
         },
         {
           "name": "Double Thrust > Roundhouse",
@@ -598,8 +603,9 @@
           "on_hit": "+4 CH +6",
           "on_ch": "+6",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "d/f+1 Mid left punch (row 9)"
         },
         {
           "name": "Mid Left Punch > High Roundhouse Kick",
@@ -924,8 +930,9 @@
           "on_block": "-10",
           "on_hit": "-4",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "d/b+2 Ducking mid punch (row 15)"
         },
         {
           "name": "Ducking Mid Punch > Follow-up",
@@ -944,8 +951,9 @@
           "on_block": "-12",
           "on_hit": "-7",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "d/b+2,2 Right (High) (row 18, link of row 15)"
         },
         {
           "name": "Savage Sword",
@@ -1059,8 +1067,9 @@
           "on_block": "-9",
           "on_hit": "+2",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "b+1 Backsway left punch (row 13)"
         },
         {
           "name": "Shun Maten",
@@ -1097,8 +1106,9 @@
           "on_block": "-11",
           "on_hit": "+0",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "b+2 Backsway right punch (row 12)"
         },
         {
           "name": "Shun Masatsu",
@@ -1117,8 +1127,9 @@
           "on_block": "-9",
           "on_hit": "+2",
           "phase_guess": 1,
-          "implemented": false,
-          "tested": false
+          "implemented": true,
+          "tested": true,
+          "ours": "b+2,1 Left (Mid) (row 19, link of row 12)"
         },
         {
           "name": "Left Knee",
