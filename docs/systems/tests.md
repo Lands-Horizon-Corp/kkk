@@ -1,13 +1,13 @@
 # System: tests
 
 - **Rule: tests live in `/tests`, never in `src`** (user request 2026-12-23: "separate the logic from the tests"). `src/` contains game code only, plus one small test-support file per package where a test needs a private internal.
-- **Status:** built. 484 tests: 434 sim + 3 pace + 30 anim + 17 replay (ADR 0014 added 60 sim tests in the categories bt, land, rise, wall, cdchain, ease; ADR 0015 added 21 in the category trans). Counts per category and what each covers: [movement.md](movement.md) section 11.
+- **Status:** built. 519 tests: 469 sim + 3 pace + 30 anim + 17 replay (ADR 0014 added 60 sim tests in the categories bt, land, rise, wall, cdchain, ease; ADR 0015 added 21 in the category trans; ADR 0017 added 35 in the category p0, 5 of them for the stun exit). Counts per category and what each covers: [movement.md](movement.md) section 11.
 
 ## Layout
 
 | Directory | Package | Tests | Contents |
 | --- | --- | --- | --- |
-| `tests/sim` | `sim_tests` | 434 | `sim_test.odin` (original tests), `sim_suite_<cat>_test.odin` (categorized suite: happy, sad, poison, chaos, integ, smoke, sync, upwindow, movefix, block (combat), kd, wake, quick, face, roll, crouch, bt, land, rise, wall, cdchain, ease, trans, state), `sim_suite_common_test.odin` (shared helpers: `Rng`, `Fuzzer`, `check_invariants`, trace builders), `prelude.odin` (aliases) |
+| `tests/sim` | `sim_tests` | 469 | `sim_test.odin` (original tests), `sim_suite_<cat>_test.odin` (categorized suite: happy, sad, poison, chaos, integ, smoke, sync, upwindow, movefix, block (combat), kd, wake, quick, face, roll, crouch, bt, land, rise, wall, cdchain, ease, trans, p0, state), `sim_suite_common_test.odin` (shared helpers: `Rng`, `Fuzzer`, `check_invariants`, trace builders), `prelude.odin` (aliases) |
 | `tests/pace` | `pace_tests` | 3 | `pace_test.odin` (pure pacing stats of `src/pace`) |
 | `tests/anim` | `anim_tests` | 30 | `anim_test.odin` (rig bones, mirror, IK reach, strike tips, labels), `prelude.odin` (aliases) |
 
@@ -16,6 +16,7 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 ## Helpers and test support (where they live)
 
 - `tests/sim/prelude.odin`: one-line aliases (`Fixed :: sim.Fixed`, `step :: sim.step`, `FIXED_ONE :: sim.FIXED_ONE`, ...) of the public sim API so the test bodies read unqualified. Add a line when a test needs another public name.
+- `tests/sim/script_helper.odin`: drives the sim from notation scripts (the `.kkkrec` text of `src/replay`, imported as `game:replay`). `note_make(p1, p2, frames)` parses one script per player (lines `<frame> P1|P2 <notation>`, e.g. `2 P1 d/f+2`, `3 P1 n`; directions are relative to the fighter; a pad holds until its next line; frames must be below `frames`), `note_step(&sc, &g)` runs one sim step, `note_free`, and `run_notation(&g, p1, p2, frames)` runs the whole thing. A `Note_Script` is a value plus two heap `Recording`s, so a rollback test copies the struct together with the `Game_State`. Later phases write attack tests as move scripts with it (examples: `tests/sim/sim_suite_p0_test.odin`).
 - `src/sim/testing.odin` (**test support, not for game code**): public `test_*` pass-through wrappers of the private procs the tests call (`test_enter_state`, `test_enter_stun`, `test_knock_down`, `test_transition`, `test_update_facing`, `test_buffered_press`, `test_crouch_dash_input`), read-only views of the private tables (`test_state_table`, `test_ground_rules`, `test_interrupt_table`, `test_wake_rules`, `TEST_STEP_STAGES`) and the type aliases `Test_State_Table` / `Test_State_Handlers`. No behaviour of its own; nothing outside `tests/` may call it.
 - `src/anim/testing.odin` (same rule): `test_fx`, `test_walk_f_stride`, `test_ik_miss` (the IK reach check that needs `build_spec` / `solve`).
 - Tests that read files use paths relative to the test file: `#load("../../src/main.odin")` (drift guard of the main loop), `#load("../../docs/systems/*.md")` (priority tables documented in sim.md / movement.md / combat.md must match the code order), and `#directory + "../../src/sim/"` (source scan: only `state.odin` assigns `Fighter.state`).
@@ -25,7 +26,7 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 | Goal | Command |
 | --- | --- |
 | everything | `make test` (= `scripts/build.py test tests/sim`, `tests/pace`, `tests/anim`) |
-| one category | `make test-cat CAT=<happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans>`; `scripts/test_cat.py` scans `tests/sim/sim_suite_*_test.odin` for the `test_<cat>_` name prefix and passes `-define:ODIN_TEST_NAMES=sim_tests.<name>,...` |
+| one category | `make test-cat CAT=<happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans p0>`; `scripts/test_cat.py` scans `tests/sim/sim_suite_*_test.odin` for the `test_<cat>_` name prefix and passes `-define:ODIN_TEST_NAMES=sim_tests.<name>,...` |
 | one test | `python3 scripts/build.py test tests/sim -define:ODIN_TEST_NAMES=sim_tests.test_happy_kbd_loop_4_cycles` (`anim_tests.`, `pace_tests.` for the others) |
 | heavy fuzz | `make fuzz` (`-define:FUZZ_ITERS=2000000`, about 3.5 minutes) |
 | type-check and vet | `make check` (includes `tests/*` with `-vet -strict-style`) |

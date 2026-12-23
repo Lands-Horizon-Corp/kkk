@@ -203,7 +203,7 @@ Fighter :: struct {
 	atk:         i32, // attack row in progress (1..4 = B1..B4), 0 = none; only non-zero in Attack
 	has_hit:     i32, // 1 once this attack connected (hit or blocked): one hit per move
 	stun_len:    i32, // length of the current Hit_Stun / Block_Stun (frames, entry step included)
-	block_stance: i32, // Block_Stun only: 0 = standing block, 1 = crouch block (kept for the whole blockstun)
+	block_stance: i32, // Block_Stun only: 0 = standing block, 1 = crouch block (kept for the whole blockstun); Hit_Stun: 0, or STANCE_COUNTER_HIT (2) for a counter-hit (ADR 0017)
 	push_left:   Fixed, // pushback distance still to apply along the radial axis (away from the opponent)
 	out_kind:    i32, // result of this fighter's LAST attack (Hit_Kind): 1 hit, 2 blocked, 3 whiff
 	out_level:   i32, // Hit_Level of that attack

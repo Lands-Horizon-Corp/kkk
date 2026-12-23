@@ -35,33 +35,56 @@ Hit_Kind :: enum i32 {
 	Whiff,
 }
 
-Attack_Row :: struct {
-	name:      string,
-	level:     Hit_Level,
-	startup:   i32, // first active frame, Tekken numbering (entry step = frame 1)
-	active:    i32, // frames the hit volume is live
-	recovery:  i32,
-	blockstun: i32, // frames the blocker is locked (entry step included)
-	hitstun:   i32, // frames the victim is locked
-	pushback:  Fixed, // radial pushback given to the defender
-	reach:     Fixed, // hit-volume centre, from the attacker along its (locked) facing
-	radius:    Fixed, // hit-volume radius (sphere on the ground plane; vertical band by level)
-	knockdown: bool, // a HIT launches the defender into Air_Hit (ADR 0009); blocked hits never do
-	orient:    Fighter_State, // grounded orientation the knockdown ends in (FU/FD, FT/FA relative to the attacker); ignored without knockdown
-	can_tech:  bool, // a knockdown by this row can be teched in the Kd_Bounce window (ignored without knockdown)
+// Declared flags of a move (roadmap Phase 0). Data only for now: none of them is read by the resolver yet
+// (homing = Phase 2 tracking, crushes = Phase 2 / 8, armor = Phase 8). Declared so the table does not change shape later.
+Move_Flag :: enum u8 {
+	Homing,
+	High_Crush,
+	Low_Crush,
+	Armor,
 }
+
+Move_Flags :: bit_set[Move_Flag;u8]
+
+// One row of the move table (ADR 0017). `level` is the roadmap's `hit_level`. The game stays health-free (ADR 0006
+// amendment): `damage`, `chip_on_block` and `hitstop` are DATA ONLY and never applied by the sim.
+Move_Def :: struct {
+	id:                i32, // row number, 1-based (1..4 = B1..B4, 5..8 = wake attacks)
+	name:              string,
+	level:             Hit_Level,
+	damage:            i32, // data only (no HP in this game)
+	chip_on_block:     i32, // data only
+	startup:           i32, // first active frame, Tekken numbering (entry step = frame 1)
+	active:            i32, // frames the hit volume is live
+	recovery:          i32,
+	hitstop:           i32, // data only: freeze frames on contact, NOT applied yet
+	blockstun:         i32, // frames the blocker is locked (entry step included)
+	hitstun:           i32, // frames the victim is locked
+	ch_hitstun:        i32, // hitstun when the hit is a counter-hit (0 = same as hitstun)
+	cancel_from_frame: i32, // first frame the move can be cancelled into the next (0 = none; not wired yet)
+	pushback:          Fixed, // radial pushback given to the defender
+	reach:             Fixed, // hit-volume centre, from the attacker along its (locked) facing
+	radius:            Fixed, // hit-volume radius (sphere on the ground plane; vertical band by level)
+	knockdown:         bool, // a HIT launches the defender into Air_Hit (ADR 0009); blocked hits never do
+	orient:            Fighter_State, // grounded orientation the knockdown ends in (FU/FD, FT/FA relative to the attacker); ignored without knockdown
+	can_tech:          bool, // a knockdown by this row can be teched in the Kd_Bounce window (ignored without knockdown)
+	flags:             Move_Flags,
+}
+
+// Old name, kept so existing code and tests read unchanged.
+Attack_Row :: Move_Def
 
 // Rows 1..4 = buttons B1..B4 (state Attack). Rows 5..8 = the wake attacks, one Fighter_State each
 // (wake_attack_id); they are never started by the normal move table. Total lockout = startup + active + recovery.
-ATTACKS :: [?]Attack_Row {
-	{"1 High jab", .High, 10, 3, 12, 17, 24, FIXED_ONE * 15 / 100, FIXED_ONE * 95 / 100, FIXED_ONE * 35 / 100, false, .Neutral, false},
-	{"2 Mid", .Mid, 14, 3, 16, 14, 24, FIXED_ONE * 30 / 100, FIXED_ONE, FIXED_ONE * 40 / 100, false, .Neutral, false},
-	{"3 Low", .Low, 18, 3, 20, 12, 26, FIXED_ONE * 20 / 100, FIXED_ONE, FIXED_ONE * 35 / 100, false, .Neutral, false},
-	{"4 Absolute", .Absolute, 40, 4, 28, 0, 40, FIXED_ONE * 50 / 100, FIXED_ONE * 110 / 100, FIXED_ONE * 45 / 100, true, .FUFT, true},
-	{"5 Wake low kick", .Low, 14, 3, 22, 12, 24, FIXED_ONE * 20 / 100, FIXED_ONE, FIXED_ONE * 40 / 100, false, .Neutral, false},
-	{"6 Wake mid kick", .Mid, 16, 3, 22, 14, 24, FIXED_ONE * 30 / 100, FIXED_ONE * 105 / 100, FIXED_ONE * 40 / 100, false, .Neutral, false},
-	{"7 Toe kick", .Low, 10, 2, 16, 10, 22, FIXED_ONE * 10 / 100, FIXED_ONE * 85 / 100, FIXED_ONE * 35 / 100, false, .Neutral, false},
-	{"8 Spring kick", .Mid, 14, 3, 11, 14, 26, FIXED_ONE * 40 / 100, FIXED_ONE, FIXED_ONE * 40 / 100, false, .Neutral, false},
+ATTACKS :: [?]Move_Def {
+	{id = 1, name = "1 High jab", level = .High, startup = 10, active = 3, recovery = 12, blockstun = 17, hitstun = 24, pushback = FIXED_ONE * 15 / 100, reach = FIXED_ONE * 95 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
+	{id = 2, name = "2 Mid", level = .Mid, startup = 14, active = 3, recovery = 16, blockstun = 14, hitstun = 24, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
+	{id = 3, name = "3 Low", level = .Low, startup = 18, active = 3, recovery = 20, blockstun = 12, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
+	{id = 4, name = "4 Absolute", level = .Absolute, startup = 40, active = 4, recovery = 28, blockstun = 0, hitstun = 40, pushback = FIXED_ONE * 50 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 45 / 100, knockdown = true, orient = .FUFT, can_tech = true},
+	{id = 5, name = "5 Wake low kick", level = .Low, startup = 14, active = 3, recovery = 22, blockstun = 12, hitstun = 24, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
+	{id = 6, name = "6 Wake mid kick", level = .Mid, startup = 16, active = 3, recovery = 22, blockstun = 14, hitstun = 24, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
+	{id = 7, name = "7 Toe kick", level = .Low, startup = 10, active = 2, recovery = 16, blockstun = 10, hitstun = 22, pushback = FIXED_ONE * 10 / 100, reach = FIXED_ONE * 85 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
+	{id = 8, name = "8 Spring kick", level = .Mid, startup = 14, active = 3, recovery = 11, blockstun = 14, hitstun = 26, pushback = FIXED_ONE * 40 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
 }
 WAKE_ATTACK_FIRST :: 5 // attack id of Wake_Low_Kick; ids 5..8 follow the state order
 ATTACK_ROWS :: len(ATTACKS)
@@ -97,13 +120,52 @@ attack_button :: proc "contextless" (id: i32) -> Button {
 	return b[clamp(int(id) - 1, 0, len(b) - 1)]
 }
 
-attack_row :: proc "contextless" (id: i32) -> Attack_Row {
+attack_row :: proc "contextless" (id: i32) -> Move_Def {
 	rows := ATTACKS
 	return rows[clamp(int(id) - 1, 0, len(rows) - 1)]
 }
 
-attack_total :: proc "contextless" (r: Attack_Row) -> i32 {
+attack_total :: proc "contextless" (r: Move_Def) -> i32 {
 	return r.startup + r.active + r.recovery
+}
+
+// Frame advantage of the attacker, from the data alone (roadmap Phase 0): the defender's stun remaining after the hit
+// frame minus the attacker's lockout remaining after the hit frame. The hit frame is the move's first active frame and
+// is frame 1 of the stun (entry step included), so: (stun - 1) - (active + recovery). `.Blocked` uses blockstun, `.Hit`
+// uses hitstun (ch_hitstun when `counter` and set). Any other kind has no advantage (0). Verified against the real
+// sim by tests/sim p0 tests (the first step each fighter is free again).
+frame_advantage :: proc "contextless" (m: Move_Def, kind: Hit_Kind, counter := false) -> i32 {
+	stun: i32
+	#partial switch kind {
+	case .Blocked:
+		stun = m.blockstun
+	case .Hit:
+		stun = hit_stun_length(m, counter)
+	case:
+		return 0
+	}
+	return stun - 1 - (m.active + m.recovery)
+}
+
+// Hitstun a hit of `m` gives: the counter-hit length when this is a counter-hit and the row defines one, else hitstun.
+hit_stun_length :: proc "contextless" (m: Move_Def, counter: bool) -> i32 {
+	return (counter && m.ch_hitstun > 0) ? m.ch_hitstun : m.hitstun
+}
+
+// Counter-hit (stored in Fighter.block_stance of a Hit_Stun, which Block_Stun alone uses otherwise).
+STANCE_COUNTER_HIT :: 2
+
+// Is this fighter in a counter-hit Hit_Stun?
+is_counter_hit :: proc "contextless" (f: ^Fighter) -> bool {
+	return f.state == .Hit_Stun && f.block_stance == STANCE_COUNTER_HIT
+}
+
+// Is the defender inside the STARTUP of its own attack (a hit now is a counter-hit)? Startup = before the first
+// active frame; a fighter already active at the same step trades instead (no CH, both are hit).
+@(private)
+in_attack_startup :: proc "contextless" (f: ^Fighter) -> bool {
+	id := live_attack_id(f)
+	return id != 0 && f.state_frame + 1 < attack_row(id).startup
 }
 
 // Stores the result of this fighter's last attack (HUD flash + tests).
@@ -236,8 +298,9 @@ guard_blocks :: proc "contextless" (g: Guard_Kind, l: Hit_Level) -> bool {
 @(private)
 Pending_Hit :: struct {
 	kind:  Hit_Kind,
-	row:   Attack_Row,
+	row:   Move_Def,
 	guard: Guard_Kind,
+	ch:    bool, // counter-hit: the defender was in the startup of its own attack when this hit landed
 }
 
 @(private)
@@ -248,7 +311,8 @@ resolve_combat :: proc "contextless" (s: ^Game_State) {
 		if a.has_hit != 0 || !hit_connects(a, d) {continue}
 		row := attack_row(live_attack_id(a))
 		g := guard_kind(d)
-		pend[i] = {guard_blocks(g, row.level) ? .Blocked : .Hit, row, g}
+		kind: Hit_Kind = guard_blocks(g, row.level) ? .Blocked : .Hit
+		pend[i] = {kind, row, g, kind == .Hit && in_attack_startup(d)}
 	}
 	// pass A: attacker bookkeeping (before any defender changes, so a trade is order independent)
 	for i in 0 ..< 2 {
@@ -271,7 +335,7 @@ resolve_combat :: proc "contextless" (s: ^Game_State) {
 		} else if p.row.knockdown { // ground or air: launched away from the attacker (ADR 0009)
 			knock_down(d, s.fighters[i].pos, p.row.orient, GROUNDED_MAX_FRAMES, p.row.can_tech)
 		} else if d.state != .Jump { // an air hit has no reaction: the jump arc continues (juggle is backlog)
-			enter_stun(d, .Hit_Stun, p.row.hitstun, 0, p.row.pushback)
+			enter_stun(d, .Hit_Stun, hit_stun_length(p.row, p.ch), p.ch ? STANCE_COUNTER_HIT : 0, p.row.pushback)
 		}
 	}
 }
@@ -307,7 +371,7 @@ sanitize_combat :: proc "contextless" (f: ^Fighter) {
 	if (f.state == .Hit_Stun || f.state == .Block_Stun) && f.stun_len == 0 {
 		enter_state(f, .Neutral) // a stun without a length is meaningless
 	}
-	f.block_stance = clamp(f.block_stance, 0, 1)
+	f.block_stance = clamp(f.block_stance, 0, f.state == .Hit_Stun ? STANCE_COUNTER_HIT : 1)
 	if f.state != .Hit_Stun && f.state != .Block_Stun {
 		f.stun_len = 0
 		f.block_stance = 0

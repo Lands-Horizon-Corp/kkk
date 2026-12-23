@@ -332,11 +332,22 @@ Numbers likely to be felt as sluggish in play. Reference = our own spec history 
 | Guard lockout | 8 f | none in spec (placeholder stance) | placeholder |
 | Sidestep chain grace | 12 f | addendum: continuous sideways rule | ok |
 | Run start (2nd `f` press -> Run) | 12 f | v2: RUN checked once at dash f12 | ok |
+
+### 10.6 Attack frame data (Move_Def, ADR 0017)
+
+Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun after the hit frame minus attacker active + recovery) and `sim` is the same number MEASURED by stepping the real sim (P1 swings at 1.2 m; block = back held, Low = d/b). `damage`, `chip` and `hitstop` are data only (health-free game, hitstop not applied). The Absolute knocks down, so it has no hit advantage.
+
+| Row | Level | Startup | Active | Recovery | Total | Blockstun | Hitstun | CH hitstun | adv block | sim block | adv hit | sim hit | Verified |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 High jab | High | 10 | 3 | 12 | 25 | 17 | 24 | - | +1 | +1 | +8 | +8 | yes |
+| 2 Mid | Mid | 14 | 3 | 16 | 33 | 14 | 24 | - | -6 | -6 | +4 | +4 | yes |
+| 3 Low | Low | 18 | 3 | 20 | 41 | 12 | 26 | - | -12 | -12 | +2 | +2 | yes |
+| 4 Absolute | Absolute | 40 | 4 | 28 | 72 | 0 | 40 | - | n/a (unblockable) | n/a | n/a (knockdown) | n/a | yes |
 <!-- framedata:end -->
 
 ## 11. Test documentation
 
-- **Location:** every test lives in the top-level `tests/` folder, never in `src/` (rule, layout, helpers and how to add a test: [tests.md](tests.md)). `tests/sim` = **434 sim tests** (`sim_test.odin` original tests + `sim_suite_*_test.odin` categorized tests, package `sim_tests`; 42 are combat tests, 19 test the state pattern), `tests/pace` = 3 pure pacing tests, `tests/anim` = 30 rig tests. `make test` runs all three (sim about 3.4 s).
+- **Location:** every test lives in the top-level `tests/` folder, never in `src/` (rule, layout, helpers and how to add a test: [tests.md](tests.md)). `tests/sim` = **469 sim tests** (`sim_test.odin` original tests + `sim_suite_*_test.odin` categorized tests, package `sim_tests`; 42 are combat tests, 19 test the state pattern), `tests/pace` = 3 pure pacing tests, `tests/anim` = 30 rig tests. `make test` runs all three (sim about 3.4 s).
 - Tests run the REAL sim (no mocks), pure and contextless; they use `core:testing`, `core:thread` and `base:runtime` type info, and only the PUBLIC API of `src/sim` (plus the `test_*` wrappers of `src/sim/testing.odin`).
 
 ### 11.1 How to run
@@ -380,12 +391,13 @@ Category = test-name prefix (`test_<cat>_`), selected by `scripts/test_cat.py`. 
 | cdchain | 9 | Crouch_Dash chaining (section 22.5): chain exactly at frame 6 (buffered when early), options f,f / u,u / d/b / b, locked then buffered, one motion cannot fire twice, wrong motions, hostile ring, rollback tie-break, wavedash spam bounded |
 | ease | 10 | Sidewalk ease-out (section 22.6): speed ramp and distance = integral (both directions), ends after exactly the ease frames, cancels on the first ease frame, Sidestep expiry unchanged, wall / pushbox during the ease, hostile counters, mirror + rollback, fuzz |
 | trans | 21 | Smooth transitions (ADR 0015, section 21): finite exit for every state, no dead frame / flicker over the whole matrix, one recovery helper, held-Up Landing cancel, buffered rows with the 6 f look-back, Guard cancel once, Run release attack, Rising Guard / Backdash, Bt_Turn lockout, P1 / P2 mirror and rollback inside every transition, poison, zero, chaos reaches every state + scale fuzz, the generated matrix has no flags |
+| p0 | 35 | Phase 0 attack pipeline (ADR 0017): Move_Def rows pinned to today's numbers, data-only fields zero, `frame_advantage` formula and measured against the real sim, counter-hit flag (startup yes; idle, block, recovery, trade no), `ch_hitstun` selection, one hit per move over a multi-frame active window, guard matrix from the data and in the sim, stun exit with no dead frame, CH stance clamp / wipe, P1 / P2 mirror, trade mirror, rollback through a CH, CH fuzz, and the notation-script helper (`tests/sim/script_helper.odin`, 3 helper tests plus bad-script and empty-script cases) |
 | ladder | 2 | skill tiers (11.4) and buffering-beats-late-input |
 | (uncategorized) | 51 | the 46 original `tests/sim/sim_test.odin` tests + 5 `test_tapheld_*` tests of `sim_suite_upwindow_test.odin` (fixed math, walk, sidestep, crouch, pending, tap/hold, run, body push, jump, ring buffer, cancel rows boundary/mirror/buffer/consume, KBD, held-Up re-jump, golden hash, snapshot, mirror symmetry) |
 
 `src/anim` has 30 tests (29 + 1 label test for the ADR 0014 states) (14 + 6 knockdown pose tests + 6 wakeup pose tests + 3 crouch-movement pose tests (low shuffle with alternating feet, low lunge that starts and ends in the crouch, state labels): bones / floor / mirror for every wake state, monotonic rise, rolls turn about the right axis, wake-attack tip = hit-volume centre, a fighter not facing the opponent, state labels). `src/pace` (3 tests): empty stats are zero, rolling window / judder / clamp counts, tick saturation.
 
-Category counts add up: 28 + 16 + 7 + 9 + 9 + 8 + 8 + 8 + 2 + 10 + 19 + 19 + 35 + 54 + 9 + 35 + 26 + 16 + 8 + 10 + 7 + 9 + 10 + 21 = 383, plus 51 uncategorized = 434 (ADR 0014 added 60 tests, ADR 0015 added 21) (the `atk` selector is a cross-cut of 42 combat tests, not an extra category).
+Category counts add up: 28 + 16 + 7 + 9 + 9 + 8 + 8 + 8 + 2 + 10 + 19 + 19 + 35 + 54 + 9 + 35 + 26 + 16 + 8 + 10 + 7 + 9 + 10 + 21 + 35 = 418, plus 51 uncategorized = 469 (ADR 0014 added 60 tests, ADR 0015 added 21) (the `atk` selector is a cross-cut of 42 combat tests, not an extra category).
 
 ### 11.3 Invariants checked per frame (`check_invariants`)
 
@@ -819,6 +831,7 @@ All dated 2026-12-22 (one working day), ordered by session.
 | 27 | Ease out when a held Sidewalk is released (user 2026-12-23: "when I release just make it slower not faster"): 6 f linear ramp to zero, never a lockout; the double-tap Sidestep and the Sidewalk start speed are unchanged | stop dead on release |
 
 | 28 | Smooth, fast, compatible transitions (ADR 0015, user 2026-12-23: "smooth, fast, compatible transitions", the last non-attack item): one end-of-recovery helper `recover_free` (the old `recover_held` is gone), 18 buffered recovery rows (look-back shared with the 6 f cancel buffer), Guard cancellable from frame 4, held Up cancels Landing from frame 1 (hop cycle 30 f), Run release runs the Neutral rules the same step; the wake / knockdown chain and Bt_Turn stay lockouts (ADR 0010; the face must finish turning); audit tool `tools/transitions` | 33 f hop cycle, Landing / Guard / Backdash / Dash_F / Rising dropped taps |
+| 29 | Stun exit through `recover_free` (ADR 0017, user 2026-12-23: "finish phase 0"): Hit_Stun / Block_Stun end in the same helper as every other timed state, so a held `b` after a stun is Guard (8 f lockout) instead of Walk_B; `d/b` Crouch_Block, `d` Crouch, `f` Walk_F as before; no other movement changes | Walk_B after a stun with `b` held |
 
 ## 15. What we did so far
 
@@ -1056,7 +1069,7 @@ The last non-attack movement item (user, 2026-12-23: "smooth, fast, compatible t
 
 ### 21.1 Rules as built
 
-1. **No dead Neutral frame.** Every timed recovery ends through ONE helper, `recover_free(f, c, jump, landing)` (`src/sim/states_ground.odin`): the held keys on the last frame pick the state directly (`u` Pre_Jump, `d/b` Crouch_Block, `b` Guard, `d` Crouch, else Neutral) and the ground rules run the same step. Users: Landing, Wake_Stand / Wake_Crouch / roll / tech-roll / wake-kick ends, Quick_Stand, Bt_Turn; Backdash, Dash_F and the sidesteps end in Neutral inside `update` and the ground rules run the same step (update-then-control). A `Run` that ends on a released key also runs the Neutral ground rules the same step (a buffered attack no longer loses a step). Held `f` no longer shortcuts to Walk_F after Landing (it did only there, now every end behaves the same; `f` is read by the ground rules one step later like everywhere else).
+1. **No dead Neutral frame.** Every timed recovery ends through ONE helper, `recover_free(f, c, jump, landing)` (`src/sim/states_ground.odin`): the held keys on the last frame pick the state directly (`u` Pre_Jump, `d/b` Crouch_Block, `b` Guard, `d` Crouch, else Neutral) and the ground rules run the same step. Users: Hit_Stun / Block_Stun (ADR 0017: a held `b` after a stun is Guard, it was Walk_B), Landing, Wake_Stand / Wake_Crouch / roll / tech-roll / wake-kick ends, Quick_Stand, Bt_Turn; Backdash, Dash_F and the sidesteps end in Neutral inside `update` and the ground rules run the same step (update-then-control). A `Run` that ends on a released key also runs the Neutral ground rules the same step (a buffered attack no longer loses a step). Held `f` no longer shortcuts to Walk_F after Landing (it did only there, now every end behaves the same; `f` is read by the ground rules one step later like everywhere else).
 2. **One look-back per input class.** Attacks `ATTACK_BUFFER_FRAMES` 4, cancel-table rows `CANCEL_BUFFER_FRAMES` 6; the movement edges (taps, crouch motion, jump press) SHARE the 6 f cancel buffer (decision to confirm, 21.4). A consumed input never fires twice (`consume_inputs`, tests `trans_happy_guard_cancels_from_its_window_and_only_once`, `trans_happy_buffered_rows_have_the_cancel_look_back`).
 3. **Cancel windows instead of hard lockouts where Tekken allows it.** 18 buffered recovery rows were appended to `CANCEL_TABLE` (names end in `(buf)`; the 31 older rows are `LEGACY_ROWS`): Landing (at its end) and Guard (from `GUARD_CANCEL_FRAME` = 4) take `u` / `d` Sidestep, `f,f` Dash_F, `b,b` Backdash, the crouch motion and a fresh `u` press; Backdash (at its end) takes `f,f`, the crouch motion and `u`; Dash_F (at its end) takes the crouch motion and `u`; Rising takes `u` from frame 0. A held `u` (no fresh edge) cancels Landing from `LANDING_REJUMP_FROM` = 1.
 4. **Lockouts that stay (each with its reason):** Attack and the stuns (combat reaction, by design); the knockdown / wake chain, rolls and tech rolls (ADR 0010: the chain must play in full; the 8 f tech invulnerability commits the roll); `Bt_Turn` (the face must finish turning, 11 f); `Pre_Jump` / `Jump` (takeoff commits the arc); `Backdash` first 7 f and `Dash_F` first 4 f (the committed hop). The per-state numbers are in the generated table (21.6).
@@ -1110,8 +1123,8 @@ The last non-attack movement item (user, 2026-12-23: "smooth, fast, compatible t
 | Rising | release of a full crouch (WS window) | 7 f -> Neutral; rows: Dash_F, Backdash, Sidestep, Crouch_Block, Guard (`b` held 2 f), Crouch, jump `u` | 6 f cancel look-back, `u` jump buffered (0) | - | kept | stand 1.8 m; no block | none (cancellable from 0) | lerp crouch -> neutral; RISING |
 | Guard | cancel target (Quick_Back_Roll, Rising, DF), `b` from a crouch release | 8 f -> `recover_free`; cancel rows from frame 4 (`GUARD_CANCEL_FRAME`) | taps (sidestep, dash, backdash, crouch motion, `u` jump) buffered 6 f, fire from frame 4 | - | kept | stand 1.8 m; blocks High / Mid | 3 f then cancellable | `guard_spec`; GUARD |
 | Attack | buttons 1..4 (4 f buffer) | length of the move -> Neutral | none (attack scope, out of this pass) | - | locked at the start | stand 1.8 m (+ the move's hit volume); no block | whole move | `attack_spec`; ATTACK n |
-| Hit_Stun | an unblocked hit | `stun_len` -> Neutral | none | - | kept | stand 1.8 m; no block | whole stun (reaction, by design) | `hit_stun_spec`; HIT STUN |
-| Block_Stun | a blocked hit | `stun_len` -> held key (Walk_B / Crouch_Block) | none | - | kept | stand 1.8 m / crouch 1.0 m; keeps the blocking stance | whole stun (by design) | `block_stun_spec`; BLOCK STUN |
+| Hit_Stun | an unblocked hit | `stun_len` -> `recover_free` (b Guard, d/b Crouch_Block, d Crouch, f Walk_F, else Neutral) | none | - | kept | stand 1.8 m; no block | whole stun (reaction, by design) | `hit_stun_spec`; HIT STUN |
+| Block_Stun | a blocked hit | `stun_len` -> `recover_free` (b Guard, d/b Crouch_Block, d Crouch, else Neutral) | none | - | kept | stand 1.8 m / crouch 1.0 m; keeps the blocking stance | whole stun (by design) | `block_stun_spec`; BLOCK STUN |
 | Air_Hit | knockdown hit or `force_knockdown` | touchdown -> Kd_Bounce | none | - | locked | stand 1.8 m lifted by y; no block | whole arc (ADR 0010 chain) | `air_hit_spec`; launched |
 | Kd_Bounce | end of Air_Hit | 7 f -> grounded; tech buttons / `b` / `u` cancel in the window | tech buttons read live | - | kept | floor 0.3 m | none for the tech inputs; else 7 f | `kd_bounce_spec`; bounce (tech window) |
 | FUFA | end of Kd_Bounce | 60 f (real hit) -> Wake_Stand; wake inputs (roll, kick, `d`) | wake inputs read while lying | - | kept | floor 0.3 m | none for the wake inputs | `lying_spec`; lying face up, head toward opponent |
@@ -1170,8 +1183,8 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
 | Guard | 8 f | Neutral | 3 f | 0 | 13 | n/a |
 | Attack | 25 f | Neutral | 24 f | 8 | 21 | n/a |
-| Hit_Stun | 24 f | Neutral | 23 f | 8 | 21 | n/a |
-| Block_Stun | 17 f | Walk_B | 16 f | 2 | 2 | Neutral (L16) |
+| Hit_Stun | 24 f | Neutral | 23 f | 6 | 21 | n/a |
+| Block_Stun | 17 f | Guard | 16 f | 1 | 2 | Neutral (L16) |
 | Air_Hit | 23 f | Kd_Bounce | 21 f | 5 | 21 | n/a |
 | Kd_Bounce | 7 f | FUFT | 0 f | 2 | 5 | n/a |
 | FUFA | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |

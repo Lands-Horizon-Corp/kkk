@@ -7,7 +7,7 @@
 
 | Phase | Topic | Built today |
 | --- | --- | --- |
-| 0 | Attack pipeline: frame model, input latch and buffer, `Move_Def`, hit/hurt volumes, single-hit, hit level vs defence, counter-hit | Partly: 4 graybox attacks (`ATTACKS`), startup/active/recovery, hit and hurt volumes, one hit per move, High/Mid/Low/Absolute vs Guard / Crouch_Block / Bt, stun and pushback, 16-frame input ring, 4 f attack buffer, 6 f cancel buffer. Missing: `Move_Def` data, counter-hit, hitstop, `ch_hitstun` |
+| 0 | Attack pipeline: frame model, input latch and buffer, `Move_Def`, hit/hurt volumes, single-hit, hit level vs defence, counter-hit | Partly: 4 graybox attacks (`ATTACKS`), startup/active/recovery, hit and hurt volumes, one hit per move, High/Mid/Low/Absolute vs Guard / Crouch_Block / Bt, stun and pushback, 16-frame input ring, 4 f attack buffer, 6 f cancel buffer. **Built 2026-12-23 (ADR 0017):** `Move_Def` data layer (all roadmap fields except tracking frames and the `cs` / `js` / `pc` / `parry` windows; `damage`, `chip_on_block`, `hitstop` are data only), `frame_advantage` from the data (verified against the sim, printed by `make framedata`), counter-hit flag when hit during attack startup with `ch_hitstun` support (all rows 0), multi-frame active dedup test, full hit-level matrix test, notation-script test helper, category `p0` (35 tests). Not built: hitstop, the 8 f buffers (we keep 4 / 6, user decision), nothing else of Phase 0. **Stun exits done (2026-12-23):** hitstun and blockstun end through `recover_free` (held `b` = Guard, 0 dead frames; `GOLDEN_HASH_900` re-proved). Phase 0 is finished apart from hitstop and the 8 f buffers (user decisions) |
 | 1 | Hand moves (`1`, `2`, directional and WS hands, hand strings) | No (only the graybox buttons 1 and 2) |
 | 2 | Leg moves (`3`, `4`, lows, crush flags, homing, leg strings) | No |
 | 3 | Hand + foot strings, branch priority | No |
@@ -22,14 +22,27 @@
 | 12 | Match loop, health, rounds, timer | No. Health, damage and KO were removed on purpose |
 | 13 | Rage, Heat, Ki charge (`Ruleset_Config`) | No |
 
-## Decisions needed before building (conflicts with what we have)
+## Decisions (1-6 locked in 2026-12-23, 7 still open)
 
-1. **Health and damage.** Phase 0, 10, 12 and 13 assume HP, damage, chip and KO. On 2026-12-22 the user chose "just blocking, no health" and it was removed (ADR 0006 amendment). Confirm that health returns at Phase 12, or keep the game health-free.
-2. **Hit levels.** The checklist uses `h m l sl unblockable throw`. We have `High / Mid / Low / Absolute` (Absolute = unblockable, still evadable). Decide whether to add `sl` (special low) and `throw` as new levels.
-3. **Buffers.** The checklist says 8 f recovery buffer and 6 f round-start buffer. We have `ATTACK_BUFFER_FRAMES` 4, `CANCEL_BUFFER_FRAMES` 6 and 16-frame input history. A 48-tick ring is asked for in Phase 6 (ours is 16).
+1. **Health and damage.** (Phase 0 default chosen by the user: stay health-free; `damage` and `chip_on_block` exist in `Move_Def` as data only.) Phase 0, 10, 12 and 13 assume HP, damage, chip and KO. On 2026-12-22 the user chose "just blocking, no health" and it was removed (ADR 0006 amendment). Confirm that health returns at Phase 12, or keep the game health-free.
+2. **Hit levels.** (Phase 0 default: keep High / Mid / Low / Absolute, no `sl` / `throw` yet.) The checklist uses `h m l sl unblockable throw`. We have `High / Mid / Low / Absolute` (Absolute = unblockable, still evadable). Decide whether to add `sl` (special low) and `throw` as new levels.
+3. **Buffers.** The checklist says 8 f recovery buffer and 6 f round-start buffer. We have `ATTACK_BUFFER_FRAMES` 4, `CANCEL_BUFFER_FRAMES` 6 and 16-frame input history. **User decision (2026-12-23): keep 4 / 6 / 16, do not change them in Phase 0.** A 48-tick ring is asked for in Phase 6 (ours is 16).
 4. **Movement numbers.** Checklist: sidestep linger 42 f, crouch dash `f,n,d,df`, full crouch 11 f. Ours: sidestep 18 f / 1.0 m, crouch dash 14 f, full crouch 11 f (matches). Confirm 42 f means a cancellable linger, not the move length.
 5. **Character data.** Examples are Jin's. Our roster is the Filipino historical set, so each move number is an archetype default to retune per fighter ([moveset.md](systems/moveset.md)).
 6. **Just frames.** Phase 6 needs an exact-tick matcher (`df#2`). Ours matches taps inside windows only. This is a new input rule and needs an ADR.
+
+### Lock-in (user, 2026-12-23)
+
+| # | Decision | Effect on the phases |
+| --- | --- | --- |
+| 1 | Health and damage: the game stays health-free (ADR 0006 amendment). `damage` and `chip_on_block` stay inert fields on `Move_Def`. HP and KO come back only when the user flips the Phase 12 gate. | Phases 0-5 stay on frame data, blocking and hit reactions; no KO or round-end logic early. |
+| 2 | Hit levels: keep High / Mid / Low / Absolute in Phase 0. Add `Special_Low` (`sl`) when building `BT.d+1` / `BT.d+2` (Phase 6) and `Throw` (`t`) in Phase 9. | No churn in the Guard / Crouch_Block / Bt_* defence tables before throws and back-turned generics exist. |
+| 3 | Buffers: keep 4 / 6 / 16 as decided. Add a separate `history_ring_48` (or widen the directional ring) only in Phase 6 for crouch dash, run and long holds. The 8 f / 6 f numbers in the spec are tuning targets, not Phase 0 rewrites. | Golden hashes stay stable during early attack wiring; clean hook for Phase 6 motion parsing. |
+| 4 | Movement numbers: 42 f is a cancellable linger, not an uninterruptible 42 f lock. Keep the 18 f / 1.0 m sidestep and the 14 f crouch dash baseline; reconcile the linger timer in the Phase 6 transitions pass. | Matches ADR 0012-0015 behaviour without silently changing frame data. |
+| 5 | Character data: the Jin numbers are archetype defaults only. Tag entries with archetype and source metadata (`patch_version`, `verified_source`) and retune per Filipino fighter in [moveset.md](systems/moveset.md). | Balance assumptions do not leak into per-character invariants. |
+| 6 | Just frames: gate `df#2` behind a new ADR before Phase 6. Keep window-based tap matching in Phases 0-5; add exact-tick edge detection (direction edge and button edge on the same tick) as an opt-in move flag. | No exact-tick rule enters the sim before its ADR. |
+
+| 7 | Opposing directions: `f+b` and `u+d` held together resolve to Neutral on the latched input, applied BEFORE the 16-frame ring (and later the 48-tick ring), so a dirty chord never leaves a phantom `f` or `b` edge. Stateless (no last-wins / first-wins timestamps), mirrors across P1 / P2. SOCD stays on the directional axes only: the button chords `1+2`, `3+4`, `1+3`, `2+4` are untouched. It is a deliberate behaviour change, so it needs an ADR and a golden-hash differential proof that only ticks where `f+b` or `u+d` are held diverge. | **Locked, not built yet.** Queued as its own pass after the Phase 0 stun-exit pass, so its golden diff is isolated from every other change. Replaces the raw-pad storage rule in ADR 0016 (recordings would then store the canonical pad). |
 
 ## Phases (checklist, condensed)
 
@@ -189,3 +202,50 @@ Exact frame math and edge cases to honour when each phase is built. Numbers are 
 ### Note on the paste
 
 The paste ended by offering to start Odin code for Phase 0 (`Input_Buffer`, `CHORD_WINDOW_FRAMES`, `Move_Def`, `recover_free` hook). That is not a request from the user and is not started; see "Decisions needed before building".
+
+## Tekken 8 only (third paste, same date)
+
+The user's Tekken 8-only restatement of the spec. **Where it differs from the Tekken 7 numbers above, Tekken 8 wins** (our target). Same caveat: these are reference numbers from the user's notes, not verified by us, and they become per-fighter data for our own roster.
+
+### Tekken 8 values that replace the T7 ones
+
+| Item | T8 value | Replaces |
+| --- | --- | --- |
+| Jab recovery | 9 startup + 1 active + 19 recovery | T7 17 recovery |
+| Power crush armor | starts frame 7 only | T7 frame 8 |
+| Chicken escape | none (no T7-style chicken) | T7 `f+1+3` / `f+2+4` escape |
+| Max HP | 180 (Rage at 36 HP or less, about -18 typical rage art) | 170 / 175 |
+| Counter-hit break window | 14 f from v1.04+ | 10 f |
+| Heat dash recoverable damage | 7 after S1 | 10 |
+| Ki charge | S2: damage buff that ends on block | T7 `cannot_block` buff |
+| Heat engager | +17 (S1) / +9 (S2), restores 30+ recoverable HP | n/a |
+
+### New rules this paste adds
+
+- **Buffering (Phase 0).** Only the most recent valid buffered input matters on the actionable frame, so a dirty diagonal or stray button inside the 8 f window can clobber the intended punish. Partial motions (the `b` of `b,n,f`, the `f,n` of `iWR`) may sit in the buffer without pausing the internal sequence timer. Add a tunable `SS_BUFFER_FRAMES` next to the attack and cancel buffers (T8 sidestep input is more forgiving).
+- **Hit levels (Phases 1-5).** `h`, `m`, `l`, `sl` (special low), unblockable / Absolute, `t` (throw). Chords resolve within `CHORD_WINDOW_FRAMES` (1-2 f) and the frame-0 startup of the first button must yield into the chord. Tilde (`~`) slide inputs are explicitly non-bufferable in the move parser. Strings store their own per-extension hit level, cancel window and `left_track_frames` / `right_track_frames`; they do not inherit the root move's tracking.
+- **Stances (Phase 7).** Entering a crouch dash from a stance cancel sets a `Breaking Step` flag (Heat glow) that lets the move skip the just-frame check. Crouch dash electric variant: i11-12, +5 to +6 block, +76a (+60) on hit. Throws: generic `1+3` / `2+4` are homing from v1.05; break windows 20 f normal, 14 f counter-hit and side throws, 9 f chain (holdable).
+- **Match loop (Phase 12).** Strict 8-step tick order, 3600-tick clock frozen during timestops and cinematics, non-lethal chip (except power crush absorbed hits and heat dash combos), double KO replays on same-tick `hp <= 0`.
+
+### Determinism and simulation traps (apply to every phase)
+
+1. **Rollback-safe hit ids.** Never use OS time or pointer addresses. Derive `attack_instance_id` from `(tick, actor_slot, seq)` so a rollback and resim never collides. Today single-hit registration is a per-move flag in the fighter state (ADR 0006); when strings and multi-hit moves arrive, check it still resets correctly after a restore.
+2. **Canonical snapshot hash.** Hash only simulation state (no debug overlay, camera smoothing or audio queue) and verify P1 / P2 mirror symmetry after every phase (`state_hash` already covers `Game_State` only; keep it that way).
+3. **Input-device parity audit.** Test opposite cardinals (`f+b`, `u+d`) and diagonal-to-cardinal release edges so keyboard, leverless and pad behave the same under rollback. **Known gap on our side:** the sim's history ring and press edges see the raw bits, so `L+R` held is not the same as neutral for edges (found while building the recorder, ADR 0016; making the sim canonicalize it moved the golden hash and broke 6 tests, so it was reverted). Decide before online play whether to canonicalize at the input boundary and re-prove the goldens.
+4. **Desync canaries.** Inject 1-frame hitstop jitter and a mid-combo rollback inside a Heat Burst timestop to prove the round clock and Heat ticks never drift.
+5. **Frame-data provenance.** Every move entry carries `patch_version` and `verified_source`, so balance patches never silently overwrite hand-tuned archetype numbers. Add the two fields to `Move_Def` when the move data is authored (Phase 1); until then every number in this file is `unverified`.
+
+### Extra decision from this paste
+
+1. **Opposing directions.** Canonicalize `L+R` / `U+D` in the sim input boundary (parity audit above) or keep the raw bits? Needs a user decision and a golden-hash proof; recordings already store the raw pad and write it as `0xNN`.
+
+The paste also linked a Tekken 8 frame data beginner video as a reference; it was not reviewed and no number here depends on it.
+
+## Reference move list (Jin, Tekken 8)
+
+[assets/moves/reference/jin_tk8.json](../assets/moves/reference/jin_tk8.json) holds the move list the user pointed at (<https://tekken8movelist.github.io/en/jin_tk8_movelist.html>, data from Wavu Wiki) as a checklist: 129 moves in 6 sections (throws 8, attacks 90, breaking-step crouch dash 8, Zenshin / Zanshin stances 11, Heat 12, the 10-hit combo 1). Every move has `implemented` and `tested` set to `false`, a `phase_guess` (a heuristic mapping to the phases above, not a decision) and the page's own startup, damage, hit levels, block and hit values, with counter-hit values split into `on_ch`.
+
+- **It is a reference, not our move data.** Our roster is the Filipino fighters; every number stays a placeholder until a move is authored and tested.
+- **Version:** the user said "Tekken 7 moveset" but this page is Tekken 8 Jin and says so; it gives no patch number, so provenance is `unverified` ([_meta](../assets/moves/reference/jin_tk8.json) records source and fetch date).
+- **Not copied:** the 44 combo routes and the button images; five rows that repeated an attacks row on the page.
+- **How to use it:** when a phase builds a move, flip its `implemented` / `tested` flags and compare our frame data to the row with `make framedata`.

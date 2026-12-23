@@ -45,11 +45,13 @@ attack_exit :: proc "contextless" (f: ^Fighter) {
 	f.has_hit = 0
 }
 
-// Hit_Stun / Block_Stun: locked for stun_len frames.
+// Hit_Stun / Block_Stun: locked for stun_len frames, then free through the shared end-of-recovery helper (ADR 0017): the
+// held keys on the exit step pick the state directly (b Guard, d/b Crouch_Block, d Crouch, else Neutral with the ground
+// rules running the same step), so there is no dead frame. A held b after a stun is Guard (8 f lockout), not Walk_B.
 @(private)
-stun_update :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
+stun_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	if f.state_frame >= f.stun_len {
-		enter_state(f, .Neutral)
+		recover_free(f, c, false)
 	}
 }
 

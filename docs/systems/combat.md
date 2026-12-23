@@ -41,7 +41,7 @@ Rules behind the table:
 
 ## 2. Attack table (graybox placeholders, all tunable)
 
-`src/sim/combat.odin:54`. Frame numbers are Tekken-style: the step the button is pressed is frame 1, the first active frame is frame `startup`. Total lockout = startup + active + recovery. Advantage = `startup + stun - total - 1` (verified by `test_integ_atk_frame_advantage_measured` from real steps).
+`src/sim/combat.odin:79` (`ATTACKS`, rows are `Move_Def`). Frame numbers are Tekken-style: the step the button is pressed is frame 1, the first active frame is frame `startup`. Total lockout = startup + active + recovery. Advantage = `startup + stun - total - 1` (verified by `test_integ_atk_frame_advantage_measured` from real steps).
 
 | Btn | Move | Level | Start | Active | Recov | Total | Blockstun | Hitstun | On block | On hit | Pushback | Reach | Radius | Max range |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -55,6 +55,18 @@ Rules behind the table:
 | 8 | Spring kick | Mid | 14 | 3 | 11 | 28 | 14 | 26 | -1 | +11 | 0.40 m | 1.00 m | 0.40 m | 1.85 m |
 
 Rows 5..8 are the **wakeup attacks** (ADR 0010; **built ahead of schedule**, placeholder frame data, tunable): they have no button, they are started from the grounded states by `WAKE_RULES` (sim.md) and live in their own `Fighter_State` (`Wake_Low_Kick`, `Wake_Mid_Kick`, `Toe_Kick`, `Spring_Kick`; `atk` = 5..8 = `wake_attack_id`). Hit / block / stun / pushback / facing lock / one hit per move go through the same `resolve_combat` as the rows above. `Spring_Kick` also moves 1 m along the radial axis. Last `Attack_Row` field: `can_tech` (true for the Absolute only): the knockdown it causes can be teched in the `Kd_Bounce` window.
+
+### 2a. `Move_Def` (Phase 0 data layer, ADR 0017)
+
+`Attack_Row` is now an alias of `Move_Def` (same numbers, rows written with named fields). Fields: `id` (1..8), `name`, `level` (the roadmap's `hit_level`), `damage`, `chip_on_block`, `hitstop` (**data only, always 0, never applied: the game stays health-free and has no hitstop**), `startup`, `active`, `recovery`, `blockstun`, `hitstun`, `ch_hitstun` (0 = same as `hitstun`), `cancel_from_frame` (0 = none; not wired), `pushback`, `reach`, `radius`, `knockdown`, `orient`, `can_tech`, `flags` (`Move_Flags`: `Homing`, `High_Crush`, `Low_Crush`, `Armor`; declared, nothing reads them yet). Not in the struct yet: `left_track_frames`, `right_track_frames` and the `cs` / `js` / `pc` / `parry` windows (Phases 2, 8). The buffers stay `ATTACK_BUFFER_FRAMES` 4 and `CANCEL_BUFFER_FRAMES` 6 with the 16-frame ring (user decision; the roadmap asks 8 f, see roadmap.md decisions).
+
+**Frame advantage** is a pure function of the data: `frame_advantage(move, kind, counter := false)` = `(stun - 1) - (active + recovery)`, `stun` = `blockstun` for `.Blocked`, `hit_stun_length(move, counter)` for `.Hit`; the hit frame is frame 1 of the stun, so the same number as `startup + stun - total - 1`. It is checked against the real sim (first step the attacker is free minus the first step the defender is free) by `test_p0_sync_frame_advantage_matches_the_real_sim` and printed, with the measured value, in section 10.6 of movement.md (`make framedata`, 0 FAIL).
+
+**Counter-hit:** a hit (not a block) that lands while the defender is inside the STARTUP of its own attack (`state_frame + 1 < startup` of its live row, wake attacks included) is a counter-hit. It is decided in the first pass of `resolve_combat` from the same snapshot as everything else, so a same-frame trade (both first active frames on one step) is NOT a counter-hit and stays symmetric. The mark is stored in `Fighter.block_stance` of the defender's `Hit_Stun` (`STANCE_COUNTER_HIT` = 2; `block_stance` was Block_Stun only, so no new field, no layout change, `is_counter_hit(f)` reads it) and ends with the stun. Effect: `hit_stun_length(row, true)` = `ch_hitstun` when it is set, else `hitstun`. Every row has `ch_hitstun` 0 today, so a counter-hit only sets the flag (HUD / tests / later launch effects).
+
+**One hit per move:** `has_hit` is set on the first connect and the resolver skips an attacker with `has_hit = 1`, so the 3 or 4 active frames never hit twice (`test_p0_happy_multi_frame_active_window_hits_once`).
+
+**Stun exit (ADR 0017, user decision 2026-12-23):** `stun_update` ends through the shared `recover_free` helper: b -> `Guard` (8 f lockout, it was `Walk_B`), d/b -> `Crouch_Block`, d -> `Crouch`, f -> `Walk_F`, nothing -> Neutral, all on the exit step itself (zero dead frames, `make transitions` shows no flag). The old `STUN_RECOVER_FREE` switch is removed.
 
 Two more columns of `Attack_Row`: `knockdown` (bool; only the Absolute) and `orient` (grounded state the victim ends in, relative to the attacker; Absolute = `FUFT`). The row's `hitstun` / `pushback` are unused while `knockdown` is set.
 
@@ -79,7 +91,7 @@ By geometry wherever possible: `is_low_body` states (rolls incl. the diagonals R
 
 ## 4. Data added to `Fighter` (all 4 bytes)
 
-`atk` (1..4 while in Attack else 0), `has_hit` (1 = this move already connected), `stun_len` (frames of the current stun, entry step included), `block_stance` (0 stand / 1 crouch, Block_Stun only), `push_left` (Fixed), `out_kind` (`Hit_Kind` of this fighter's last attack: 1 hit, 2 blocked, 3 whiff), `out_level`, `out_frame` (`hist_n` when recorded; render flash age). Knockdown adds `kd_orient` and `kd_stay` (see [grounded.md](grounded.md)). `Fighter` = 164 B, `Game_State` = 336 B (see [sim.md](sim.md)). Public API: `ATTACKS`, `attack_row`, `attack_button`, `attack_total`, `attack_active`, `attack_volume`, `hurt_volume`, `guard_kind`, `guard_blocks`, `Hit_Level`, `Hit_Kind`.
+`atk` (1..4 while in Attack else 0), `has_hit` (1 = this move already connected), `stun_len` (frames of the current stun, entry step included), `block_stance` (0 stand / 1 crouch in Block_Stun; 0 / `STANCE_COUNTER_HIT` 2 in Hit_Stun), `push_left` (Fixed), `out_kind` (`Hit_Kind` of this fighter's last attack: 1 hit, 2 blocked, 3 whiff), `out_level`, `out_frame` (`hist_n` when recorded; render flash age). Knockdown adds `kd_orient` and `kd_stay` (see [grounded.md](grounded.md)). `Fighter` = 164 B, `Game_State` = 336 B (see [sim.md](sim.md)). Public API: `ATTACKS`, `Move_Def`, `Move_Flags`, `frame_advantage`, `hit_stun_length`, `is_counter_hit`, `attack_row`, `attack_button`, `attack_total`, `attack_active`, `attack_volume`, `hurt_volume`, `guard_kind`, `guard_blocks`, `Hit_Level`, `Hit_Kind`.
 
 ## 5. Resolution order (inside `step`)
 
@@ -111,7 +123,7 @@ Knockdown loop tests (`tests/sim/sim_suite_kd_test.odin`, 35 tests, `make test-c
 
 | Constant | Now | File:line | If you raise it |
 | --- | --- | --- | --- |
-| `ATTACKS` rows | table above | `src/sim/combat.odin:56` | per move: startup/active/recovery, stun, pushback, reach, radius |
+| `ATTACKS` rows | table above | `src/sim/combat.odin:79` | per move: startup/active/recovery, stun, pushback, reach, radius |
 | `ATTACK_BUFFER_FRAMES` | 4 | `src/sim/combat.odin:7` | Attack presses are remembered longer through lockouts |
 | `PUSH_SPEED` | 0.05 m/f | `src/sim/combat.odin:8` | Pushback is applied faster (same distance) |
 | `HURT_STAND_H` / `HURT_CROUCH_H` | 1.80 / 1.00 m | `src/sim/combat.odin:10-11` | Taller hurt volume; crouch above 1.20 would stop ducking High |
@@ -172,8 +184,9 @@ Two players at the keyboard (or one controlling both). `1` jab High, `2` Mid, `3
 | 9 | `Attack` has the standing hurt volume even when started from crouch | **confirm** |
 | 10 | Whiff = move ran out without contact; an interrupted move records nothing | tool detail |
 | 11 | Absolute row: 40 f startup; it now knocks down instead of a 40 f hitstun (ADR 0009, user decision 7) | user decision |
+| 13 | Phase 0 (ADR 0017): counter-hit = hit during the defender's attack startup, flag in `block_stance` of Hit_Stun; `damage` / `chip_on_block` / `hitstop` are data only; buffers stay 4 / 6; stun exit through `recover_free` (held b = Guard; decided 2026-12-23, switch removed) | user decision |
 | 12 | Knockdown loop states are lockouts: hits are recorded, no reaction, no juggle; `Air_Hit` = standing volume lifted by `y`, `Kd_Bounce` = 0.3 m, `Wake_Stand` = standing | **confirm** |
 
 ## 10. Backlog
 
-Health / damage / KO / rounds (removed from this pass by the user, may return later), counter-hit, launchers, juggle / air stun, throws, chip damage, crush states (highCrush / lowCrush moves, see [moveset.md](moveset.md)), wall splat / carry, per-character JSON moves (ADR 0002), crouch attacks with a lowered hurt volume, attack cancels, hitstop, side switching.
+Health / damage / KO / rounds (removed from this pass by the user, may return later), hitstop, counter-hit launch effects (the flag exists, ADR 0017), launchers, juggle / air stun, throws, chip damage, crush states (highCrush / lowCrush moves, see [moveset.md](moveset.md)), wall splat / carry, per-character JSON moves (ADR 0002), crouch attacks with a lowered hurt volume, attack cancels, hitstop, side switching.

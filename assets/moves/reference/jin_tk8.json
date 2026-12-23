@@ -1,0 +1,2486 @@
+{
+  "_meta": {
+    "title": "Jin Kazama move list, Tekken 8 (reference checklist)",
+    "source": "https://tekken8movelist.github.io/en/jin_tk8_movelist.html (page cites Wavu Wiki https://wavu.wiki/t/Jin_movelist)",
+    "game_version": "Tekken 8 (the page gives no patch number and no last-updated note)",
+    "fetched": "2026-12-23",
+    "verified_source": "copied from the page by a web-fetch agent; not cross-checked against the game",
+    "purpose": "Reference for the Phase 1-9 attack work (docs/roadmap.md). NOT our move data: our fighters are the Filipino roster and every number is a tuning placeholder.",
+    "notes": [
+      "The user said 'tekken 7 moveset' but this page is Tekken 8 Jin; kept as published and labelled tk8.",
+      "Block/hit use the page notation: + you move first, - they move first; suffix a=airborne d=downed c=crouching g=can guard w=wall crush; CH = counter-hit value written inline in on_hit.",
+      "Move names in 'name' are the page's own; where Wavu has no name the page uses a description.",
+      "Not included: the 44 combo routes (Combos section) and the page's button-grid images. Re-fetch on request.",
+      "Rows in 'heat' that repeated 'attacks' rows on the page (Median Line Destruction, Tanden Nidan-uchi, Right Spinning Axe Kick, Demon's Paw, Brimstone Bite) are not duplicated here.",
+      "Checklist fields: implemented, tested (false until a move with that input exists in our sim and has a p<N> test); phase_guess is a heuristic mapping to docs/roadmap.md phases, not a decision."
+    ],
+    "phase_guess_rules": "throws 9; heat/rage/ki 13; ZEN stance 7; crouch dash 6; parry 8; ws/FC/run/jump/stance-entry/tilde 6; chords 1+2 and 3+4 = 4; punches only 1; kicks only 2; mixed 3",
+    "move_count": 129
+  },
+  "sections": {
+    "throws": {
+      "columns": "Move | Input | i | Side | Dmg | Break",
+      "moves": [
+        {
+          "name": "Double Face Kick",
+          "input": "1+3",
+          "startup": "i12~14",
+          "side": "Front",
+          "damage": "35",
+          "break": "1 or 2",
+          "phase_guess": 9,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Over the Shoulder Reverse",
+          "input": "2+4",
+          "startup": "i12~14",
+          "side": "Front",
+          "damage": "35",
+          "break": "1 or 2",
+          "phase_guess": 9,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Shoulder Flip",
+          "input": "Left throw",
+          "startup": "—",
+          "side": "Left",
+          "damage": "43",
+          "break": "1",
+          "phase_guess": 9,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Over the Limit",
+          "input": "Right throw",
+          "startup": "—",
+          "side": "Right",
+          "damage": "40",
+          "break": "2",
+          "phase_guess": 9,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Pivoting Hip Throw",
+          "input": "Back throw",
+          "startup": "—",
+          "side": "Back",
+          "damage": "50",
+          "break": "No break",
+          "phase_guess": 9,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Shun Ren Dan",
+          "input": "df+2+4",
+          "startup": "i12",
+          "side": "Front",
+          "damage": "40",
+          "break": "2",
+          "phase_guess": 9,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Tidal Wave",
+          "input": "uf+1+2",
+          "startup": "i12",
+          "side": "Front",
+          "damage": "40",
+          "break": "1+2",
+          "phase_guess": 9,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Complicated Wire",
+          "input": "qcb+1+3",
+          "startup": "i12",
+          "side": "Front",
+          "damage": "40",
+          "break": "1",
+          "phase_guess": 9,
+          "implemented": false,
+          "tested": false
+        }
+      ]
+    },
+    "attacks": {
+      "columns": "Move | Input | i | Dmg | Hit | Block | On hit",
+      "moves": [
+        {
+          "name": "Jab",
+          "input": "1",
+          "startup": "i10",
+          "damage": "5",
+          "damage_list": [
+            "5"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "+1",
+          "on_hit": "+8",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Right Combo",
+          "input": "1,2",
+          "startup": "i10",
+          "damage": "5,12",
+          "damage_list": [
+            "5",
+            "12"
+          ],
+          "hit_levels": [
+            "High",
+            "High"
+          ],
+          "hit_level_raw": "High / High",
+          "on_block": "-3",
+          "on_hit": "+6",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Right > Black Wing Rondo",
+          "input": "1,2,1",
+          "startup": "i10",
+          "damage": "5,12,20",
+          "damage_list": [
+            "5",
+            "12",
+            "20"
+          ],
+          "hit_levels": [
+            "High",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "High / High / Mid",
+          "on_block": "-16",
+          "on_hit": "+31a (+21)",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Right > Axe Kick",
+          "input": "1,2,3",
+          "startup": "i10",
+          "damage": "5,12,20",
+          "damage_list": [
+            "5",
+            "12",
+            "20"
+          ],
+          "hit_levels": [
+            "High",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "High / High / Mid",
+          "on_block": "+0",
+          "on_hit": "+31d",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Right > Spinning Hook Kick",
+          "input": "1,2,4",
+          "startup": "i10",
+          "damage": "5,12,26",
+          "damage_list": [
+            "5",
+            "12",
+            "26"
+          ],
+          "hit_levels": [
+            "High",
+            "High",
+            "High"
+          ],
+          "hit_level_raw": "High / High / High",
+          "on_block": "-4",
+          "on_hit": "+23a (+14)",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Jab > Single Low",
+          "input": "1,3",
+          "startup": "i10",
+          "damage": "5,9",
+          "damage_list": [
+            "5",
+            "9"
+          ],
+          "hit_levels": [
+            "High",
+            "Low"
+          ],
+          "hit_level_raw": "High / Low",
+          "on_block": "-12",
+          "on_hit": "-1",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Jab > Double Low",
+          "input": "1,3,4",
+          "startup": "i10",
+          "damage": "5,9,17",
+          "damage_list": [
+            "5",
+            "9",
+            "17"
+          ],
+          "hit_levels": [
+            "High",
+            "Low",
+            "Low"
+          ],
+          "hit_level_raw": "High / Low / Low",
+          "on_block": "-13",
+          "on_hit": "+3 CH +29a",
+          "on_ch": "+29a",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Right Jab",
+          "input": "2",
+          "startup": "i10",
+          "damage": "9",
+          "damage_list": [
+            "9"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "+0",
+          "on_hit": "+9",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Double Thrust",
+          "input": "2,1",
+          "startup": "i10",
+          "damage": "9,9",
+          "damage_list": [
+            "9",
+            "9"
+          ],
+          "hit_levels": [
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "High / Mid",
+          "on_block": "-3",
+          "on_hit": "+6",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Double Thrust > Roundhouse",
+          "input": "2,1,4",
+          "startup": "i10",
+          "damage": "9,9,18",
+          "damage_list": [
+            "9",
+            "9",
+            "18"
+          ],
+          "hit_levels": [
+            "High",
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "High / Mid / Mid",
+          "on_block": "-10",
+          "on_hit": "+3 CH +16a (+7)",
+          "on_ch": "+16a (+7)",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Double Thrust > Low Trick Kick",
+          "input": "2,1,4~4",
+          "startup": "i10",
+          "damage": "9,9,20",
+          "damage_list": [
+            "9",
+            "9",
+            "20"
+          ],
+          "hit_levels": [
+            "High",
+            "Mid",
+            "Low"
+          ],
+          "hit_level_raw": "High / Mid / Low",
+          "on_block": "-12",
+          "on_hit": "+4c CH +14d",
+          "on_ch": "+14d",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Switchblade",
+          "input": "2,4",
+          "startup": "i10",
+          "damage": "9,20",
+          "damage_list": [
+            "9",
+            "20"
+          ],
+          "hit_levels": [
+            "High",
+            "High"
+          ],
+          "hit_level_raw": "High / High",
+          "on_block": "-13",
+          "on_hit": "+7",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left High Kick",
+          "input": "3",
+          "startup": "i14",
+          "damage": "17",
+          "damage_list": [
+            "17"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "-7",
+          "on_hit": "+4",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left High Kick > Follow-up Punch",
+          "input": "3,1",
+          "startup": "i14",
+          "damage": "17,7",
+          "damage_list": [
+            "17",
+            "7"
+          ],
+          "hit_levels": [
+            "High",
+            "High"
+          ],
+          "hit_level_raw": "High / High",
+          "on_block": "-1",
+          "on_hit": "+7",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Kishin Rekko",
+          "input": "3,1,4",
+          "startup": "i14",
+          "damage": "17,7,18",
+          "damage_list": [
+            "17",
+            "7",
+            "18"
+          ],
+          "hit_levels": [
+            "High",
+            "High",
+            "Low"
+          ],
+          "hit_level_raw": "High / High / Low",
+          "on_block": "-13",
+          "on_hit": "+3 CH +29a",
+          "on_ch": "+29a",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "High Right Roundhouse",
+          "input": "4",
+          "startup": "i13~14",
+          "damage": "15",
+          "damage_list": [
+            "15"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "-9",
+          "on_hit": "+10g CH +13c",
+          "on_ch": "+13c",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Spinning Flare Kick",
+          "input": "4~3",
+          "startup": "i24~34",
+          "damage": "27",
+          "damage_list": [
+            "27"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-11~-2",
+          "on_hit": "+2a~+12a",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Median Line Destruction",
+          "input": "1+2",
+          "startup": "i13",
+          "damage": "4,4,16",
+          "damage_list": [
+            "4",
+            "4",
+            "16"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid / Mid",
+          "on_block": "-14",
+          "on_hit": "+12a (+3)",
+          "phase_guess": 4,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Sidekick",
+          "input": "f+3",
+          "startup": "i14",
+          "damage": "12",
+          "damage_list": [
+            "12"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-16",
+          "on_hit": "-5",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Tanden Nidan-uchi",
+          "input": "f+3,1",
+          "startup": "i14",
+          "damage": "12,17",
+          "damage_list": [
+            "12",
+            "17"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-12",
+          "on_hit": "+4",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Sidekick > Stinger",
+          "input": "f+3,3",
+          "startup": "i14",
+          "damage": "12,14",
+          "damage_list": [
+            "12",
+            "14"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High"
+          ],
+          "hit_level_raw": "Mid / High",
+          "on_block": "-8",
+          "on_hit": "+8",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Front Thrust Kick",
+          "input": "f+4",
+          "startup": "i16-17",
+          "damage": "21",
+          "damage_list": [
+            "21"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-8",
+          "on_hit": "+4 CH +42a",
+          "on_ch": "+42a",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Double Chamber Punch",
+          "input": "f+1+2",
+          "startup": "i14",
+          "damage": "14,24",
+          "damage_list": [
+            "14",
+            "24"
+          ],
+          "hit_levels": [
+            "High",
+            "High"
+          ],
+          "hit_level_raw": "High / High",
+          "on_block": "-6",
+          "on_hit": "+21a (+11)",
+          "phase_guess": 4,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Mid Left Punch",
+          "input": "df+1",
+          "startup": "i13~14",
+          "damage": "10",
+          "damage_list": [
+            "10"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-3",
+          "on_hit": "+4 CH +6",
+          "on_ch": "+6",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Mid Left Punch > High Roundhouse Kick",
+          "input": "df+1,4",
+          "startup": "i13~14",
+          "damage": "10,18",
+          "damage_list": [
+            "10",
+            "18"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High"
+          ],
+          "hit_level_raw": "Mid / High",
+          "on_block": "-9",
+          "on_hit": "+10g CH +17a (+8)",
+          "on_ch": "+17a (+8)",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Mid Left Punch > Mid Sidekick",
+          "input": "df+1,4~4",
+          "startup": "i13~14",
+          "damage": "10,24",
+          "damage_list": [
+            "10",
+            "24"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-12",
+          "on_hit": "+10a (+1)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Fiendish Rend",
+          "input": "df+2",
+          "startup": "i16~17",
+          "damage": "12",
+          "damage_list": [
+            "12"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-9",
+          "on_hit": "+6",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Fiendish Talon Rend",
+          "input": "df+2,4",
+          "startup": "i16~17",
+          "damage": "12,19",
+          "damage_list": [
+            "12",
+            "19"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-12",
+          "on_hit": "+9",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Roundhouse",
+          "input": "df+3",
+          "startup": "i12",
+          "damage": "16",
+          "damage_list": [
+            "16"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-8",
+          "on_hit": "+3",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Brazilian Kick",
+          "input": "df+3~3",
+          "startup": "i23~24",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "+6c",
+          "on_hit": "+13c",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Right Spinning Axe Kick",
+          "input": "df+4",
+          "startup": "i20~21",
+          "damage": "22",
+          "damage_list": [
+            "22"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "+0",
+          "on_hit": "+8c",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Corpse Thrust > Black Wing Flash",
+          "input": "d+1",
+          "startup": "i21",
+          "damage": "21,10",
+          "damage_list": [
+            "21",
+            "10"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Throw"
+          ],
+          "hit_level_raw": "Mid / Throw",
+          "on_block": "-13",
+          "on_hit": "+0d",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Scourge",
+          "input": "d+2",
+          "startup": "i22~23",
+          "damage": "22",
+          "damage_list": [
+            "22"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-14",
+          "on_hit": "+4c CH +25d",
+          "on_ch": "+25d",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Crouching Left Low Kick",
+          "input": "d+3",
+          "startup": "i15~16",
+          "damage": "7",
+          "damage_list": [
+            "7"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-14",
+          "on_hit": "-3",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Low Kick > Knee Blast",
+          "input": "d+3,4",
+          "startup": "i15~16",
+          "damage": "7,10",
+          "damage_list": [
+            "7",
+            "10"
+          ],
+          "hit_levels": [
+            "Low",
+            "High"
+          ],
+          "hit_level_raw": "Low / High",
+          "on_block": "-11",
+          "on_hit": "-3",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Kazama Style Three-Quarter Kick",
+          "input": "d+3,4,3",
+          "startup": "i15~16",
+          "damage": "7,10,21",
+          "damage_list": [
+            "7",
+            "10",
+            "21"
+          ],
+          "hit_levels": [
+            "Low",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "Low / High / Mid",
+          "on_block": "-12",
+          "on_hit": "+31d (+23)",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Knee Popper > Mid Sidekick",
+          "input": "d+3,4~4",
+          "startup": "i15~16",
+          "damage": "7,24",
+          "damage_list": [
+            "7",
+            "24"
+          ],
+          "hit_levels": [
+            "Low",
+            "Mid"
+          ],
+          "hit_level_raw": "Low / Mid",
+          "on_block": "-12",
+          "on_hit": "+10a (+1)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Right Sweep",
+          "input": "d+4",
+          "startup": "i16~17",
+          "damage": "11",
+          "damage_list": [
+            "11"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-12",
+          "on_hit": "-1",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Double Lift Kick",
+          "input": "d+3+4",
+          "startup": "i15",
+          "damage": "5,15",
+          "damage_list": [
+            "5",
+            "15"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-19",
+          "on_hit": "+32a (+22)",
+          "phase_guess": 4,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Crouch Jab",
+          "input": "db+1",
+          "startup": "i10",
+          "damage": "5",
+          "damage_list": [
+            "5"
+          ],
+          "hit_levels": [
+            "Sp. low"
+          ],
+          "hit_level_raw": "Sp. low",
+          "on_block": "-5",
+          "on_hit": "+6",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Ducking Mid Punch",
+          "input": "db+2",
+          "startup": "i16",
+          "damage": "12",
+          "damage_list": [
+            "12"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-10",
+          "on_hit": "-4",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Ducking Mid Punch > Follow-up",
+          "input": "db+2,2",
+          "startup": "i16",
+          "damage": "12,11",
+          "damage_list": [
+            "12",
+            "11"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High"
+          ],
+          "hit_level_raw": "Mid / High",
+          "on_block": "-12",
+          "on_hit": "-7",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Savage Sword",
+          "input": "db+2,2,3",
+          "startup": "i16",
+          "damage": "12,11,21",
+          "damage_list": [
+            "12",
+            "11",
+            "21"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / High / Mid",
+          "on_block": "-9",
+          "on_hit": "+20a",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Punch > Cascade Kick",
+          "input": "db+2,3",
+          "startup": "i16",
+          "damage": "12,23",
+          "damage_list": [
+            "12",
+            "23"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-8",
+          "on_hit": "+7a",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Spinning Back Kick",
+          "input": "db+3",
+          "startup": "i19~21",
+          "damage": "28",
+          "damage_list": [
+            "28"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "-10~-8",
+          "on_hit": "+17a",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Right Low Roundhouse",
+          "input": "db+4",
+          "startup": "i20~21",
+          "damage": "18",
+          "damage_list": [
+            "18"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-13",
+          "on_hit": "+3 CH +13g",
+          "on_ch": "+13g",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Power Stance",
+          "input": "db+1+2",
+          "startup": "i19~34",
+          "damage": "0",
+          "damage_list": [
+            "0"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-11~+4",
+          "on_hit": "+17g~+32g",
+          "phase_guess": 4,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Backsway Left Punch",
+          "input": "b+1",
+          "startup": "i12",
+          "damage": "11",
+          "damage_list": [
+            "11"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "-9",
+          "on_hit": "+2",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Shun Maten",
+          "input": "b+1,2",
+          "startup": "i12",
+          "damage": "11,20",
+          "damage_list": [
+            "11",
+            "20"
+          ],
+          "hit_levels": [
+            "High",
+            "High"
+          ],
+          "hit_level_raw": "High / High",
+          "on_block": "-10",
+          "on_hit": "+32a (+17)",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Backsway Right Punch",
+          "input": "b+2",
+          "startup": "i15~16",
+          "damage": "12",
+          "damage_list": [
+            "12"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-11",
+          "on_hit": "+0",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Shun Masatsu",
+          "input": "b+2,1",
+          "startup": "i15~16",
+          "damage": "12,10",
+          "damage_list": [
+            "12",
+            "10"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-9",
+          "on_hit": "+2",
+          "phase_guess": 1,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Knee",
+          "input": "b+3",
+          "startup": "i16",
+          "damage": "17",
+          "damage_list": [
+            "17"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-6",
+          "on_hit": "+5",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Knee > Right Thrust",
+          "input": "b+3,2",
+          "startup": "i16",
+          "damage": "17,20",
+          "damage_list": [
+            "17",
+            "20"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-9",
+          "on_hit": "+9g +21w",
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Spinning Sidekick",
+          "input": "b+4",
+          "startup": "i17~18",
+          "damage": "21",
+          "damage_list": [
+            "21"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-7",
+          "on_hit": "+15a",
+          "phase_guess": 2,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Suigetsu Strike",
+          "input": "b+1+2",
+          "startup": "i23~24",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-12",
+          "on_hit": "+6",
+          "phase_guess": 4,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Zanshin Crouching Demon Stance (CDS) Mental Alertness (2)",
+          "input": "b+3+4",
+          "startup": "—",
+          "damage": "—",
+          "damage_list": [],
+          "hit_levels": [],
+          "hit_level_raw": "—",
+          "on_block": "—",
+          "on_hit": "—",
+          "phase_guess": 4,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Backhop Mid Kick",
+          "input": "ub+4",
+          "startup": "i15~17",
+          "damage": "15",
+          "damage_list": [
+            "15"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-13",
+          "on_hit": "+19a (+9) CH +33a (+23a)",
+          "on_ch": "+33a (+23a)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Avenger Konshin Seikenzuki",
+          "input": "ub+1+2",
+          "startup": "i75~76",
+          "damage": "50",
+          "damage_list": [
+            "50"
+          ],
+          "hit_levels": [
+            "Mid!"
+          ],
+          "hit_level_raw": "Mid!",
+          "on_block": "—",
+          "on_hit": "+9a (+0)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Evading Middle Strike",
+          "input": "uf+2",
+          "startup": "i15~16",
+          "damage": "18",
+          "damage_list": [
+            "18"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-10~-9",
+          "on_hit": "+6~+7 CH +19a (+10)",
+          "on_ch": "+19a (+10)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Spinning Jump Kick",
+          "input": "uf+3",
+          "startup": "i22~23",
+          "damage": "17",
+          "damage_list": [
+            "17"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-9",
+          "on_hit": "+6 CH +59a",
+          "on_ch": "+59a",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Front Jump Kick",
+          "input": "uf+4",
+          "startup": "i15~17",
+          "damage": "13",
+          "damage_list": [
+            "13"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-13",
+          "on_hit": "+33a (+23a)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Delayed Rising Toe Kick",
+          "input": "uf,n,4",
+          "startup": "i23~25",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-13",
+          "on_hit": "+32a (+22a)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Demon's Paw",
+          "input": "f,F+2",
+          "startup": "i14~15",
+          "damage": "22",
+          "damage_list": [
+            "22"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-8",
+          "on_hit": "+15a (+6)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Axe Kick",
+          "input": "f,F+3",
+          "startup": "i23~25",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-4",
+          "on_hit": "+24a",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Left Axe Kick > Left Jab",
+          "input": "f,F+3,1",
+          "startup": "i23~25",
+          "damage": "20,5",
+          "damage_list": [
+            "20",
+            "5"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High"
+          ],
+          "hit_level_raw": "Mid / High",
+          "on_block": "+1",
+          "on_hit": "+7",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Battery Sidekick",
+          "input": "f,F+4",
+          "startup": "i17~18",
+          "damage": "32",
+          "damage_list": [
+            "32"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-7",
+          "on_hit": "+22a (+12)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Advancing Right Punch",
+          "input": "b,f+2",
+          "startup": "i15~16",
+          "damage": "15",
+          "damage_list": [
+            "15"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-7",
+          "on_hit": "+4",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Advancing Punch Combo",
+          "input": "b,f+2,1",
+          "startup": "i15~16",
+          "damage": "15,14",
+          "damage_list": [
+            "15",
+            "14"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High"
+          ],
+          "hit_level_raw": "Mid / High",
+          "on_block": "-5",
+          "on_hit": "+6 CH +9",
+          "on_ch": "+9",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Evil Intent",
+          "input": "b,f+2,1,2",
+          "startup": "i15~16",
+          "damage": "15,14,20",
+          "damage_list": [
+            "15",
+            "14",
+            "20"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / High / Mid",
+          "on_block": "-5",
+          "on_hit": "+18a (+9) CH +50a (+3)",
+          "on_ch": "+50a (+3)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Geyser",
+          "input": "b,f+2,1,df+2",
+          "startup": "i15~16",
+          "damage": "15,14,22",
+          "damage_list": [
+            "15",
+            "14",
+            "22"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / High / Mid",
+          "on_block": "-14",
+          "on_hit": "+37a (+27)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Keito",
+          "input": "b,f+2,3",
+          "startup": "i15~16",
+          "damage": "15,17",
+          "damage_list": [
+            "15",
+            "17"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-9",
+          "on_hit": "+6 CH +59a",
+          "on_ch": "+59a",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Leaping Side Kick",
+          "input": "f,f,F+3",
+          "startup": "i22~23",
+          "damage": "30",
+          "damage_list": [
+            "30"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "+6",
+          "on_hit": "+13a~+14a (+3~+4)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Right Sweep (2)",
+          "input": "FC.df+4",
+          "startup": "i21~22",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-26",
+          "on_hit": "+2c CH +69a (+53)",
+          "on_ch": "+69a (+53)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Solar Plexus Strike",
+          "input": "ws1",
+          "startup": "i13~14",
+          "damage": "7",
+          "damage_list": [
+            "7"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-6",
+          "on_hit": "+5",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Twin Lancer",
+          "input": "ws1,2",
+          "startup": "i13~14",
+          "damage": "7,19",
+          "damage_list": [
+            "7",
+            "19"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-8",
+          "on_hit": "+3c",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Rising Left Punch > High Kick",
+          "input": "ws1,3",
+          "startup": "i13~14",
+          "damage": "7,8",
+          "damage_list": [
+            "7",
+            "8"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High"
+          ],
+          "hit_level_raw": "Mid / High",
+          "on_block": "-6",
+          "on_hit": "+4",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Kazama Style 6-Hit Combo, 3rd Hit",
+          "input": "ws1,3,2",
+          "startup": "i13~14",
+          "damage": "7,8,4",
+          "damage_list": [
+            "7",
+            "8",
+            "4"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / High / Mid",
+          "on_block": "-11",
+          "on_hit": "-6",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Kazama Style 6-Hit Combo, 4th Hit",
+          "input": "ws1,3,2,1",
+          "startup": "i13~14",
+          "damage": "7,8,4,3",
+          "damage_list": [
+            "7",
+            "8",
+            "4",
+            "3"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / High / Mid / Mid",
+          "on_block": "-11",
+          "on_hit": "+3",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Kazama Style 6-Hit Combo, 5th Hit",
+          "input": "ws1,3,2,1,4",
+          "startup": "i13~14",
+          "damage": "7,8,4,3,5",
+          "damage_list": [
+            "7",
+            "8",
+            "4",
+            "3",
+            "5"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid",
+            "Mid",
+            "Low"
+          ],
+          "hit_level_raw": "Mid / High / Mid / Mid / Low",
+          "on_block": "-31",
+          "on_hit": "+8",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Kazama Style 6 Hit Combo Redux",
+          "input": "ws1,3,2,1,4,2",
+          "startup": "i13~14",
+          "damage": "7,8,4,3,5,10",
+          "damage_list": [
+            "7",
+            "8",
+            "4",
+            "3",
+            "5",
+            "10"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid",
+            "Mid",
+            "Low",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / High / Mid / Mid / Low / Mid",
+          "on_block": "-16",
+          "on_hit": "+15a",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Solar Plexus Strike > Brazilian Kick",
+          "input": "ws1,3~3",
+          "startup": "i13~14",
+          "damage": "7,20",
+          "damage_list": [
+            "7",
+            "20"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "+6",
+          "on_hit": "+13c",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Crouching Uppercut",
+          "input": "ws2",
+          "startup": "i14~15",
+          "damage": "14",
+          "damage_list": [
+            "14"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-12",
+          "on_hit": "+39a (+29)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Bamboo Splitter",
+          "input": "ws3",
+          "startup": "i16~18",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-9",
+          "on_hit": "+10g CH +22a",
+          "on_ch": "+22a",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Rising Mid Kick",
+          "input": "ws4",
+          "startup": "i11~12",
+          "damage": "13",
+          "damage_list": [
+            "13"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-3",
+          "on_hit": "+8",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Double Cross Kicks",
+          "input": "ws4,4",
+          "startup": "i11~12",
+          "damage": "13,15",
+          "damage_list": [
+            "13",
+            "15"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High"
+          ],
+          "hit_level_raw": "Mid / High",
+          "on_block": "-7",
+          "on_hit": "+4",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Polar Demon Gouge",
+          "input": "Rage+R.df+1+2",
+          "startup": "i20",
+          "damage": "55+",
+          "damage_list": [
+            "55+"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Throw"
+          ],
+          "hit_level_raw": "Mid / Throw",
+          "on_block": "-18",
+          "on_hit": "+0d",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "State of Zanshin Mental Alertness",
+          "input": "1+3+4",
+          "startup": "—",
+          "damage": "—",
+          "damage_list": [],
+          "hit_levels": [],
+          "hit_level_raw": "—",
+          "on_block": "—",
+          "on_hit": "—",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Ki Charge",
+          "input": "1+2+3+4",
+          "startup": "—",
+          "damage": "—",
+          "damage_list": [],
+          "hit_levels": [],
+          "hit_level_raw": "—",
+          "on_block": "—",
+          "on_hit": "—",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Parry",
+          "input": "b+1+3",
+          "startup": "—",
+          "damage": "—",
+          "damage_list": [],
+          "hit_levels": [],
+          "hit_level_raw": "—",
+          "on_block": "—",
+          "on_hit": "—",
+          "phase_guess": 8,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Black Out",
+          "input": "OTG.d+1+2",
+          "startup": "i19~20",
+          "damage": "24",
+          "damage_list": [
+            "24"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-13",
+          "on_hit": "-2 (-10)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        }
+      ]
+    },
+    "breaking_step_cd": {
+      "columns": "Move | Input | i | Dmg | Hit | Block | On hit",
+      "moves": [
+        {
+          "name": "Crouch Dash Breaking Step",
+          "input": "f,n,d,df",
+          "startup": "—",
+          "damage": "—",
+          "damage_list": [],
+          "hit_levels": [],
+          "hit_level_raw": "—",
+          "on_block": "—",
+          "on_hit": "—",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Crouch Dash Jump Cancel",
+          "input": "f,n,d,df,UF",
+          "startup": "—",
+          "damage": "—",
+          "damage_list": [],
+          "hit_levels": [],
+          "hit_level_raw": "—",
+          "on_block": "—",
+          "on_hit": "—",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Thrusting Uppercut",
+          "input": "CD.df+1",
+          "startup": "i16~17",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-13",
+          "on_hit": "+32a (+22)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Electric Thrusting Uppercut",
+          "input": "CD.df#1",
+          "startup": "i16~17",
+          "damage": "22",
+          "damage_list": [
+            "22"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-13",
+          "on_hit": "+36a (+26)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Wind Hook Fist",
+          "input": "CD.df+2",
+          "startup": "i11~12",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "-10",
+          "on_hit": "+76a (+60)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Electric Wind Hook Fist",
+          "input": "CD.df#2",
+          "startup": "i11~12",
+          "damage": "25",
+          "damage_list": [
+            "25"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "+5~+6",
+          "on_hit": "+76a (+60)",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Crouch Dash Low Sweep",
+          "input": "CD.DF+4",
+          "startup": "i20~21",
+          "damage": "12",
+          "damage_list": [
+            "12"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-31",
+          "on_hit": "+8c",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Depraved Savagery",
+          "input": "CD.DF+4,2",
+          "startup": "i20~21",
+          "damage": "12,28",
+          "damage_list": [
+            "12",
+            "28"
+          ],
+          "hit_levels": [
+            "Low",
+            "Mid"
+          ],
+          "hit_level_raw": "Low / Mid",
+          "on_block": "-16",
+          "on_hit": "+21a",
+          "phase_guess": 6,
+          "implemented": false,
+          "tested": false
+        }
+      ]
+    },
+    "zenshin_zanshin_zen": {
+      "columns": "Move | Input | i | Dmg | Hit | Block | On hit",
+      "moves": [
+        {
+          "name": "Zenshin",
+          "input": "f+3+4",
+          "startup": "—",
+          "damage": "—",
+          "damage_list": [],
+          "hit_levels": [],
+          "hit_level_raw": "—",
+          "on_block": "—",
+          "on_hit": "—",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Zanshin Crouching Demon Stance (CDS) Mental Alertness (2)",
+          "input": "b+3+4",
+          "startup": "—",
+          "damage": "—",
+          "damage_list": [],
+          "hit_levels": [],
+          "hit_level_raw": "—",
+          "on_block": "—",
+          "on_hit": "—",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Zenshin Left Punch",
+          "input": "ZEN.1",
+          "startup": "i16~17",
+          "damage": "14",
+          "damage_list": [
+            "14"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-3",
+          "on_hit": "+8",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Brimstone Bite",
+          "input": "ZEN.1,2",
+          "startup": "i16~17",
+          "damage": "14,21",
+          "damage_list": [
+            "14",
+            "21"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "-14",
+          "on_hit": "+32a (+6)",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Kazama Style Leg Strike Flurry",
+          "input": "ZEN.1,3",
+          "startup": "i16~17",
+          "damage": "14,14,14",
+          "damage_list": [
+            "14",
+            "14",
+            "14"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Throw"
+          ],
+          "hit_level_raw": "Mid / High / Throw",
+          "on_block": "-9",
+          "on_hit": "+0d",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Fiendish Claw",
+          "input": "ZEN.2",
+          "startup": "i18~19",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "-5",
+          "on_hit": "+17a (+8)",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Halberd Heel",
+          "input": "ZEN.3",
+          "startup": "i17~18",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-9",
+          "on_hit": "+10g CH +22a",
+          "on_ch": "+22a",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Corpse Crusher",
+          "input": "ZEN.4",
+          "startup": "i27~33",
+          "damage": "25",
+          "damage_list": [
+            "25"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "+2~+8",
+          "on_hit": "+17d~+23d",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Low Chop > Karmic Epicenter",
+          "input": "ZEN.1+2",
+          "startup": "i21",
+          "damage": "10,20",
+          "damage_list": [
+            "10",
+            "20"
+          ],
+          "hit_levels": [
+            "Low",
+            "Throw"
+          ],
+          "hit_level_raw": "Low / Throw",
+          "on_block": "-14",
+          "on_hit": "+4",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Black Wing Bolt",
+          "input": "ZEN.3+4",
+          "startup": "i21~27",
+          "damage": "25",
+          "damage_list": [
+            "25"
+          ],
+          "hit_levels": [
+            "High"
+          ],
+          "hit_level_raw": "High",
+          "on_block": "+9g~+15g",
+          "on_hit": "+19a (+9)",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Black Wing Rondo",
+          "input": "ZEN.u+1",
+          "startup": "i14~16",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-16",
+          "on_hit": "+31a (+21)",
+          "phase_guess": 7,
+          "implemented": false,
+          "tested": false
+        }
+      ]
+    },
+    "heat": {
+      "columns": "Move | Input | i | Dmg | Hit | Block | On hit",
+      "moves": [
+        {
+          "name": "Heat Burst",
+          "input": "2+3",
+          "startup": "i16",
+          "damage": "[12;12]",
+          "damage_list": [
+            "[12;12]"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "+1",
+          "on_hit": "+2c",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Hellfire Trespass Slayer",
+          "input": "H.2+3",
+          "startup": "i15~16",
+          "damage": "57",
+          "damage_list": [
+            "57"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / High / Mid",
+          "on_block": "+3",
+          "on_hit": "+0d",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Hellfire Darkside Slayer",
+          "input": "H.2+3,4",
+          "startup": "i15~16",
+          "damage": "50",
+          "damage_list": [
+            "50"
+          ],
+          "hit_levels": [
+            "Mid",
+            "High",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / High / Mid",
+          "on_block": "+9",
+          "on_hit": "+32a (-4)",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Fiendish Claw",
+          "input": "df+2,H.1+2",
+          "startup": "i24~25",
+          "damage": "12,25",
+          "damage_list": [
+            "12",
+            "25"
+          ],
+          "hit_levels": [
+            "Mid",
+            "Mid"
+          ],
+          "hit_level_raw": "Mid / Mid",
+          "on_block": "+2",
+          "on_hit": "+30a (+4)",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Power Stance",
+          "input": "H.db+1+2",
+          "startup": "i19~34",
+          "damage": "0",
+          "damage_list": [
+            "0"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "+4",
+          "on_hit": "+23g~+38g",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Black Wing",
+          "input": "H.f,F+1+2",
+          "startup": "i21~23",
+          "damage": "20",
+          "damage_list": [
+            "20"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "+5",
+          "on_hit": "+24cg",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Thunder God Fist",
+          "input": "DVS.1",
+          "startup": "i20~22",
+          "damage": "25",
+          "damage_list": [
+            "25"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "-9",
+          "on_hit": "+36d",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Wind God Fist",
+          "input": "DVS.2",
+          "startup": "i11~12",
+          "damage": "23",
+          "damage_list": [
+            "23"
+          ],
+          "hit_levels": [
+            "Sp. mid"
+          ],
+          "hit_level_raw": "Sp. mid",
+          "on_block": "+4",
+          "on_hit": "+38a (+28)",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Demon's Hoof",
+          "input": "DVS.3",
+          "startup": "i26~28",
+          "damage": "25",
+          "damage_list": [
+            "25"
+          ],
+          "hit_levels": [
+            "Mid"
+          ],
+          "hit_level_raw": "Mid",
+          "on_block": "+2c",
+          "on_hit": "+22a",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Demon's Tail",
+          "input": "DVS.DF+3",
+          "startup": "i33~34",
+          "damage": "24",
+          "damage_list": [
+            "24"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-23",
+          "on_hit": "-2a",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Low Sweep",
+          "input": "DVS.4",
+          "startup": "i16",
+          "damage": "10",
+          "damage_list": [
+            "10"
+          ],
+          "hit_levels": [
+            "Low"
+          ],
+          "hit_level_raw": "Low",
+          "on_block": "-12",
+          "on_hit": "-2c",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        },
+        {
+          "name": "Awakened Spinning Demon",
+          "input": "DVS.4,4",
+          "startup": "i16",
+          "damage": "10,25",
+          "damage_list": [
+            "10",
+            "25"
+          ],
+          "hit_levels": [
+            "Low",
+            "Mid"
+          ],
+          "hit_level_raw": "Low / Mid",
+          "on_block": "-14",
+          "on_hit": "+3c",
+          "phase_guess": 13,
+          "implemented": false,
+          "tested": false
+        }
+      ]
+    },
+    "ten_hit_combo": {
+      "columns": "Input | i | Dmg | Hit",
+      "moves": [
+        {
+          "name": "10-hit combo",
+          "input": "ub+2,3,3,3,2,1,2,3,4,2",
+          "startup": "i16~17",
+          "damage_list": [
+            "12",
+            "7",
+            "7",
+            "10",
+            "8",
+            "8",
+            "8",
+            "10",
+            "18",
+            "25"
+          ],
+          "hit_levels": [
+            "High",
+            "Low",
+            "Mid",
+            "High",
+            "Mid",
+            "Mid",
+            "Mid",
+            "High",
+            "Low",
+            "High"
+          ],
+          "phase_guess": 3,
+          "implemented": false,
+          "tested": false
+        }
+      ]
+    }
+  }
+}

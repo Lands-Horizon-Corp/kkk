@@ -184,7 +184,7 @@ check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 		if f.has_hit < 0 || f.has_hit > 1 || (f.has_hit != 0 && f.state != .Attack && wake_attack_id(f.state) == 0) {return "has_hit outside Attack"}
 		if f.stun_len < 0 || f.stun_len > STUN_CAP {return "stun_len out of range"}
 		if (f.state == .Hit_Stun || f.state == .Block_Stun) && f.stun_len == 0 {return "stun state without stun_len"}
-		if f.block_stance < 0 || f.block_stance > 1 {return "block_stance out of range"}
+		if f.block_stance < 0 || f.block_stance > (f.state == .Hit_Stun ? STANCE_COUNTER_HIT : 1) {return "block_stance out of range"} // 2 = counter-hit, Hit_Stun only (ADR 0017)
 		if f.push_left < 0 || f.push_left > FIXED_ONE {return "push_left out of range"}
 		if f.out_kind < 0 || f.out_kind > 3 || f.out_level < 0 || f.out_level > 3 {return "out_kind/out_level out of range"}
 		if f.out_frame < 0 || f.out_frame > f.hist_n {return "out_frame out of range"}

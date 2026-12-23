@@ -115,6 +115,14 @@ WALK_B_SPEED :: sim.WALK_B_SPEED
 WALK_F_SPEED :: sim.WALK_F_SPEED
 WR_GRACE_FRAMES :: sim.WR_GRACE_FRAMES
 attack_button :: sim.attack_button
+frame_advantage :: sim.frame_advantage
+hit_stun_length :: sim.hit_stun_length
+is_counter_hit :: sim.is_counter_hit
+Move_Def :: sim.Move_Def
+Move_Flag :: sim.Move_Flag
+Move_Flags :: sim.Move_Flags
+STANCE_COUNTER_HIT :: sim.STANCE_COUNTER_HIT
+guard_blocks :: sim.guard_blocks
 attack_row :: sim.attack_row
 attack_total :: sim.attack_total
 attack_volume :: sim.attack_volume

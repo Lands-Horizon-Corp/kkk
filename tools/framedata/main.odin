@@ -673,4 +673,57 @@ main :: proc() {
 	out("| Guard lockout | %d f | none in spec (placeholder stance) | placeholder |\n", guard.frames)
 	out("| Sidestep chain grace | %d f | addendum: continuous sideways rule | ok |\n", chain_max)
 	out("| Run start (2nd `f` press -> Run) | %d f | v2: RUN checked once at dash f%d | ok |\n", runs.start - 2, sim.DASH_RUN_CHECK_FRAME)
+
+	attack_section()
+}
+
+// Measured frame advantage of attack row `id` (1..4): P1 swings once at 1.2 m, P2 holds `def` (a blocking pose or nothing).
+// Returns the steps by which the attacker is free before the defender (attacker leaves Attack / defender leaves its stun),
+// the stun kind seen, and whether the hit registered. Drives the real sim (no private access needed).
+measure_advantage :: proc(id: i32, def: Input) -> (adv: int, kind: sim.Hit_Kind, ok: bool) {
+	s: sim.Game_State
+	sim.init(&s)
+	s.fighters[0].pos = {-sim.FIXED_ONE * 6 / 10, 0}
+	s.fighters[1].pos = {sim.FIXED_ONE * 6 / 10, 0}
+	btn := sim.attack_button(id)
+	a_free, d_free := -1, -1
+	was_a, was_d := false, false
+	for i in 0 ..< 200 {
+		p1 := i == 2 ? Input{btn} : Input{}
+		sim.step(&s, {p1, def})
+		a, d := &s.fighters[0], &s.fighters[1]
+		in_a := a.state == .Attack
+		in_d := d.state == .Hit_Stun || d.state == .Block_Stun
+		if was_a && !in_a && a_free < 0 {a_free = i}
+		if was_d && !in_d && d_free < 0 {d_free = i}
+		was_a, was_d = was_a || in_a, was_d || in_d
+		if a_free >= 0 && d_free >= 0 {break}
+	}
+	kind = sim.Hit_Kind(s.fighters[0].out_kind)
+	return d_free - a_free, kind, a_free >= 0 && d_free >= 0
+}
+
+attack_section :: proc() {
+	out("\n### 10.6 Attack frame data (Move_Def, ADR 0017)\n\n")
+	out("Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun after the hit frame minus attacker active + recovery) and `sim` is the same number MEASURED by stepping the real sim (P1 swings at 1.2 m; block = back held, Low = d/b). `damage`, `chip` and `hitstop` are data only (health-free game, hitstop not applied). The Absolute knocks down, so it has no hit advantage.\n\n")
+	out("| Row | Level | Startup | Active | Recovery | Total | Blockstun | Hitstun | CH hitstun | adv block | sim block | adv hit | sim hit | Verified |\n")
+	out("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	for id in 1 ..= 4 {
+		m := sim.attack_row(i32(id))
+		block_pose := m.level == .Low ? Input{.Down, .Right} : Input{.Right} // P2 faces left: back = Right
+		ab, hb := sim.frame_advantage(m, .Blocked), sim.frame_advantage(m, .Hit)
+		sb, kb, okb := measure_advantage(i32(id), block_pose)
+		sh, kh, okh := measure_advantage(i32(id), {})
+		verified := "yes"
+		if m.level != .Absolute {
+			if !okb || kb != .Blocked || sb != int(ab) {verified = "FAIL"}
+			if !okh || kh != .Hit || sh != int(hb) {verified = "FAIL"}
+		}
+		ch := m.ch_hitstun > 0 ? fmt.tprintf("%d", m.ch_hitstun) : "-"
+		if m.level == .Absolute {
+			out("| %s | %v | %d | %d | %d | %d | %d | %d | %s | n/a (unblockable) | n/a | n/a (knockdown) | n/a | %s |\n", m.name, m.level, m.startup, m.active, m.recovery, sim.attack_total(m), m.blockstun, m.hitstun, ch, verified)
+		} else {
+			out("| %s | %v | %d | %d | %d | %d | %d | %d | %s | %+d | %+d | %+d | %+d | %s |\n", m.name, m.level, m.startup, m.active, m.recovery, sim.attack_total(m), m.blockstun, m.hitstun, ch, ab, sb, hb, sh, verified)
+		}
+	}
 }

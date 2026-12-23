@@ -1,5 +1,19 @@
 # Journal (newest first)
 
+## 2026-12-23 (Phase 0 finished: stun exit through recover_free)
+
+- User decision "finish phase 0": `STUN_RECOVER_FREE` removed, Hit_Stun / Block_Stun end through `recover_free` (held `b` = Guard, not Walk_B). ADR 0017 amended with the golden proof.
+- `GOLDEN_HASH_900` 0x2fc70488ac676a43 -> 0x770c841c5b4b4397 (per-frame dump: identical for frames 0..204, first diff at step 205 where P2 leaves Hit_Stun with `b` held). `GOLDEN_COMBAT_HASH` / `GOLDEN_KBD_HASH` identical per frame, unchanged.
+- Tests: `test_block_stun_frames_and_no_chip` edited (Guard after blockstun with `b`), +5 `test_p0_*`; 469 sim + 3 + 30 + 17 = 519. `make transitions`: no flags.
+- Next: Phase 1 (hands) when the user says go. NOT seen on screen (no window).
+
+## 2026-12-23 (roadmap Phase 0: Move_Def, frame advantage, counter-hit; ADR 0017)
+
+- `Attack_Row` became `Move_Def` (alias kept): added `id`, `damage` / `chip_on_block` / `hitstop` (data only, health-free game), `ch_hitstun`, `cancel_from_frame`, `flags`; same numbers. `frame_advantage` (pure, from the data) is checked against the real sim and printed in `make framedata` section 10.6. Counter-hit (hit during the defender's attack startup, not a trade) is stored in `block_stance` of the Hit_Stun (2): no layout change. `hit_stun_length` picks `ch_hitstun` when set (all 0 today).
+- Stun exit through `recover_free` was first built as the off switch `STUN_RECOVER_FREE`; enabled and the switch removed in the entry above.
+- Tests: +30 sim (category `p0`) and the notation-script helper `tests/sim/script_helper.odin` (`game:replay`). 464 sim + 3 + 30 + 17 = 514. Goldens unchanged. One existing helper edited: `check_invariants` allows `block_stance` 2 in Hit_Stun.
+- Buffers stay 4 / 6 / 16 (user decision; roadmap asks 8 f). Next: Phase 1 (hands) when the user says go. NOT seen on screen (no window).
+
 ## 2026-12-23 (roadmap saved)
 
 - Saved the user's master checklist (Phases 0-13) as [roadmap.md](roadmap.md) with a built / not built table and six decisions to settle before Phase 2 (health returns or not, hit levels `sl` / `throw`, buffers 8 / 6 vs ours 4 / 6, sidestep 42 f, per-fighter numbers, just-frame matcher). Plan only, no code.

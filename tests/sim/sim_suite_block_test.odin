@@ -359,7 +359,7 @@ test_block_stun_frames_and_no_chip :: proc(t: ^testing.T) {
 		atk:  i32,
 		inp:  Input,
 		next: Fighter_State,
-	}{{1, P2_BACK, .Walk_B}, {2, P2_BACK, .Walk_B}, {3, P2_DB, .Crouch_Block}}
+	}{{1, P2_BACK, .Guard}, {2, P2_BACK, .Guard}, {3, P2_DB, .Crouch_Block}} // ADR 0017: the stun exit runs recover_free, a held b is Guard (it was Walk_B)
 	for c in cases {
 		row := attack_row(c.atk)
 		s: Game_State
