@@ -735,37 +735,43 @@ test_anim_wake_rise_is_monotonic_and_ends_standing_or_crouched :: proc(t: ^testi
 
 @(test)
 test_anim_rolls_rotate_the_whole_body_about_the_right_axis :: proc(t: ^testing.T) {
-	// Roll_F / Roll_B: head-pelvis vector turns through the vertical (head below the pelvis at some point) in the
-	// forward-up plane; Side rolls turn in the left-up plane. Face = +x, left = +z.
+	// Tumbles (Roll_F / Roll_B / Roll_FL / Roll_FR / Quick_Back_Roll): the head-pelvis vector turns through the vertical (head below the pelvis
+	// at some point) in the forward-up plane. Log rolls (side / tech rolls, ADR 0032): the body lies along the forward axis and the shoulder
+	// line turns through the vertical (one shoulder above the other, then the other way round) in the left-up plane. Face = +x, left = +z.
 	for st in ([?]sim.Fighter_State{.Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll}) {
 		minv, maxv: f32 = 99, -99
 		minx, maxx, minz, maxz: f32 = 99, -99, 99, -99
+		mins, maxs: f32 = 99, -99 // shoulder line: left minus right shoulder height
 		n := state_len(st)
-		for sf in n / 5 ..= n * 4 / 5 { // the tumble itself (not the lying start / crouching end)
+		for sf in n / 5 ..= n * 4 / 5 { // the turn itself (not the lying start / upright end)
 			f := mk_kd(st, sf, .FUFT)
 			p := pose_for(&f, 0)
 			d := p.head - p.pelvis
 			minv, maxv = min(minv, d.y), max(maxv, d.y)
 			minx, maxx, minz, maxz = min(minx, d.x), max(maxx, d.x), min(minz, d.z), max(maxz, d.z)
+			sh := p.shoulder[.L].y - p.shoulder[.R].y
+			mins, maxs = min(mins, sh), max(maxs, sh)
 		}
-		testing.expectf(t, minv < -0.2 && maxv > 0.2, "%v: the head must go over (upside down at some point) %v %v", st, minv, maxv)
-		pitch_roll := st == .Roll_F || st == .Roll_B || st == .Quick_Back_Roll
+		log_roll := st == .Side_Roll_L || st == .Side_Roll_R || st == .Tech_Roll_L || st == .Tech_Roll_R
+		if log_roll {
+			testing.expectf(t, mins < -0.2 && maxs > 0.2, "%v: the shoulder line must turn over %v %v", st, mins, maxs)
+			continue
+		}
+		testing.expectf(t, minv < -0.2 && maxv - minv > 0.4, "%v: the head must go over (upside down at some point) %v %v", st, minv, maxv)
 		if st == .Roll_FL || st == .Roll_FR {
 			testing.expectf(t, maxx - minx > 0.3 && maxz - minz > 0.3, "%v: tumbles diagonally (x range %v, z range %v)", st, maxx - minx, maxz - minz)
-		} else if pitch_roll {
-			testing.expectf(t, maxx - minx > maxz - minz + 0.3, "%v: tumbles in the forward plane (x range %v, z range %v)", st, maxx - minx, maxz - minz)
 		} else {
-			testing.expectf(t, maxz - minz > maxx - minx + 0.3, "%v: tumbles sideways (x range %v, z range %v)", st, maxx - minx, maxz - minz)
+			testing.expectf(t, maxx - minx > maxz - minz + 0.3, "%v: tumbles in the forward plane (x range %v, z range %v)", st, maxx - minx, maxz - minz)
 		}
 	}
 	// Roll_F vs Roll_B turn opposite ways: head passes forward first for F, backward first for B
 	a, b := mk_kd(.Roll_F, 9, .FUFT), mk_kd(.Roll_B, 9, .FUFT)
 	pa, pb := pose_for(&a, 0), pose_for(&b, 0)
 	testing.expect(t, (pa.head.x - pa.pelvis.x) * (pb.head.x - pb.pelvis.x) < 0)
-	// Side_Roll_L vs R: opposite lateral direction
+	// Side_Roll_L vs R: opposite lateral direction (the shoulder line turns the other way)
 	l, r := mk_kd(.Side_Roll_L, 9, .FUFT), mk_kd(.Side_Roll_R, 9, .FUFT)
 	pl, pr := pose_for(&l, 0), pose_for(&r, 0)
-	testing.expect(t, (pl.head.z - pl.pelvis.z) * (pr.head.z - pr.pelvis.z) < 0)
+	testing.expect(t, (pl.shoulder[.L].y - pl.shoulder[.R].y) * (pr.shoulder[.L].y - pr.shoulder[.R].y) < 0)
 }
 
 @(test)

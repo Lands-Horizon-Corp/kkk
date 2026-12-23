@@ -6,6 +6,8 @@ import "core:mem"
 import "core:os"
 import "core:strconv"
 import "core:strings"
+import "core:thread"
+import "core:time"
 import sapp "sokol:app"
 import slog "sokol:log"
 import stm "sokol:time"
@@ -32,6 +34,8 @@ App :: struct {
 	max_frames:  int, // 0 = run until quit
 	frames:      int,
 	quit_called: bool,
+	play_path:   string, // -play=<path.kkkrec>: replay it at start, print HASH / FINAL, quit (ADR 0029)
+	seconds:     int, // -seconds=N: wall-clock watchdog, exits the process even if frame callbacks stop
 }
 
 app: App
@@ -73,6 +77,9 @@ init_cb :: proc "c" () {
 	app.dbg.labels = true // F5 toggles the on-screen state labels
 	app.dbg.low_latency = true // competitive default; F2 toggles SMOOTH
 	app.last_ticks = stm.now()
+	if len(app.play_path) > 0 {
+		auto_play()
+	}
 }
 
 frame_cb :: proc "c" () {
@@ -86,6 +93,10 @@ frame_cb :: proc "c" () {
 
 	ticks := 0
 	for app.acc >= SIM_DT {
+		if len(app.play_path) > 0 && (app.rec_mode != .Playing || app.rec_player.frame >= app.rec.length) {
+			finish_play() // the recording ended: no extra step with an empty pad
+			break
+		}
 		inputs := [2]sim.Input{sample_input(P1_KEYS), sample_input(P2_KEYS)}
 		app.latch = {}
 		inputs = record_or_play(inputs)
@@ -94,6 +105,9 @@ frame_cb :: proc "c" () {
 		render.debug_record(&app.dbg, &app.prev, &app.game, inputs)
 		app.acc -= SIM_DT
 		ticks += 1
+		if len(app.play_path) > 0 && app.rec_player.frame % 300 == 0 {
+			fmt.printfln("HASH %d 0x%016x", app.rec_player.frame, sim.state_hash(&app.game))
+		}
 	}
 	pace.record(&app.dbg.pace, dt, ticks, was_clamped)
 	app.dbg.rec = {
@@ -110,8 +124,47 @@ frame_cb :: proc "c" () {
 	app.frames += 1
 	if app.max_frames > 0 && app.frames >= app.max_frames && !app.quit_called {
 		app.quit_called = true
+		if len(app.play_path) > 0 {
+			finish_play()
+		}
 		sapp.request_quit()
 	}
+}
+
+// -play: the same path as F7 (reset, player_start), fixed-step by frame_cb like a live match.
+auto_play :: proc() {
+	if err := replay.load(app.play_path, &app.rec); err != .None {
+		fmt.eprintln("could not load", app.play_path, err)
+		os.exit(2)
+	}
+	start_playback()
+	start_watchdog(int(app.rec.length) / 60 * 3 + 10) // generous: the replay needs length / 60 s
+}
+
+// One machine-readable line; scripts/realloop_check.py compares it with tools/replayhash.
+finish_play :: proc() {
+	if len(app.play_path) == 0 {
+		return
+	}
+	fmt.printfln("FINAL frame=%d hash=0x%016x", app.rec_player.frame, sim.state_hash(&app.game))
+	app.play_path = ""
+	app.quit_called = true
+	sapp.request_quit()
+}
+
+// sokol may stop calling frame_cb when the window is hidden or occluded (macOS), so a frame-count quit would
+// never fire. This thread does not depend on the display link: after `secs` it ends the process.
+start_watchdog :: proc(secs: int) {
+	if app.seconds > 0 {
+		return // an explicit -seconds= already armed it
+	}
+	app.seconds = secs
+	context.allocator = runtime.default_allocator() // the thread lives until exit: keep it out of the leak report
+	thread.run_with_poly_data(secs, proc(secs: int) {
+		time.sleep(time.Duration(secs) * time.Second)
+		fmt.eprintfln("WATCHDOG: no clean quit after %d s (frame callbacks stopped?)", secs)
+		os.exit(3)
+	})
 }
 
 // ADR 0016. While PLAYING the keyboard is ignored and the recorded commands drive both pads; while
@@ -308,6 +361,11 @@ parse_args :: proc() {
 		if strings.has_prefix(a, "-frames=") {
 			n, _ := strconv.parse_int(a[len("-frames="):])
 			app.max_frames = n
+		} else if strings.has_prefix(a, "-play=") {
+			app.play_path = a[len("-play="):]
+		} else if strings.has_prefix(a, "-seconds=") {
+			n, _ := strconv.parse_int(a[len("-seconds="):])
+			start_watchdog(n)
 		}
 	}
 }
@@ -319,6 +377,9 @@ main :: proc() {
 		tracking = true
 	}
 	parse_args()
+	if app.max_frames > 0 {
+		start_watchdog(app.max_frames / 60 * 3 + 10) // no-op when -seconds= or -play already armed it
+	}
 	app_ctx = context
 
 	sapp.run(

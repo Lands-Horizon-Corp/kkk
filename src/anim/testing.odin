@@ -38,3 +38,8 @@ test_walk_b_stride :: proc "contextless" () -> f32 {
 test_dash_stride :: proc "contextless" () -> f32 {
 	return DASH_GAIT.stride
 }
+
+// Centre and radius of the tucked roll ball (pelvis relative).
+test_ball_pivot :: proc "contextless" () -> (c: V3, r: f32) {
+	return ball_pivot()
+}

@@ -60,7 +60,7 @@ Cell = the first press step that starts the move with latency 0 (`1` = the step 
 
 ## Attack-out: every move row
 
-The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three phases (start, 6 f before the end, last frame). Each movement class is pressed on the next step and HELD (`Press`) or tapped for 2 f (`Tap`). **Cancels** = the move was left before its own end (there is no cancel row out of Attack: it must stay `-`). **Held from the start** = the state at the exit step when the key is held for the whole move (`recover_free`: no dead Neutral frame). **Pressed 6 f before the end** = same with the class pressed late. **2 f tap** = a tap that ends before the exit: `-` means the press is lost, a state means it was remembered (movement edges use the 6 f cancel buffer only in the movement states, see ADR 0022).
+The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three phases (start, 6 f before the end, last frame). Each movement class is pressed on the next step and HELD (`Press`) or tapped for 2 f (`Tap`). **Cancels** = the move was left before its own end (there is no cancel row out of Attack: it must stay `-`). **Held from the start** = the state at the exit step when the key is held for the whole move (`recover_free`: no dead Neutral frame). **Pressed 6 f before the end** = same with the class pressed late. **2 f tap** = a tap that ends before the exit: `-` means the press is lost, a state means it was remembered (a double tap whose second press, or a single Up press, is at most `MOVE_BUFFER_FRAMES` 8 steps before the exit fires on the exit step, ADR 0031; the crouch dash motion is never buffered out of a recovery).
 
 ### 1 Jab (27 f)
 
@@ -68,16 +68,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 2 Right jab (29 f)
@@ -86,16 +86,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 3 Left high kick (37 f)
@@ -104,16 +104,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 4 Right roundhouse (39 f)
@@ -122,16 +122,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 9 d/f+1 Mid left punch (31 f)
@@ -140,16 +140,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 10 d/f+2 Mid right punch (39 f)
@@ -158,16 +158,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 11 f+2 High poke (34 f)
@@ -176,16 +176,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 12 b+2 Backsway right punch (37 f)
@@ -194,16 +194,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 13 b+1 Backsway left punch (31 f)
@@ -212,16 +212,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 14 d+1 Crouch mid punch (36 f)
@@ -230,16 +230,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 15 d/b+2 Ducking mid punch (38 f)
@@ -248,16 +248,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 16 1,2 Right (High) (23 f)
@@ -266,16 +266,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 17 2,1 Left (Mid) (25 f)
@@ -284,16 +284,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 18 d/b+2,2 Right (High) (33 f)
@@ -302,16 +302,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 19 b+2,1 Left (Mid) (28 f)
@@ -320,16 +320,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 20 d/b+3 Absolute (graybox) (72 f)
@@ -338,16 +338,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 21 f+3 Left sidekick (44 f)
@@ -356,16 +356,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 22 f+4 Front thrust kick (42 f)
@@ -374,16 +374,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 23 d+3 Crouching low kick (44 f)
@@ -392,16 +392,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 24 d+4 Right sweep (46 f)
@@ -410,16 +410,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 25 d/b+4 Right low roundhouse (49 f)
@@ -428,16 +428,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 26 b+3 Left knee (42 f)
@@ -446,16 +446,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 27 b+4 Spinning sidekick (45 f)
@@ -464,16 +464,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 28 d/f+3 Left roundhouse (36 f)
@@ -482,16 +482,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 29 d/f+4 Right spinning axe kick (46 f)
@@ -500,16 +500,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 30 d+3,3 Left (Mid) (34 f)
@@ -518,16 +518,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 31 d/f+3,3 Left (High) (32 f)
@@ -536,16 +536,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 32 f+3~3 Stinger (High) (32 f)
@@ -554,16 +554,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 33 1,3 Left (Low) (35 f)
@@ -572,16 +572,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 34 1,d+3 Left (Low) (38 f)
@@ -590,16 +590,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 35 1,3,4 Right (Low) (38 f)
@@ -608,16 +608,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 36 1,3,2 Right (High) (30 f)
@@ -626,16 +626,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 37 1,3,2,1 Left (Mid) (30 f)
@@ -644,16 +644,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 38 1,3,2,1,4 Right (Mid) (38 f)
@@ -662,16 +662,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 39 1,2,3 Axe kick (Mid) (27 f)
@@ -680,16 +680,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 40 1,2,4 Hook kick (High) (29 f)
@@ -698,16 +698,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 41 2,4 Switchblade (High) (36 f)
@@ -716,16 +716,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 42 2,1,4 Roundhouse (Mid) (35 f)
@@ -734,16 +734,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 43 d/f+1,4 Roundhouse (High) (33 f)
@@ -752,16 +752,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 44 d/b+2,3 Cascade kick (Mid) (34 f)
@@ -770,16 +770,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 45 d/b+2,2,3 Kick (Mid) (35 f)
@@ -788,16 +788,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 46 3,1 Follow-up punch (High) (24 f)
@@ -806,16 +806,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 47 3,1,4 Kishin Rekko (Low) (38 f)
@@ -824,16 +824,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 48 1+2 Median line destruction (42 f)
@@ -842,16 +842,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 49 f+1+2 Double chamber punch (40 f)
@@ -860,16 +860,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 50 d/f+1+2 Two-hand mid (41 f)
@@ -878,16 +878,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 51 b+1+2 Suigetsu strike (51 f)
@@ -896,16 +896,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 52 3+4 Double kick (44 f)
@@ -914,16 +914,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 53 d+3+4 Double lift kick (53 f)
@@ -932,16 +932,16 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
 | b | - | Walk_B | Walk_B | - |
-| u | - | Neutral | Neutral | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Neutral | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Walk_B | Walk_B | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
 | d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Neutral | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Walk_B | Walk_B | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ## Stun-out: Hit_Stun and Block_Stun
@@ -951,17 +951,17 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
-| b | - | Guard | Guard | - |
-| u | - | Neutral | Neutral | - |
+| b | - | Guard | Guard | Guard (step 7, exit 7) |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Crouch | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Guard | Guard | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Guard | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
-| d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Crouch | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Guard | Guard | - |
+| d/b | - | Crouch_Block | Crouch_Block | Guard (step 7, exit 7) |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Guard | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### Block_Stun (jab, 1.0 m recipe) (19 f)
@@ -969,17 +969,17 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
 | --- | --- | --- | --- | --- |
 | f | - | Walk_F | Walk_F | - |
-| b | - | Guard | Guard | - |
-| u | - | Neutral | Neutral | - |
+| b | - | Guard | Guard | Guard (step 7, exit 7) |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d | - | Crouch | Crouch | - |
-| u/f | - | Walk_F | Walk_F | - |
-| u/b | - | Guard | Guard | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Guard | Pre_Jump | Pre_Jump (step 7, exit 7) |
 | d/f | - | Crouch_Walk | Crouch_Walk | - |
-| d/b | - | Crouch_Block | Crouch_Block | - |
-| u,u | - | Neutral | Neutral | - |
-| d,d | - | Crouch | Crouch | - |
-| f,f | - | Walk_F | Walk_F | - |
-| b,b | - | Guard | Guard | - |
+| d/b | - | Crouch_Block | Crouch_Block | Guard (step 7, exit 7) |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Guard | Backdash | Backdash (step 7, exit 7) |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ## String link edges

@@ -685,3 +685,30 @@ test_p4_zero_no_buttons_and_single_presses_still_behave_as_before :: proc(t: ^te
 		testing.expectf(t, n == 1 && row == move_for_command(b, .Neutral), "single %v: step %d row %d", b, n, row)
 	}
 }
+
+// ADR 0031: a single cancelled by a reserved partner (1+3 / 2+4 / 1+4 / 2+3), or by a chord with no move (d/b+1+2, b+3+4, f+3+4), is taken
+// back without a trace: same state, state_frame and facing as a fighter that never pressed, no whiff, no move, no resume data left.
+@(test)
+test_p4_reserved_cancel_leaves_no_trace_for_every_pair_both_orders_and_players :: proc(t: ^testing.T) {
+	for who in 0 ..< 2 {
+		for pair in CT_RESERVED {
+			for order in 0 ..< 2 {
+				first, second := order == 0 ? pair[0] : pair[1], order == 0 ? pair[1] : pair[0]
+				a, b := ct_twin(who, {}, first, second, 1, 8)
+				defer {delete(a); delete(b)}
+				for n in 1 ..< len(a) {
+					testing.expectf(t, a[n].st == b[n].st && a[n].sf == b[n].sf && a[n].atk == 0, "P%d %v>%v step +%d: %v/%d vs %v/%d", who + 1, first, second, n, a[n].st, a[n].sf, b[n].st, b[n].sf)
+				}
+				f := &a[len(a) - 1].state.fighters[who]
+				testing.expectf(t, f.out_kind == 0 && f.resume == Resume{}, "P%d %v>%v left out_kind %d", who + 1, first, second, f.out_kind)
+			}
+		}
+	}
+	// a chord with no move yet: b+3+4 (Phase 7 stance) after the single 3 starts, the chord partner 1 frame later
+	s: Game_State
+	init(&s)
+	step(&s, tt_in(0, {.Left, .B3}))
+	step(&s, tt_in(0, {.Left, .B3, .B4}))
+	step(&s, tt_in(0, {}))
+	testing.expect(t, s.fighters[0].state != .Attack && s.fighters[0].out_kind == 0, "b+3+4 left a move or a whiff behind")
+}

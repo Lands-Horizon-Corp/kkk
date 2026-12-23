@@ -23,6 +23,10 @@ shots --list
 - `--scale N` multiplies the panel size (360 x 300) and the text; `--cols N` forces the column count (default: as many as fit in 2400 px).
 - Output: `build/shots/<name>_<view>.png` and a `.txt` sidecar next to it (per panel and fighter: state, state_frame, attack row, position, y, facing, planted feet, phase, striking limbs, hand and foot joints).
 
+## Windows of a recording (ADR 0030)
+
+`shots --from-recording assets/recordings/mixed_session.kkkrec --start 2730 --every 1 --count 24 --volumes --name smooth_roll` (or the positional file) renders consecutive frames of a recording; frame numbers are the ones of `build/smooth/REPORT.txt` (`make smooth`). `--name` sets the output name. The `mid` camera spans at most 6.5 m: when the fighters are further apart (the `tour` whiffs at the wall) the panels are empty, use a preset or `--cam follow`.
+
 ## Reading a panel
 
 Top left: frame number, then `P1` / `P2` state, state_frame (and `A<row>` during an attack). Blue = P1, red = P2, left limbs darker, yellow = a limb whose hit volume is live, white dot on the head = facing, green ring on the ground = a planted foot, dark disc = shadow (0.3 m), grid = 1 m lines in world x and z.

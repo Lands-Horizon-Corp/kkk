@@ -67,7 +67,7 @@ scan_press :: proc "contextless" (f: ^Fighter, idx: int) -> (p: Press) {
 	}
 	for b in ATTACK_BUTTONS {
 		for k in 0 ..= PRESS_SCAN_FRAMES {
-			if live(f, k) && edge_at(f, b, k) {
+			if live_btn(f, k) && edge_at(f, b, k) {
 				ago[b] = k
 				p.pad[b] = cmd_dir_of(idx, hist_input(f, k))
 				break
@@ -135,12 +135,22 @@ buffered_presses :: proc "contextless" (f: ^Fighter, idx: int) -> (pressed: Inpu
 // transition: re-entering Attack from a string link runs attack_exit, which clears atk / has_hit of the old move.
 @(private)
 start_attack :: proc "contextless" (f: ^Fighter, id: i32) {
+	// What this move was started from (ADR 0031). A string link is never cancelled and starts from no stance: nothing carried. A chord that
+	// replaces a single inherits the single's start (the held-crouch hurt cylinder), it is never cancelled either.
+	r: Resume
+	switch {
+	case f.state != .Attack:
+		r = {from = f.state, frame = f.state_frame, hold_age = f.hold_age, mark = f.cancel_mark, face = f.face}
+	case attack_row(id).chord != .None:
+		r = f.resume
+	}
 	f.hold_age = 0
 	f.prejump_len = 0
 	consume_inputs(f)
 	enter_state(f, .Attack)
 	f.atk = id
 	f.has_hit = 0
+	f.resume = r
 }
 
 // Attack: locked for startup + active + recovery; a move that never connected is recorded as a whiff.
@@ -168,6 +178,7 @@ attack_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	if f.has_hit == 0 {
 		record_out(f, .Whiff, row.level)
 	}
+	if buffered_move_start(f, c, false) {return} // ADR 0031: a dash / sidestep / jump pressed in the recovery fires on the step the move ends
 	enter_state(f, .Neutral)
 }
 
@@ -203,7 +214,7 @@ chord_replace :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) -> bool {
 	if own < 0 {return false}
 	partner :: proc "contextless" (f: ^Fighter, b, o: Button, own: int) -> int {
 		for j in 0 ..= PRESS_SCAN_FRAMES {
-			if live(f, j) && edge_at(f, o, j) && abs(j - own) <= CHORD_WINDOW_FRAMES {return j}
+			if live_btn(f, j) && edge_at(f, o, j) && abs(j - own) <= CHORD_WINDOW_FRAMES {return j}
 		}
 		return -1
 	}
@@ -229,12 +240,46 @@ chord_replace :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) -> bool {
 	return false
 }
 
-// Drops a started single without a trace (reserved pair or a chord with no move): the presses are spent and the held keys pick the
-// next state through the shared end-of-recovery rule (no dead frame).
+// Takes a started single back without a trace (reserved pair or a chord with no move), ADR 0031: the fighter returns to the state it was
+// in when the press started the move, as if the press never happened. Same state, `state_frame` and crouch-posture counter advanced by
+// the ticks the move ran (no restart of a Guard lockout, no lost crouch / Run), the facing before the attack snap, the cancel watermark
+// before the press (the inputs the press spent are live again, so the buffered movement survives and the reserved pair still reads as
+// the inert pair it is), no whiff recorded (the move never reached an active frame), and `owed` ticks of the state's motion are paid back
+// in this step (the move stood still for them). The control pass of the restored state then runs this same step: no dead frame.
 @(private)
 cancel_single :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
-	consume_inputs(f)
-	recover_free(f, c, false)
+	if !CTRL_CLEAN_CANCEL { // pre-ADR-0031: the presses are spent and the held keys pick the next state (ablation only)
+		consume_inputs(f)
+		recover_free(f, c, false)
+		return
+	}
+	r := f.resume
+	ran := f.state_frame
+	enter_state(f, valid_state(r.from) && r.from != .Attack ? r.from : .Neutral)
+	f.state_frame = min(max(r.frame, 0) + ran, STATE_FRAME_CAP)
+	f.hold_age = is_crouch_posture(f.state) ? min(r.hold_age + ran, 32) : r.hold_age
+	f.face = r.face
+	f.cancel_mark = clamp(r.mark, 0, f.hist_n)
+	f.btn_mark = f.hist_n // every attack press so far is spent: the reserved pair cannot start anything, not even its older button
+	c.owed = ran
+	if f.state == .Guard {
+		expire_to_neutral(f, GUARD_FRAMES)
+	}
+}
+
+// Is the move a single that a reserved partner press can still take back (the ticks right after its press, before any active frame)?
+// The render keeps the previous pose for these ticks (ADR 0031); the sim already counts them as the move's startup.
+attack_provisional :: proc "contextless" (f: ^Fighter) -> bool {
+	if f.state != .Attack || f.state_frame > CHORD_WINDOW_FRAMES {return false}
+	row := attack_row(f.atk)
+	return row.chord == .None && .String_Link not_in row.flags && f.state_frame + 1 < row.startup
+}
+
+// The move was started from a held crouch (Crouch / Crouch_Block / Crouch_Walk / Crouch_Dash): the first CROUCH_START_HURT_FRAMES
+// ticks keep the crouch hurt cylinder (ADR 0031).
+@(private)
+in_crouch_start :: proc "contextless" (f: ^Fighter) -> bool {
+	return CTRL_CROUCH_START && f.state == .Attack && f.state_frame < CROUCH_START_HURT_FRAMES && is_crouch_posture(f.resume.from)
 }
 
 // Leaving Attack for any reason (timeout, got hit): the move is gone.
@@ -242,6 +287,7 @@ cancel_single :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 attack_exit :: proc "contextless" (f: ^Fighter) {
 	f.atk = 0
 	f.has_hit = 0
+	f.resume = {}
 }
 
 // Hit_Stun / Block_Stun: locked for stun_len frames, then free through the shared end-of-recovery helper (ADR 0017): the

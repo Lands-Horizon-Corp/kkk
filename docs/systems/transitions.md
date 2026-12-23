@@ -24,37 +24,37 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Crouch_Block | - | - | 0 f | 0 | 0 | Neutral (L0) |
 | Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
 | Guard | 8 f | Neutral | 0 f | 0 | 6 | n/a |
-| Attack | 27 f | Neutral | 0 f | 8 | 15 | n/a |
-| Hit_Stun | 26 f | Neutral | 25 f | 6 | 21 | n/a |
-| Block_Stun | 19 f | Guard | 18 f | 1 | 2 | Neutral (L18) |
+| Attack | 27 f | Neutral | 0 f | 1 | 15 | n/a |
+| Hit_Stun | 26 f | Neutral | 25 f | 1 | 21 | n/a |
+| Block_Stun | 19 f | Guard | 18 f | 0 | 2 | Neutral (L18) |
 | Air_Hit | 23 f | Kd_Bounce | 21 f | 5 | 21 | n/a |
-| Kd_Bounce | 7 f | FUFT | 0 f | 2 | 5 | n/a |
+| Kd_Bounce | 7 f | FUFT | 0 f | 0 | 5 | n/a |
 | FUFA | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |
 | FDFT | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |
 | FUFT | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |
 | FDFA | 60 f | Wake_Stand | 0 f | 0 | 1 | n/a |
-| Wake_Stand | 16 f | Neutral | 15 f | 3 | 21 | n/a |
-| Wake_Crouch | 16 f | Neutral | 15 f | 6 | 21 | n/a |
-| Roll_F | 24 f | Wake_Stand | 39 f | 1 | 15 | n/a |
-| Roll_B | 24 f | Wake_Stand | 39 f | 3 | 17 | n/a |
-| Side_Roll_L | 22 f | Wake_Stand | 37 f | 3 | 15 | n/a |
-| Side_Roll_R | 22 f | Wake_Stand | 37 f | 3 | 21 | n/a |
-| Wake_Backdash | 26 f | Neutral | 25 f | 6 | 21 | n/a |
-| Tech_Roll_L | 17 f | Neutral | 16 f | 6 | 21 | n/a |
-| Tech_Roll_R | 17 f | Neutral | 16 f | 6 | 21 | n/a |
+| Wake_Stand | 16 f | Neutral | 15 f | 1 | 21 | n/a |
+| Wake_Crouch | 16 f | Neutral | 15 f | 2 | 21 | n/a |
+| Roll_F | 24 f | Wake_Stand | 39 f | 0 | 15 | n/a |
+| Roll_B | 24 f | Wake_Stand | 39 f | 1 | 17 | n/a |
+| Side_Roll_L | 22 f | Wake_Stand | 37 f | 1 | 15 | n/a |
+| Side_Roll_R | 22 f | Wake_Stand | 37 f | 1 | 21 | n/a |
+| Wake_Backdash | 26 f | Neutral | 25 f | 1 | 21 | n/a |
+| Tech_Roll_L | 17 f | Neutral | 16 f | 1 | 21 | n/a |
+| Tech_Roll_R | 17 f | Neutral | 16 f | 1 | 21 | n/a |
 | Quick_Back_Roll | 17 f | Guard | 16 f | 0 | 21 | n/a |
-| Wake_Low_Kick | 39 f | Neutral | 38 f | 6 | 21 | n/a |
-| Wake_Mid_Kick | 41 f | Neutral | 40 f | 6 | 21 | n/a |
-| Toe_Kick | 28 f | Neutral | 27 f | 6 | 21 | n/a |
-| Spring_Kick | 28 f | Neutral | 27 f | 6 | 21 | n/a |
+| Wake_Low_Kick | 39 f | Neutral | 38 f | 1 | 21 | n/a |
+| Wake_Mid_Kick | 41 f | Neutral | 40 f | 1 | 21 | n/a |
+| Toe_Kick | 28 f | Neutral | 27 f | 1 | 21 | n/a |
+| Spring_Kick | 28 f | Neutral | 27 f | 1 | 21 | n/a |
 | Crouch_Walk | - | - | 0 f | 0 | 0 | Neutral (L0) |
 | Crouch_Dash | 14 f | Rising | 5 f | 0 | 13 | n/a |
-| Quick_Stand | 12 f | Neutral | 11 f | 3 | 21 | n/a |
-| Roll_FL | 24 f | Wake_Stand | 39 f | 3 | 21 | n/a |
-| Roll_FR | 24 f | Wake_Stand | 39 f | 2 | 20 | n/a |
+| Quick_Stand | 12 f | Neutral | 11 f | 1 | 17 | n/a |
+| Roll_FL | 24 f | Wake_Stand | 39 f | 1 | 21 | n/a |
+| Roll_FR | 24 f | Wake_Stand | 39 f | 0 | 20 | n/a |
 | Bt_Neutral | - | - | 0 f | 0 | 0 | n/a |
 | Bt_Walk_Away | - | - | 0 f | 0 | 0 | Bt_Neutral (L0) |
-| Bt_Turn | 11 f | Neutral | 10 f | 6 | 21 | n/a |
+| Bt_Turn | 11 f | Neutral | 10 f | 1 | 17 | n/a |
 | Bt_Crouch | - | - | 0 f | 0 | 0 | Bt_Neutral (L0) |
 | Landing | 4 f | Neutral | 3 f | 0 | 6 | n/a |
 
@@ -481,13 +481,13 @@ Duration: 27 f then Neutral. Lockout: 0 f.
 | none | - | - |
 | f | held-only Walk_F (L26) | - |
 | b | held-only Walk_B (L26) | - |
-| u | ignore (from f27: Pre_Jump, look-back 0) | - |
+| u | ignore (from f27: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L26) | - |
 | u/f | held-only Walk_F (L26) | - |
 | u/b | held-only Walk_B (L26) | - |
 | d/f | held-only Crouch_Walk (L26) | - |
 | d/b | held-only Crouch_Block (L26) | - |
-| u,u | ignore (from f27: Sidestep, look-back 0) | - |
+| u,u | ignore (from f27: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L23) | - |
 | f,f | held-only Walk_F (L23) | - |
 | b,b | held-only Walk_B (L23) | - |
@@ -510,13 +510,13 @@ Duration: 26 f then Neutral. Lockout: 25 f.
 | none | - | - |
 | f | held-only Walk_F (L25) | - |
 | b | held-only Guard (L25) | - |
-| u | ignore (from f26: Pre_Jump, look-back 0) | - |
+| u | ignore (from f26: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L25) | - |
 | u/f | held-only Walk_F (L25) | - |
 | u/b | held-only Guard (L25) | - |
 | d/f | held-only Crouch_Walk (L25) | - |
 | d/b | held-only Crouch_Block (L25) | - |
-| u,u | ignore (from f26: Sidestep, look-back 0) | - |
+| u,u | ignore (from f26: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L22) | - |
 | f,f | held-only Walk_F (L22) | - |
 | b,b | held-only Guard (L22) | - |
@@ -539,16 +539,16 @@ Duration: 19 f then Guard. Lockout: 18 f.
 | none | buffer Neutral (L18, look-back 18) | Neutral (L18) |
 | f | buffer Walk_F (L18, look-back 1) | Neutral (L18) |
 | b | - | Neutral (L18) |
-| u | buffer Neutral (L18, look-back 0) | Neutral (L18) |
+| u | buffer Neutral (L18, look-back 8) | Neutral (L18) |
 | d | buffer Crouch (L18, look-back 1) | Neutral (L18) |
-| u/f | buffer Walk_F (L18, look-back 0) | Neutral (L18) |
-| u/b | ignore (from f23: Pre_Jump, look-back 5) | Neutral (L18) |
+| u/f | buffer Walk_F (L18, look-back 8) | Neutral (L18) |
+| u/b | ignore (from f19: Pre_Jump, look-back 8) | Neutral (L18) |
 | d/f | buffer Crouch_Walk (L18, look-back 1) | Neutral (L18) |
 | d/b | buffer Crouch_Block (L18, look-back 1) | Neutral (L18) |
-| u,u | buffer Neutral (L15, look-back 0) | Neutral (L15) |
-| d,d | buffer Crouch (L15, look-back 0) | Neutral (L15) |
-| f,f | buffer Walk_F (L15, look-back 0) | Neutral (L15) |
-| b,b | ignore (from f23: Backdash, look-back 0) | Neutral (L15) |
+| u,u | buffer Neutral (L15, look-back 8) | Neutral (L15) |
+| d,d | buffer Crouch (L15, look-back 8) | Neutral (L15) |
+| f,f | buffer Walk_F (L15, look-back 8) | Neutral (L15) |
+| b,b | ignore (from f19: Backdash, look-back 8) | Neutral (L15) |
 | f,n,d,d/f | buffer Crouch_Walk (L14, look-back 0) | Neutral (L14) |
 | 1 | buffer Neutral (L18, look-back 4) | Neutral (L18) |
 | 2 | buffer Neutral (L18, look-back 4) | Neutral (L18) |
@@ -626,10 +626,10 @@ Duration: 60 f then Wake_Stand. Lockout: 0 f.
 | none | - | - |
 | f | buffer Roll_F (L1, look-back 1) | Roll_F (L1) |
 | b | buffer Roll_B (L1, look-back 1) | Roll_B (L1) |
-| u | buffer Side_Roll_L (L1, look-back 1) | Side_Roll_L (L1) |
+| u | buffer Side_Roll_L (L1, look-back 8) | Side_Roll_L (L1) |
 | d | buffer Wake_Crouch (L1, look-back 1) | Wake_Crouch (L1) |
 | u/f | **cancel** Roll_FL | Roll_FL (L0) |
-| u/b | buffer Side_Roll_L (L1, look-back 1) | Side_Roll_L (L1) |
+| u/b | buffer Side_Roll_L (L1, look-back 8) | Side_Roll_L (L1) |
 | d/f | **cancel** Roll_FR | Roll_FR (L0) |
 | d/b | buffer Wake_Crouch (L1, look-back 1) | Wake_Crouch (L1) |
 | u,u | **cancel** Side_Roll_L | Side_Roll_L (L0) |
@@ -655,10 +655,10 @@ Duration: 60 f then Wake_Stand. Lockout: 0 f.
 | none | - | - |
 | f | buffer Roll_F (L1, look-back 1) | Roll_F (L1) |
 | b | buffer Roll_B (L1, look-back 1) | Roll_B (L1) |
-| u | buffer Side_Roll_L (L1, look-back 1) | Side_Roll_L (L1) |
+| u | buffer Side_Roll_L (L1, look-back 8) | Side_Roll_L (L1) |
 | d | buffer Wake_Crouch (L1, look-back 1) | Wake_Crouch (L1) |
 | u/f | **cancel** Roll_FL | Roll_FL (L0) |
-| u/b | buffer Side_Roll_L (L1, look-back 1) | Side_Roll_L (L1) |
+| u/b | buffer Side_Roll_L (L1, look-back 8) | Side_Roll_L (L1) |
 | d/f | **cancel** Roll_FR | Roll_FR (L0) |
 | d/b | buffer Wake_Crouch (L1, look-back 1) | Wake_Crouch (L1) |
 | u,u | **cancel** Side_Roll_L | Side_Roll_L (L0) |
@@ -684,10 +684,10 @@ Duration: 60 f then Wake_Stand. Lockout: 0 f.
 | none | - | - |
 | f | buffer Roll_F (L1, look-back 1) | Roll_F (L1) |
 | b | buffer Roll_B (L1, look-back 1) | Roll_B (L1) |
-| u | buffer Side_Roll_L (L1, look-back 1) | Side_Roll_L (L1) |
+| u | buffer Side_Roll_L (L1, look-back 8) | Side_Roll_L (L1) |
 | d | buffer Wake_Crouch (L1, look-back 1) | Wake_Crouch (L1) |
 | u/f | **cancel** Roll_FL | Roll_FL (L0) |
-| u/b | buffer Side_Roll_L (L1, look-back 1) | Side_Roll_L (L1) |
+| u/b | buffer Side_Roll_L (L1, look-back 8) | Side_Roll_L (L1) |
 | d/f | **cancel** Roll_FR | Roll_FR (L0) |
 | d/b | buffer Wake_Crouch (L1, look-back 1) | Wake_Crouch (L1) |
 | u,u | **cancel** Side_Roll_L | Side_Roll_L (L0) |
@@ -713,10 +713,10 @@ Duration: 60 f then Wake_Stand. Lockout: 0 f.
 | none | - | - |
 | f | buffer Roll_F (L1, look-back 1) | Roll_F (L1) |
 | b | buffer Roll_B (L1, look-back 1) | Roll_B (L1) |
-| u | buffer Side_Roll_L (L1, look-back 1) | Side_Roll_L (L1) |
+| u | buffer Side_Roll_L (L1, look-back 8) | Side_Roll_L (L1) |
 | d | buffer Wake_Crouch (L1, look-back 1) | Wake_Crouch (L1) |
 | u/f | **cancel** Roll_FL | Roll_FL (L0) |
-| u/b | buffer Side_Roll_L (L1, look-back 1) | Side_Roll_L (L1) |
+| u/b | buffer Side_Roll_L (L1, look-back 8) | Side_Roll_L (L1) |
 | d/f | **cancel** Roll_FR | Roll_FR (L0) |
 | d/b | buffer Wake_Crouch (L1, look-back 1) | Wake_Crouch (L1) |
 | u,u | **cancel** Side_Roll_L | Side_Roll_L (L0) |
@@ -771,13 +771,13 @@ Duration: 16 f then Neutral. Lockout: 15 f.
 | none | - | - |
 | f | held-only Walk_F (L15) | - |
 | b | held-only Guard (L15) | - |
-| u | ignore (from f16: Pre_Jump, look-back 0) | - |
+| u | ignore (from f16: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L15) | - |
 | u/f | held-only Walk_F (L15) | - |
 | u/b | held-only Guard (L15) | - |
 | d/f | held-only Crouch_Walk (L15) | - |
 | d/b | held-only Crouch_Block (L15) | - |
-| u,u | ignore (from f16: Sidestep, look-back 0) | - |
+| u,u | ignore (from f16: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L12) | - |
 | f,f | held-only Walk_F (L12) | - |
 | b,b | held-only Guard (L12) | - |
@@ -802,13 +802,13 @@ Duration: 24 f then Wake_Stand. Lockout: 39 f.
 | b | held-only Guard (L39) | - |
 | u | held-only Pre_Jump (L39) | - |
 | d | held-only Crouch (L39) | - |
-| u/f | buffer Roll_F (L23, look-back 1) | Roll_F (L23) |
+| u/f | buffer Roll_F (L23, look-back 8) | Roll_F (L23) |
 | u/b | held-only Pre_Jump (L39) | - |
 | d/f | buffer Roll_F (L23, look-back 1) | Roll_F (L23) |
 | d/b | held-only Crouch_Block (L39) | - |
 | u,u | held-only Pre_Jump (L36) | - |
 | d,d | held-only Crouch (L36) | - |
-| f,f | buffer Roll_F (L20, look-back 0) | Roll_F (L20) |
+| f,f | buffer Roll_F (L20, look-back 8) | Roll_F (L20) |
 | b,b | held-only Guard (L36) | - |
 | f,n,d,d/f | buffer Roll_F (L19, look-back 0) | Roll_F (L19) |
 | 1 | ignore (from f40: Attack, look-back 4) | - |
@@ -832,13 +832,13 @@ Duration: 24 f then Wake_Stand. Lockout: 39 f.
 | u | held-only Pre_Jump (L39) | - |
 | d | held-only Crouch (L39) | - |
 | u/f | held-only Pre_Jump (L39) | - |
-| u/b | buffer Wake_Backdash (L6, look-back 1) | Roll_B (L23) |
+| u/b | buffer Wake_Backdash (L6, look-back 8) | Roll_B (L23) |
 | d/f | held-only Crouch_Walk (L39) | - |
 | d/b | buffer Wake_Backdash (L6, look-back 1) | Roll_B (L23) |
 | u,u | held-only Pre_Jump (L36) | - |
 | d,d | held-only Crouch (L36) | - |
 | f,f | held-only Walk_F (L36) | - |
-| b,b | buffer Wake_Backdash (L6, look-back 1) | Roll_B (L20) |
+| b,b | buffer Wake_Backdash (L6, look-back 8) | Roll_B (L20) |
 | f,n,d,d/f | held-only Crouch_Walk (L35) | - |
 | 1 | ignore (from f40: Attack, look-back 4) | - |
 | 2 | ignore (from f40: Attack, look-back 4) | - |
@@ -858,13 +858,13 @@ Duration: 22 f then Wake_Stand. Lockout: 37 f.
 | none | - | - |
 | f | held-only Walk_F (L37) | - |
 | b | held-only Guard (L37) | - |
-| u | buffer Side_Roll_L (L21, look-back 1) | Side_Roll_L (L21) |
+| u | buffer Side_Roll_L (L21, look-back 8) | Side_Roll_L (L21) |
 | d | held-only Crouch (L37) | - |
-| u/f | buffer Side_Roll_L (L21, look-back 1) | Side_Roll_L (L21) |
-| u/b | buffer Side_Roll_L (L21, look-back 1) | Side_Roll_L (L21) |
+| u/f | buffer Side_Roll_L (L21, look-back 8) | Side_Roll_L (L21) |
+| u/b | buffer Side_Roll_L (L21, look-back 8) | Side_Roll_L (L21) |
 | d/f | held-only Crouch_Walk (L37) | - |
 | d/b | held-only Crouch_Block (L37) | - |
-| u,u | buffer Side_Roll_L (L18, look-back 1) | Side_Roll_L (L18) |
+| u,u | buffer Side_Roll_L (L18, look-back 8) | Side_Roll_L (L18) |
 | d,d | held-only Crouch (L34) | - |
 | f,f | held-only Walk_F (L34) | - |
 | b,b | held-only Guard (L34) | - |
@@ -916,13 +916,13 @@ Duration: 26 f then Neutral. Lockout: 25 f.
 | none | - | - |
 | f | held-only Walk_F (L25) | - |
 | b | held-only Guard (L25) | - |
-| u | ignore (from f26: Pre_Jump, look-back 0) | - |
+| u | ignore (from f26: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L25) | - |
 | u/f | held-only Walk_F (L25) | - |
 | u/b | held-only Guard (L25) | - |
 | d/f | held-only Crouch_Walk (L25) | - |
 | d/b | held-only Crouch_Block (L25) | - |
-| u,u | ignore (from f26: Sidestep, look-back 0) | - |
+| u,u | ignore (from f26: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L22) | - |
 | f,f | held-only Walk_F (L22) | - |
 | b,b | held-only Guard (L22) | - |
@@ -945,13 +945,13 @@ Duration: 17 f then Neutral. Lockout: 16 f.
 | none | - | - |
 | f | held-only Walk_F (L16) | - |
 | b | held-only Guard (L16) | - |
-| u | ignore (from f17: Pre_Jump, look-back 0) | - |
+| u | ignore (from f17: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L16) | - |
 | u/f | held-only Walk_F (L16) | - |
 | u/b | held-only Guard (L16) | - |
 | d/f | held-only Crouch_Walk (L16) | - |
 | d/b | held-only Crouch_Block (L16) | - |
-| u,u | ignore (from f17: Sidestep, look-back 0) | - |
+| u,u | ignore (from f17: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L13) | - |
 | f,f | held-only Walk_F (L13) | - |
 | b,b | held-only Guard (L13) | - |
@@ -974,13 +974,13 @@ Duration: 17 f then Neutral. Lockout: 16 f.
 | none | - | - |
 | f | held-only Walk_F (L16) | - |
 | b | held-only Guard (L16) | - |
-| u | ignore (from f17: Pre_Jump, look-back 0) | - |
+| u | ignore (from f17: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L16) | - |
 | u/f | held-only Walk_F (L16) | - |
 | u/b | held-only Guard (L16) | - |
 | d/f | held-only Crouch_Walk (L16) | - |
 | d/b | held-only Crouch_Block (L16) | - |
-| u,u | ignore (from f17: Sidestep, look-back 0) | - |
+| u,u | ignore (from f17: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L13) | - |
 | f,f | held-only Walk_F (L13) | - |
 | b,b | held-only Guard (L13) | - |
@@ -1003,13 +1003,13 @@ Duration: 17 f then Guard. Lockout: 16 f.
 | none | - | - |
 | f | held-only Walk_F (L24) | - |
 | b | held-only Walk_B (L24) | - |
-| u | ignore (from f21: Pre_Jump, look-back 6) | - |
+| u | ignore (from f17: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L24) | - |
 | u/f | held-only Walk_F (L24) | - |
 | u/b | held-only Walk_B (L24) | - |
 | d/f | held-only Crouch_Walk (L24) | - |
 | d/b | held-only Crouch_Block (L16) | - |
-| u,u | ignore (from f21: Sidestep, look-back 6) | - |
+| u,u | ignore (from f17: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L21) | - |
 | f,f | held-only Walk_F (L21) | - |
 | b,b | held-only Walk_B (L21) | - |
@@ -1032,13 +1032,13 @@ Duration: 39 f then Neutral. Lockout: 38 f.
 | none | - | - |
 | f | held-only Walk_F (L38) | - |
 | b | held-only Guard (L38) | - |
-| u | ignore (from f39: Pre_Jump, look-back 0) | - |
+| u | ignore (from f39: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L38) | - |
 | u/f | held-only Walk_F (L38) | - |
 | u/b | held-only Guard (L38) | - |
 | d/f | held-only Crouch_Walk (L38) | - |
 | d/b | held-only Crouch_Block (L38) | - |
-| u,u | ignore (from f39: Sidestep, look-back 0) | - |
+| u,u | ignore (from f39: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L35) | - |
 | f,f | held-only Walk_F (L35) | - |
 | b,b | held-only Guard (L35) | - |
@@ -1061,13 +1061,13 @@ Duration: 41 f then Neutral. Lockout: 40 f.
 | none | - | - |
 | f | held-only Walk_F (L40) | - |
 | b | held-only Guard (L40) | - |
-| u | ignore (from f41: Pre_Jump, look-back 0) | - |
+| u | ignore (from f41: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L40) | - |
 | u/f | held-only Walk_F (L40) | - |
 | u/b | held-only Guard (L40) | - |
 | d/f | held-only Crouch_Walk (L40) | - |
 | d/b | held-only Crouch_Block (L40) | - |
-| u,u | ignore (from f41: Sidestep, look-back 0) | - |
+| u,u | ignore (from f41: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L37) | - |
 | f,f | held-only Walk_F (L37) | - |
 | b,b | held-only Guard (L37) | - |
@@ -1090,13 +1090,13 @@ Duration: 28 f then Neutral. Lockout: 27 f.
 | none | - | - |
 | f | held-only Walk_F (L27) | - |
 | b | held-only Guard (L27) | - |
-| u | ignore (from f28: Pre_Jump, look-back 0) | - |
+| u | ignore (from f28: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L27) | - |
 | u/f | held-only Walk_F (L27) | - |
 | u/b | held-only Guard (L27) | - |
 | d/f | held-only Crouch_Walk (L27) | - |
 | d/b | held-only Crouch_Block (L27) | - |
-| u,u | ignore (from f28: Sidestep, look-back 0) | - |
+| u,u | ignore (from f28: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L24) | - |
 | f,f | held-only Walk_F (L24) | - |
 | b,b | held-only Guard (L24) | - |
@@ -1119,13 +1119,13 @@ Duration: 28 f then Neutral. Lockout: 27 f.
 | none | - | - |
 | f | held-only Walk_F (L27) | - |
 | b | held-only Guard (L27) | - |
-| u | ignore (from f28: Pre_Jump, look-back 0) | - |
+| u | ignore (from f28: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L27) | - |
 | u/f | held-only Walk_F (L27) | - |
 | u/b | held-only Guard (L27) | - |
 | d/f | held-only Crouch_Walk (L27) | - |
 | d/b | held-only Crouch_Block (L27) | - |
-| u,u | ignore (from f28: Sidestep, look-back 0) | - |
+| u,u | ignore (from f28: Sidestep, look-back 8) | - |
 | d,d | held-only Crouch (L24) | - |
 | f,f | held-only Walk_F (L24) | - |
 | b,b | held-only Guard (L24) | - |
@@ -1212,10 +1212,10 @@ Duration: 12 f then Neutral. Lockout: 11 f.
 | u/b | held-only Pre_Jump (L11) | - |
 | d/f | held-only Crouch_Walk (L11) | - |
 | d/b | held-only Crouch_Block (L11) | - |
-| u,u | held-only Pre_Jump (L8) | - |
-| d,d | held-only Crouch (L8) | - |
-| f,f | held-only Walk_F (L8) | - |
-| b,b | held-only Guard (L8) | - |
+| u,u | buffer Sidestep (L8, look-back 8) | Sidestep (L8) |
+| d,d | buffer Sidestep (L8, look-back 8) | Sidestep (L8) |
+| f,f | buffer Dash_F (L8, look-back 8) | Dash_F (L8) |
+| b,b | buffer Backdash (L8, look-back 8) | Backdash (L8) |
 | f,n,d,d/f | held-only Crouch_Walk (L7) | - |
 | 1 | ignore (from f12: Attack, look-back 4) | - |
 | 2 | ignore (from f12: Attack, look-back 4) | - |
@@ -1351,16 +1351,16 @@ Duration: 11 f then Neutral. Lockout: 10 f.
 | none | - | - |
 | f | held-only Walk_F (L10) | - |
 | b | held-only Guard (L10) | - |
-| u | ignore (from f11: Pre_Jump, look-back 0) | - |
+| u | ignore (from f11: Pre_Jump, look-back 8) | - |
 | d | held-only Crouch (L10) | - |
 | u/f | held-only Walk_F (L10) | - |
 | u/b | held-only Guard (L10) | - |
 | d/f | held-only Crouch_Walk (L10) | - |
 | d/b | held-only Crouch_Block (L10) | - |
-| u,u | ignore (from f11: Sidestep, look-back 0) | - |
-| d,d | held-only Crouch (L7) | - |
-| f,f | held-only Walk_F (L7) | - |
-| b,b | held-only Guard (L7) | - |
+| u,u | buffer Sidestep (L7, look-back 7) | Sidestep (L7) |
+| d,d | buffer Sidestep (L7, look-back 7) | Sidestep (L7) |
+| f,f | buffer Dash_F (L7, look-back 7) | Dash_F (L7) |
+| b,b | buffer Backdash (L7, look-back 7) | Backdash (L7) |
 | f,n,d,d/f | held-only Crouch_Walk (L6) | - |
 | 1 | ignore (from f11: Attack, look-back 4) | - |
 | 2 | ignore (from f11: Attack, look-back 4) | - |

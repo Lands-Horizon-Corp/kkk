@@ -250,3 +250,21 @@ test_xphase_crush_rollback_inside_the_window_restores_exactly_and_p1_p2_agree ::
 		}
 	}
 }
+
+// ADR 0031: a move started from a held crouch has the crouch hurt cylinder for its first CROUCH_START_HURT_FRAMES frames (the ticks the
+// pose needs to rise out of the squat), so a High whiffs there even for the shallow moves that never crush; afterwards the move's own
+// rules (the crush window of a Low, the standing cylinder of the shallow mids) decide. Every crouch-start row, both players.
+@(test)
+test_p3_crush_a_held_crouch_start_covers_exactly_the_first_frames_for_the_shallow_moves :: proc(t: ^testing.T) {
+	for who in 0 ..< 2 {
+		for m in CT_CROUCH_MOVES {
+			row := attack_row(m.row)
+			if .High_Crush in row.flags {continue}
+			for n in 1 ..< 10 {
+				if own_active(m.row, i32(n) + 1) {continue}
+				hit, _, _ := ct_crouch_probe(who, m.hold, m.press, n, ROW_JAB)
+				testing.expectf(t, hit == (n >= CROUCH_START_HURT_FRAMES), "%s P%d frame %d: a High %s", row.name, who + 1, n, hit ? "hit" : "whiffed")
+			}
+		}
+	}
+}

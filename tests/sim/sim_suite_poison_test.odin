@@ -337,7 +337,7 @@ test_zero_no_pointers_in_game_state :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, no_indirection(type_info_of(Bad6), "Bad6") != "")
 	// and the total size is the documented flat layout
-	testing.expect_value(t, size_of(Game_State), 336)
+	testing.expect_value(t, size_of(Game_State), 392)
 }
 
 // Snapshot is a value copy: no aliasing between the original, the snapshot and a restore.

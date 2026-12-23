@@ -77,6 +77,7 @@ Step_Ctx :: struct {
 	dirs:  Dirs,
 	edges: Press_Edges,
 	taps:  Taps,
+	owed:  i32, // ticks of the state's motion to pay back this step (a cancelled single stood still for them, ADR 0031)
 }
 
 // Registers a press. Returns true if it completes a double-tap.
@@ -398,9 +399,15 @@ live :: proc "contextless" (f: ^Fighter, ago: int) -> bool {
 	return int(f.hist_n) - ago > int(f.cancel_mark)
 }
 
+// An attack-button edge: unconsumed (cancel_mark) and not spent by a cancelled single (btn_mark, ADR 0031).
 @(private)
-buffered_press :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir) -> bool {
-	for k in 0 ..= CANCEL_BUFFER_FRAMES {
+live_btn :: proc "contextless" (f: ^Fighter, ago: int) -> bool {
+	return int(f.hist_n) - ago > max(int(f.cancel_mark), int(f.btn_mark))
+}
+
+@(private)
+buffered_press :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, buf := CANCEL_BUFFER_FRAMES) -> bool {
+	for k in 0 ..= buf {
 		if live(f, k) && dir_pressed_at(f, idx, d, k) {return true}
 	}
 	return false
@@ -408,8 +415,8 @@ buffered_press :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir) -> bool
 
 // A double-tap whose second press is within the buffer window; both presses must be unconsumed.
 @(private)
-buffered_double_tap :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, window: int) -> bool {
-	for k in 0 ..= CANCEL_BUFFER_FRAMES {
+buffered_double_tap :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, window: int, buf := CANCEL_BUFFER_FRAMES) -> bool {
+	for k in 0 ..= buf {
 		if !live(f, k) || !dir_pressed_at(f, idx, d, k) {continue}
 		for k2 in k + 1 ..= k + window {
 			if live(f, k2) && dir_pressed_at(f, idx, d, k2) && no_other_press(f, idx, d, k, k2) {

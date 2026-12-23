@@ -323,8 +323,9 @@ test_trans_happy_rising_guard_and_backdash_have_no_dead_frame :: proc(t: ^testin
 	}
 }
 
-// DECISION: Bt_Turn is the one committed lockout (the face must finish turning): no cancel row leaves it and a tap pressed
-// during the turn is not remembered; the held keys of the last frame decide (tested above).
+// DECISION: Bt_Turn is a committed lockout (the face must finish turning): no cancel row leaves it; the held keys of the last frame
+// decide (tested above) and, since ADR 0031, a double tap whose second press is within MOVE_BUFFER_FRAMES of the end is remembered
+// (sidestep on the exit step); the window edge is proved in the ctrl category.
 @(test)
 test_trans_happy_bt_turn_stays_a_documented_lockout :: proc(t: ^testing.T) {
 	for row in CANCEL_TABLE {
@@ -337,7 +338,7 @@ test_trans_happy_bt_turn_stays_a_documented_lockout :: proc(t: ^testing.T) {
 	tt_step(&s, 0, {}, int(BT_TURN_FRAMES) - 4)
 	testing.expect_value(t, s.fighters[0].state, Fighter_State.Bt_Turn)
 	tt_step(&s, 0, {})
-	testing.expect(t, s.fighters[0].state == .Neutral || s.fighters[0].state == .Bt_Neutral, "the tap pressed during the turn is not remembered")
+	testing.expect_value(t, s.fighters[0].state, Fighter_State.Sidestep) // u,u 8 f before the end: inside the window
 }
 
 // ---------------------------------------------------------------- SYNC: mirror and rollback

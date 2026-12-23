@@ -85,6 +85,9 @@ crouch_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 // every other recovery takes the normal takeoff delay (diagonal when f / b is held).
 @(private)
 recover_free :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx, jump: bool, landing := false) {
+	// ADR 0031: a movement press made up to MOVE_BUFFER_FRAMES before this step fires now (an attack press still wins; a Landing has its
+	// own buffered cancel rows). The held keys below decide only when nothing was buffered.
+	if !landing && buffered_move_start(f, c, f.state == .Hit_Stun || f.state == .Block_Stun) {return}
 	switch {
 	case jump && c.dirs.up:
 		enter_state(f, .Pre_Jump)

@@ -547,8 +547,18 @@ test_xphase_c_same_pad_stream_twice_is_bit_identical_and_p1_p2_mirror :: proc(t:
 		}
 		swapped := [2][XP_N]Input{pads[1], pads[0]}
 		xp_play(nil, "", &swapped, xp_mirror_start(start), m)
+		// A Homing row tracks ONE side (track_left, ADR 0023; roadmap Phase 8 makes it symmetric): with a lateral offset an x-mirror is not
+		// a symmetry of the game, so the comparison ends at the first step a fighter is in a Homing attack at an offset (same rule as
+		// t2_mirror). ADR 0031: buffered sidesteps make this offset reachable in more random runs than before.
+		stop := XP_N
+		for i in 0 ..< XP_N {
+			if a.pz[0][i] == a.pz[1][i] {continue}
+			for k in 0 ..< 2 {
+				if a.st[k][i] == .Attack && .Homing in attack_row(a.atk[k][i]).flags {stop = min(stop, i)}
+			}
+		}
 		for k in 0 ..< 2 {
-			for i in 0 ..< XP_N {
+			for i in 0 ..< stop {
 				j := 1 - k
 				if a.st[k][i] != m.st[j][i] || a.sf[k][i] != m.sf[j][i] || a.atk[k][i] != m.atk[j][i] || a.px[k][i] != fixed_neg(m.px[j][i]) || a.pz[k][i] != m.pz[j][i] {
 					testing.expectf(t, false, "seed %d: ASYMMETRY at step %d fighter %d: %v/%d/%d x%v vs %v/%d/%d x%v", seed, i + 1, k + 1, a.st[k][i], a.sf[k][i], a.atk[k][i], a.px[k][i], m.st[j][i], m.sf[j][i], m.atk[j][i], m.px[j][i])
@@ -900,4 +910,29 @@ test_xphase_a_wake_up_back_turned_and_stun_states_start_every_command_or_never_b
 		}
 	}
 	fmt.printfln("[xphase] (a) placed states: %d state x command cells start the right row, %d no-attack cells never start", started, never)
+}
+
+// ADR 0031: the 60 random mixed chains now fire buffered movement out of attack and stun recoveries; this proves the fuzz really reaches it
+// (otherwise the invariants / mirror / rollback tests above would prove nothing about the new rule), and that it never starts a move twice.
+@(test)
+test_xphase_ctrl_random_chains_fire_buffered_movement_out_of_recoveries :: proc(t: ^testing.T) {
+	fired := 0
+	from: [Fighter_State]int
+	for seed in 0 ..< XP_SEEDS {
+		pads := xp_streams(seed)
+		tr := new(XP_Trace)
+		defer free(tr)
+		xp_play(t, fmt.tprintf("seed %d start %d", seed, seed % 4), &pads, seed % 4, tr)
+		for k in 0 ..< 2 {
+			for i in 1 ..< XP_N {
+				a, b := tr.st[k][i - 1], tr.st[k][i]
+				if (a == .Attack || a == .Hit_Stun || a == .Block_Stun) && (b == .Dash_F || b == .Backdash || b == .Sidestep || b == .Pre_Jump) && tr.sf[k][i] == 0 {
+					fired += 1
+					from[a] += 1
+				}
+			}
+		}
+	}
+	fmt.printfln("[xphase] (ctrl) %d buffered movements fired out of a recovery in the random chains (Attack %d, Hit_Stun %d, Block_Stun %d)", fired, from[.Attack], from[.Hit_Stun], from[.Block_Stun])
+	testing.expect(t, fired > 15 && from[.Attack] > 0 && from[.Hit_Stun] > 0, "the random chains barely reach the buffered movement")
 }

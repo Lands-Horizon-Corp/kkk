@@ -309,9 +309,10 @@ test_trans2_attack_out_no_cancel_and_no_dead_frame_for_every_row_phase_and_key :
 					ends[who] = f.state
 					// the held key decides at once, except `d` held less than the 8 f crouch pending window (standing stays standing)
 					crouch_ok := sf == 0 || total - sf >= VERT_PENDING_DOWN
-					// a fresh Up press ON the exit step is a jump at once (buffer 0); an Up pressed earlier in the move was a lost edge
+					// an Up pressed up to MOVE_BUFFER_FRAMES before the exit step is a jump on the exit step (ADR 0031: buffered movement);
+					// an Up pressed earlier in the move was out of the window and is lost
 					want := t2_expected_end(m, false, crouch_ok)
-					if sf == total - 1 && .Up in m {want = .Pre_Jump}
+					if total - sf - 1 <= MOVE_BUFFER_FRAMES && .Up in m {want = .Pre_Jump}
 					if sf == 0 || m != (Input{.Down}) {
 						testing.expectf(t, f.state == want, "row %d P%d phase %d mask %v: end state %v, want %v", r.id, who + 1, sf, m, f.state, want)
 					}

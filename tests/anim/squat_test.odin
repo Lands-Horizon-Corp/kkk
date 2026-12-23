@@ -171,7 +171,8 @@ test_squat_non_crushing_moves_keep_the_head_inside_the_standing_cylinder :: proc
 		late := 0
 		for i in a0 ..= a1 {
 			r := &recs[i]
-			testing.expectf(t, r.hurt_top > 1.5, "%s frame %d: the sim gives a non-crusher the crouch cylinder", row.name, r.sf + 1)
+			// ADR 0031: a move started from a held crouch keeps the crouch cylinder for its first CROUCH_START_HURT_FRAMES ticks.
+			testing.expectf(t, r.hurt_top > 1.5 || (from_crouch && r.sf < sim.CROUCH_START_HURT_FRAMES), "%s frame %d: the sim gives a non-crusher the crouch cylinder", row.name, r.sf + 1)
 			if head_top(r) >= STAND_HURT_H - HEAD_TOL {continue}
 			late += 1
 			testing.expectf(t, from_crouch && r.sf < CROUCH_EXIT_EASE, "%s frame %d: head top %v m left the standing cylinder", row.name, r.sf + 1, head_top(r))

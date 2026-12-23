@@ -1,5 +1,22 @@
 # Journal (newest first)
 
+## 2026-12-23 (render polish, ADR 0032)
+
+- Rolls rebuilt as continuous log roll / tumble with per-class limits; shuffle step for shoved stances (skid 0.054 to 0.012); Wake_Stand slide fixed; Hit_Stun 2-tick ease; reserved-chord flash hidden by a 3-tick provisional hold. `make smooth`: 0 hard exceedances.
+- Next: a lean-under-0.30 roll needs a longer roll in the sim (Phase 10); Tech_Roll sheet not reachable by shots scripts.
+
+## 2026-12-23 (recording smoothness audit; ADR 0030)
+
+- `src/smooth` + `tools/smooth` (`make smooth`): the 4 committed recordings played headless with the renderer's Blender, every tick measured on sim and anim, ranked report in `build/smooth/REPORT.txt`. First run: 196 hard exceedances (mixed_session only). Fixed render side: signed gait travel (a shoved dash slid its planted foot at twice the body speed), Air_Hit and early-roll feet no longer flagged planted. Accepted with documented limits: Hit_Stun impact snap, roll tumble, Wake_Stand slide, skid of a shoved body. Now 0 exceedances; 3 new anim tests (67 total); `shots --from-recording`.
+- Latency: measured startup equals data startup for all rows; chords cost the press gap (0..2 f). Sim, goldens untouched.
+- Next: Phase 8 candidates (shuffle step for a shoved fighter, slower roll spin); play-test feel by hand.
+
+## 2026-12-23 (real-loop replay check; ADR 0029)
+
+- `-play=<rec>` in the real game, `tools/replayhash` headless twin, `make realloop`, 4 committed recordings (`assets/recordings`, 2400 / 2400 / 3000 / 4314 frames, all moves, strings, chords, reserved chords, movement, blocking), 3 new replay tests. Real-app and headless hashes are equal for every recording (final and every 300 frames).
+- `-frames=900` non-exit: with the window hidden sokol stops calling `frame_cb` (reproduced), a visible background window exits normally. Added the `-seconds=N` watchdog thread (automatic for `-frames` and `-play`). Sim and goldens untouched.
+- Next: Phase 5 gate; judge feel and the window look by hand.
+
 ## 2026-12-23 (Phase 4 chords; ADR 0028)
 
 - Built chords: `CHORD_WINDOW_FRAMES` 2, rows 48..53 (`1+2`, `f+1+2`, `d/f+1+2`, `b+1+2`, `3+4`, `d+3+4`), a press resolver (`scan_press`, `chord_replace`) that replaces a single in startup without a dead frame and beats string links. Reserved pairs (`1+3` `2+4` `1+4` `2+3`) and stance chords are inert. `d/f+1+2` and `3+4` are Placeholder (Jin has neither); `d+3+4` crush window is Placeholder; `f+1+2` / `d+3+4` model one of two hits; launches are flags only.
@@ -253,3 +270,8 @@
 
 - Project scaffolded: CLAUDE.md, agents, skills, docs/ knowledge base.
 - Next: pick rendering lib, write first ADR, create `src/game` entry.
+
+## 2026-12-23 (control feel, ADR 0031)
+
+- Sim: buffered movement (8 f) out of attack recovery, stuns and wake moves; held-crouch hurt cylinder (`Fighter.resume`, 5 f); clean cancel of a single when a reserved chord partner arrives. Fighter 192 B, Game_State 392 B; goldens moved, proofs in ADR 0031. New category ctrl (23 tests), recording control_feel.
+- Next: play-test the buffer feel (window 8, crouch dash stays unbufferable); Phase 6 extends `resume` for FC / WS.

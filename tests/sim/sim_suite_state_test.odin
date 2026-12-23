@@ -221,8 +221,8 @@ test_state_game_state_stays_pod :: proc(t: ^testing.T) {
 	msg = no_indirection(type_info_of(Fighter), "Fighter")
 	testing.expectf(t, msg == "", "%s", msg)
 	// the handler table is NOT part of the state
-	testing.expect_value(t, size_of(Game_State), 336)
-	testing.expect_value(t, size_of(Fighter), 164)
+	testing.expect_value(t, size_of(Game_State), 392)
+	testing.expect_value(t, size_of(Fighter), 192)
 	testing.expect(t, no_indirection(type_info_of(State_Handlers), "State_Handlers") != "", "table rows hold procs")
 }
 

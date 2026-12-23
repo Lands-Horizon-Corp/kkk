@@ -62,6 +62,9 @@ Spec :: struct {
 	phase:                  f32,
 	gait:                   bool,
 	knee_out:               f32, // extra outward knee pole (0 = the walking default): a wide squat points the knees over the toes, not at the camera
+	elbow_out:              f32, // extra outward elbow pole (0 = the default, pointing down and back): arms that hang straight down (a tucked ball) must not flip
+	pole_pitch:             f32, // 0..1: share of the tilt that the followed poles turn by (a log roll turns them about the forward axis only)
+	pole_follow:            f32, // 0..1: the elbow / knee poles turn with the body (tilt, roll) instead of staying in the upright frame (rolls: the knees must not flip as the body goes over)
 	leg_fix:                f32, // 0..1: stabilise the knee pole when the leg points nearly along it (crouch dash lunge); blended like any field
 }
 
@@ -92,6 +95,9 @@ lerp_spec :: proc "contextless" (a, b: Spec, t_in: f32) -> Spec {
 	s.tilt = lerp(a.tilt, b.tilt, t)
 	s.roll = lerp(a.roll, b.roll, t)
 	s.leg_fix = lerp(a.leg_fix, b.leg_fix, t)
+	s.pole_follow = lerp(a.pole_follow, b.pole_follow, t)
+	s.pole_pitch = lerp(a.pole_pitch, b.pole_pitch, t)
+	s.elbow_out = lerp(a.elbow_out, b.elbow_out, t)
 	s.knee_out = lerp(a.knee_out, b.knee_out, t)
 	for side in Side {
 		s.foot[side] = lerp(a.foot[side], b.foot[side], t)
@@ -190,8 +196,13 @@ solve :: proc "contextless" (s: ^Spec, fr: Frame) -> (p: Pose) {
 		sg: f32 = side == .L ? 1 : -1
 		sh := chest + shoulder_axis * sg
 		hp := s.pelvis + rot_roll(V3{0, HIP_HALF * sg, 0}, s.roll)
-		el, hd := ik2(sh, s.hand[side], V3{-0.3, 0.6 * sg, -1}, UPPER_ARM, FOREARM)
-		kn, ft := ik2(hp, s.foot[side], V3{0.8, (0.1 + s.knee_out) * sg, 0.4}, THIGH, SHIN, s.leg_fix)
+		ep, kp := V3{-0.3, (0.6 + 1.4 * s.elbow_out) * sg, -1 + 0.98 * s.elbow_out}, V3{0.8, (0.1 + s.knee_out) * sg, 0.4}
+		if s.pole_follow > 0 {
+			ep = lerp(ep, body_rot(ep, s.tilt * s.pole_pitch, s.roll), s.pole_follow)
+			kp = lerp(kp, body_rot(kp, s.tilt * s.pole_pitch, s.roll), s.pole_follow)
+		}
+		el, hd := ik2(sh, s.hand[side], ep, UPPER_ARM, FOREARM)
+		kn, ft := ik2(hp, s.foot[side], kp, THIGH, SHIN, s.leg_fix)
 		p.shoulder[side] = to_world(fr, sh)
 		p.elbow[side] = to_world(fr, el)
 		p.hand[side] = to_world(fr, hd)

@@ -16,6 +16,7 @@ USAGE :: `shots - headless screenshots of the rig (software rasterizer, no windo
         [--frames 0,5,10 | --every N --count M [--start S]]
         [--view side|top|front|three] [--cam mid|follow|fixed] [--scale N] [--cols N]
         [--volumes] [--raw] [--dist METRES] [--out build/shots/name.png]
+        [--from-recording FILE.kkkrec] [--name NAME]   (same as the positional file; --start F --every 1 --count N = a window of a recording, ADR 0030)
   shots --list
 
   SCRIPT lines are separated by ';': "<frame> [P1|P2] <notation>", e.g. --p1 "0 f;2 n;4 f;7 n". A .kkkrec file drives both pads.
@@ -42,7 +43,7 @@ parse_ints :: proc(s: string) -> [dynamic]int {
 
 main :: proc() {
 	args := os.args[1:]
-	file, preset_name, p1_s, p2_s, out_path, frames_s: string
+	file, preset_name, p1_s, p2_s, out_path, frames_s, name_s: string
 	view_s, cam_s := "side", "mid"
 	every, count, start, scale, cols := 0, 0, 0, 1, 0
 	dist: f32 = -1
@@ -71,6 +72,10 @@ main :: proc() {
 			return
 		case "--preset":
 			preset_name = next(args, &i, a)
+		case "--from-recording":
+			file = next(args, &i, a)
+		case "--name":
+			name_s = next(args, &i, a)
 		case "--p1":
 			p1_s = next(args, &i, a)
 		case "--p2":
@@ -146,6 +151,7 @@ main :: proc() {
 		if j := strings.last_index_byte(base, '/'); j >= 0 {base = base[j + 1:]}
 		if j := strings.last_index_byte(base, '.'); j > 0 {base = base[:j]}
 		name = base
+		if name_s != "" {name = name_s}
 	} else {
 		ok1, ok2: bool
 		length := u32(last + 1)

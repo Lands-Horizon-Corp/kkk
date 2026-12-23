@@ -482,6 +482,7 @@ tech_roll_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 @(private)
 quick_back_roll_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	if f.state_frame < QUICK_BACK_ROLL_FRAMES {return}
+	if buffered_move_start(f, c, false) {return} // ADR 0031: buffered movement fires on the step the roll ends (an attack press still wins)
 	if c.dirs.down && c.dirs.back {
 		enter_state(f, .Crouch_Block) // its control pass runs this step (a buffered attack starts)
 	} else {

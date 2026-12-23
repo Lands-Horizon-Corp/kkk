@@ -286,8 +286,9 @@ test_df_attacks_blend_into_a_half_squat_and_keep_the_support_foot_and_knees_up :
 			if mv.kick && i > a0 {
 				a := local_joint(&recs[i - 1], recs[i - 1].pose.foot[mv.sup])
 				b := local_joint(r, p.foot[mv.sup])
-				// the stance shuffles in over the first ticks (the half squat widens the feet: 0.043 m per tick measured), then is fixed
-				lim := r.sf <= 5 ? f32(0.06) : 0.01
+				// the stance shuffles in over the first ticks (the half squat widens the feet: 0.043 m per tick measured), then is fixed; the render
+				// holds the previous pose for the 3 provisional ticks of a single (ADR 0032), so the shuffle starts 3 ticks later
+				lim := r.sf <= 8 ? f32(0.06) : 0.01
 				testing.expectf(t, linalg.length(a - b) < lim, "%s: support foot moved %v m in one tick (limit %v)", ctx, linalg.length(a - b), lim)
 			}
 		}

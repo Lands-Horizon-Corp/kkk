@@ -611,6 +611,7 @@ build_spec :: proc "contextless" (f: ^sim.Fighter, who: int, travel: f32 = -1) -
 		s = block_stun_spec(f, sf)
 	case .Air_Hit:
 		s = air_hit_spec(f, sf)
+		s.planted = {} // launched: the feet are in the air (the lerp from the lying pose left them flagged planted, ADR 0030)
 	case .Kd_Bounce:
 		s = kd_bounce_spec(f, sf)
 	case .FUFA, .FDFT, .FUFT, .FDFA:
@@ -621,23 +622,23 @@ build_spec :: proc "contextless" (f: ^sim.Fighter, who: int, travel: f32 = -1) -
 	case .Wake_Crouch:
 		s = wake_crouch_spec(f, sf)
 	case .Roll_F:
-		s = reach_ok(roll_spec(f, sf, sim.ROLL_FRAMES, 1, 0, false))
+		s = floor_ok(reach_ok(roll_spec(f, sf, sim.ROLL_FRAMES, 1, 0, false)))
 	case .Roll_B:
-		s = reach_ok(roll_spec(f, sf, sim.ROLL_FRAMES, -1, 0, false))
+		s = floor_ok(reach_ok(roll_spec(f, sf, sim.ROLL_FRAMES, -1, 0, false)))
 	case .Roll_FL, .Roll_FR: // somersault with a lean toward the side it travels
-		s = reach_ok(roll_spec(f, sf, sim.ROLL_FRAMES, 1, side_roll_sign(f, who) * 0.5, false))
+		s = floor_ok(reach_ok(roll_spec(f, sf, sim.ROLL_FRAMES, 1, side_roll_sign(f, who) * 0.5, false)))
 	case .Side_Roll_L:
-		s = reach_ok(roll_spec(f, sf, sim.SIDE_ROLL_FRAMES, 0, side_roll_sign(f, who), false))
+		s = floor_ok(reach_ok(roll_spec(f, sf, sim.SIDE_ROLL_FRAMES, 0, side_roll_sign(f, who), false)))
 	case .Side_Roll_R:
-		s = reach_ok(roll_spec(f, sf, sim.SIDE_ROLL_FRAMES, 0, side_roll_sign(f, who), false))
+		s = floor_ok(reach_ok(roll_spec(f, sf, sim.SIDE_ROLL_FRAMES, 0, side_roll_sign(f, who), false)))
 	case .Wake_Backdash:
 		s = reach_ok(wake_backdash_spec(f, sf))
 	case .Tech_Roll_L:
-		s = reach_ok(roll_spec(f, sf, sim.TECH_ROLL_FRAMES, 0, side_roll_sign(f, who), true))
+		s = floor_ok(reach_ok(roll_spec(f, sf, sim.TECH_ROLL_FRAMES, 0, side_roll_sign(f, who), true)))
 	case .Tech_Roll_R:
-		s = reach_ok(roll_spec(f, sf, sim.TECH_ROLL_FRAMES, 0, side_roll_sign(f, who), true))
+		s = floor_ok(reach_ok(roll_spec(f, sf, sim.TECH_ROLL_FRAMES, 0, side_roll_sign(f, who), true)))
 	case .Quick_Back_Roll:
-		s = reach_ok(quick_back_roll_spec(f, sf))
+		s = floor_ok(reach_ok(quick_back_roll_spec(f, sf)))
 	case .Wake_Low_Kick, .Wake_Mid_Kick, .Toe_Kick, .Spring_Kick:
 		s = wake_attack_spec(f, sf)
 	case .Crouch_Walk:

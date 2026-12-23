@@ -83,7 +83,7 @@
 
 ### Phase 5: core attack verification gate
 
-- **Input-spacing rule to document in the gate tests (Phase 4 decision):** two presses 1 or 2 frames apart form a chord (`CHORD_WINDOW_FRAMES` = 2); string links meant as two presses need at least 3 frames between them. The 1-2 tick Attack flash of a single before a reserved chord partner arrives is accepted (delaying singles would break the i10 baseline and the goldens); revisit only if it distracts in play.
+- **Input-spacing rule to document in the gate tests (Phase 4 decision):** two presses 1 or 2 frames apart form a chord (`CHORD_WINDOW_FRAMES` = 2); string links meant as two presses need at least 3 frames between them. The 1-2 tick Attack flash of a single before a reserved chord partner arrives stays (delaying singles would break the i10 baseline), but the sim cancel is now clean (ADR 0031: exact prior state, no whiff, no dead frame).
 
 - **Cross-phase gate row (ADR 0026, 2026-12-23): done for Phases 1 to 3.** The combination fuzz now has all 60 families (movement, hands, legs, the 15 strings); category `xphase` proves every command from every movement state, 60 seeds of random mixed chains, determinism / mirror / rollback, the hit-level matrix of every row, the frame-advantage table and hand > string > kick crossings; 7 `seq_xphase_*` sheets. The open item "crouched-looking moves without crush data" is closed by ADR 0027 (lows crush for the frames their squat shows, the other down moves are shallow and stay hittable); Phase 6 still owns real crouch-stance hurtboxes and the stance memory the sim lacks.
 
@@ -257,3 +257,8 @@ The paste also linked a Tekken 8 frame data beginner video as a reference; it wa
 - **Version:** the user said "Tekken 7 moveset" but this page is Tekken 8 Jin and says so; it gives no patch number, so provenance is `unverified` ([_meta](../assets/moves/reference/jin_tk8.json) records source and fetch date).
 - **Not copied:** the 44 combo routes and the button images; five rows that repeated an attacks row on the page.
 - **How to use it:** when a phase builds a move, flip its `implemented` / `tested` flags and compare our frame data to the row with `make framedata`.
+
+### Phase 6 notes after ADR 0031 (2026-12-23)
+
+- Movement buffering moved earlier: `MOVE_BUFFER_FRAMES` 8 fires `f,f` / `b,b` / `d,d` / `u,u` / `u` out of attack recovery, stuns and wake moves; the crouch dash is still unbufferable. The 48-tick ring is still Phase 6.
+- Stance memory moved earlier in minimal form: `Fighter.resume.from` gives held-crouch starts the crouch cylinder for 5 frames. Phase 6 FC / WS hurtboxes should extend this field, not add a second one.

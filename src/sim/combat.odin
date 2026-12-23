@@ -509,7 +509,7 @@ attack_volume :: proc "contextless" (f: ^Fighter) -> (c: Vec2, r, y0, y1: Fixed,
 
 @(private)
 is_crouched :: proc "contextless" (f: ^Fighter) -> bool {
-	return f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Bt_Crouch || f.state == .Wake_Crouch || (f.state == .Block_Stun && f.block_stance == 1) || is_forced_crouch(f) || in_high_crush(f)
+	return f.state == .Crouch || f.state == .Crouch_Block || f.state == .Crouch_Walk || f.state == .Crouch_Dash || f.state == .Bt_Crouch || f.state == .Wake_Crouch || (f.state == .Block_Stun && f.block_stance == 1) || is_forced_crouch(f) || in_high_crush(f) || in_crouch_start(f)
 }
 
 // Fighters that are rolling or still low to the ground use the 0.3 m grounded hurt volume: High and Mid pass
@@ -696,5 +696,15 @@ sanitize_combat :: proc "contextless" (f: ^Fighter) {
 	f.out_kind = clamp(f.out_kind, 0, i32(Hit_Kind.Whiff))
 	f.out_level = clamp(f.out_level, 0, i32(Hit_Level.Absolute))
 	f.out_frame = clamp(f.out_frame, 0, f.hist_n)
+	if f.state == .Attack { // ADR 0031: the start state of the move; anything unusable falls back to Neutral
+		r := &f.resume
+		if !valid_state(r.from) || r.from == .Attack {r.from = .Neutral}
+		r.frame = clamp(r.frame, 0, STATE_FRAME_CAP)
+		r.hold_age = clamp(r.hold_age, 0, 32)
+		r.mark = clamp(r.mark, 0, f.hist_n)
+		r.face = {clamp(r.face.x, -FIXED_ONE, FIXED_ONE), clamp(r.face.z, -FIXED_ONE, FIXED_ONE)}
+	} else {
+		f.resume = {}
+	}
 	sanitize_knockdown(f)
 }

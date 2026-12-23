@@ -275,7 +275,8 @@ test_move_stride_matches_speed_and_foot_direction_follows_the_motion :: proc(t: 
 // "No teleport" bound for every tick of every scripted sequence (joints in the fighter's own frame). Before ADR 0020 the worst
 // ticks were: crouch entry head 0.819 m / pelvis 0.484 / lean 0.62 rad, walk stop foot 0.345, run stop hand 0.430 and lean 0.28,
 // dash stop pelvis 0.162, jump takeoff hand 0.580 / pelvis 0.268, landing pelvis 0.187, run -> guard hand 0.480.
-// Excluded on purpose: the strike motion inside an Attack, and the entry into Hit_Stun (the impact is the animation).
+// Excluded on purpose: the strike motion inside an Attack. The first ticks of a Hit_Stun (the impact is the animation, eased over 2 ticks,
+// ADR 0032) have their own limits: joint 0.50 / pelvis 0.25 / lean 0.45.
 CONT_JOINT :: 0.30
 CONT_PELVIS :: 0.15
 CONT_LEAN :: 0.30
@@ -289,12 +290,12 @@ test_move_pose_is_continuous_across_every_state_change :: proc(t: ^testing.T) {
 		for i in 1 ..< len(recs) {
 			a, b := &recs[i - 1], &recs[i]
 			if b.st == .Attack && a.st == .Attack && b.sf >= 1 {continue}
-			if b.st == .Hit_Stun && a.st != .Hit_Stun {continue}
+			hit := b.st == .Hit_Stun && b.sf <= 2
 			d := max_step(recs[:], i, i + 1)
 			ctx := fmt.tprintf("%s tick %d %v@%d -> %v@%d", sc.name, i, a.st, a.sf, b.st, b.sf)
-			testing.expectf(t, d.joint_d <= CONT_JOINT, "%s: joint %s moved %v m", ctx, names[d.joint], d.joint_d)
-			testing.expectf(t, d.pelvis_d <= CONT_PELVIS, "%s: pelvis moved %v m", ctx, d.pelvis_d)
-			testing.expectf(t, d.lean_d <= CONT_LEAN, "%s: torso lean changed %v rad", ctx, d.lean_d)
+			testing.expectf(t, d.joint_d <= (hit ? 0.50 : CONT_JOINT), "%s: joint %s moved %v m", ctx, names[d.joint], d.joint_d)
+			testing.expectf(t, d.pelvis_d <= (hit ? 0.25 : CONT_PELVIS), "%s: pelvis moved %v m", ctx, d.pelvis_d)
+			testing.expectf(t, d.lean_d <= (hit ? 0.45 : CONT_LEAN), "%s: torso lean changed %v rad", ctx, d.lean_d)
 		}
 	}
 }

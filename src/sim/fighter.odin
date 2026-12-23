@@ -45,6 +45,8 @@ STATE_FRAME_CAP :: 100000 // state_frame saturates here
 RE_JUMP_FRAMES :: 3 // grounded Pre_Jump after landing while Up is still held (no pending, no sidestep cancel)
 GUARD_FRAMES :: 8 // standing guard stance reached by a cancel; blocks High/Mid
 CANCEL_BUFFER_FRAMES :: 6 // a cancel input pressed up to this many frames BEFORE it becomes eligible still fires
+MOVE_BUFFER_FRAMES :: 8 // ADR 0031: a movement press (f,f b,b u,u d,d, a single u) made up to this many frames before a recovery ends fires on the step the fighter is free (attack buffer 4 and cancel buffer 6 stay locked; an attack press wins over it)
+CROUCH_START_HURT_FRAMES :: 5 // ADR 0031: a move started from a held crouch keeps the crouch hurt cylinder for its first frames (state_frame 0 .. this-1), the ticks the pose needs to rise out of the squat
 HIST_LEN :: 16 // input ring buffer depth (frames)
 JUMP_Y_CAP :: FIXED_ONE * 2 // sanitize bound for y in Jump (real apex ~0.54 m)
 STATE_FRAME_FLOOR :: -64 // sanitize lower bound (tests inject slightly negative frames to land on a chosen frame)
@@ -111,6 +113,10 @@ SMOOTH_ROWS :: #config(SMOOTH_ROWS, true) // the buffered recovery rows at the e
 SMOOTH_REJUMP :: #config(SMOOTH_REJUMP, true) // held Up cancels Landing from LANDING_REJUMP_FROM
 SMOOTH_RUN :: #config(SMOOTH_RUN, true) // a Run that ends on a released key runs the Neutral ground rules the same step
 SMOOTH_RECOVER :: #config(SMOOTH_RECOVER, true) // one end-of-recovery helper for every timed state (no f shortcut, d = Crouch everywhere)
+// Ablation switches of ADR 0031 (differential proofs): `-define:CTRL_X=false` restores the pre-ADR-0031 behaviour of that change.
+CTRL_BUFFER :: #config(CTRL_BUFFER, true) // buffered movement out of attack / stun / wake recoveries (move_buffer.odin)
+CTRL_CROUCH_START :: #config(CTRL_CROUCH_START, true) // crouch hurt cylinder for the first frames of a move started from a held crouch
+CTRL_CLEAN_CANCEL :: #config(CTRL_CLEAN_CANCEL, true) // a reserved partner takes the started single back without a trace
 KD_STAY_AFTER_ROLL :: 1 // kd_stay value of a Wake_Stand that follows a roll (the rig rises from a crouch, not from lying)
 
 #assert(PREJUMP_FRAMES > 0)
@@ -211,6 +217,20 @@ Fighter :: struct {
 	// ---- knockdown (states_knockdown.odin) ----
 	kd_orient:   i32, // inside the knockdown / wakeup chain: the grounded Fighter_State it started from (0 elsewhere); Air_Hit / Kd_Bounce may carry KD_NO_TECH
 	kd_stay:     i32, // inside the chain: (Roll_* / Side_Roll_*: which roll of a double tap this is, 1 .. ROLL_CHAIN_MAX); frames the grounded state lasts (GROUNDED_MAX_FRAMES, or KD_STAY_DEBUG_FRAMES from force_knockdown); KD_STAY_AFTER_ROLL on a post-roll Wake_Stand; 0 elsewhere
+	btn_mark:    i32, // ADR 0031: hist_n when a cancelled single (reserved chord) spent the attack-button presses; direction presses are not affected (cancel_mark)
+	resume:      Resume, // Attack only (ADR 0031): the free state the move was started from (clean cancel of a reserved chord, held-crouch hurt cylinder); zero outside Attack
+}
+
+// What a just-started single attack needs to be taken back without a trace (ADR 0031): the free state the fighter was in when the press
+// started the move, how long it had been there, the crouch-posture counter, the cancel watermark (so the buffered inputs the press spent
+// are live again) and the facing the attack start snapped. Meaningful only in Attack (zero elsewhere, cleared by the Attack exit hook);
+// a string link or a chord does not carry it (they are never cancelled). `state` also answers "was this move started from a held crouch".
+Resume :: struct {
+	from:     Fighter_State,
+	frame:    i32,
+	hold_age: i32,
+	mark:     i32,
+	face:     Vec2,
 }
 
 Game_State :: struct {
@@ -219,5 +239,5 @@ Game_State :: struct {
 	fighters: [2]Fighter,
 }
 
-#assert(size_of(Fighter) == 164)
-#assert(size_of(Game_State) == 336)
+#assert(size_of(Fighter) == 192)
+#assert(size_of(Game_State) == 392)

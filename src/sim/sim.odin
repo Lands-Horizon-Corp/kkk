@@ -64,7 +64,7 @@ STEP_STAGES :: [?]string{"read_input", "cancel_table", "interrupt_table", "state
 //   7   state.control     (input decisions of the state update left behind; ground rule list)
 //   8   bt_gate           (idle states <-> back-turned states, hysteresis; runs after a cancel too)
 @(private)
-update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: Fixed, toward: Vec2) {
+update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: Fixed, toward: Vec2) -> (owed: i32) {
 	c := read_step_input(f, idx, inp, dist)
 	c.toward = toward
 	if !try_cancel(f, idx, c.taps) {
@@ -73,6 +73,7 @@ update_fighter :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: F
 		run_control(f, &c)
 	}
 	bt_gate(f, &c)
+	return c.owed
 }
 
 // Hostile / corrupted state (bad snapshot, bad packet, memory damage) is clamped back into the documented
@@ -102,6 +103,7 @@ sanitize :: proc "contextless" (f: ^Fighter) {
 	}
 	f.cancel_mark = clamp(f.cancel_mark, 0, f.hist_n)
 	f.cancel_n = clamp(f.cancel_n, 0, f.hist_n)
+	f.btn_mark = clamp(f.btn_mark, 0, f.hist_n)
 	f.last_cancel = clamp(f.last_cancel, 0, len(CANCEL_TABLE))
 	sanitize_combat(f)
 	f.prev_input &= ALL_BUTTONS_MASK
@@ -142,11 +144,14 @@ step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 	for i in 0 ..< 2 {
 		f := &s.fighters[i]
 		toward := i == 0 ? dir : vec2_neg(dir)
-		update_fighter(f, i, inputs[i], dist, toward)
+		owed := update_fighter(f, i, inputs[i], dist, toward)
 		if starts_attack(f) { // the one realign of an attack: aim at the opponent as the move starts (ADR 0011)
 			f.face = toward
 		}
 		d, orbit := run_motion(f, tangent, toward)
+		if owed > 0 { // a cancelled single stood still for `owed` ticks: pay the restored state's motion back (ADR 0031)
+			d = vec2_scale(d, FIXED_ONE * Fixed(1 + owed))
+		}
 		d = vec2_add(d, pushback_step(f, i, dir))
 		p := vec2_add(old[i], d)
 		if orbit {

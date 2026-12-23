@@ -6,7 +6,7 @@ ARGS ?=
 .DEFAULT_GOAL := help
 FUZZ_ITERS ?= 2000000
 CAT ?= happy
-.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata transitions shots lint lint-fix
+.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata transitions shots realloop smooth lint lint-fix
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
@@ -17,12 +17,13 @@ setup: ## install/build pinned third-party deps (once per machine)
 version: ## show pinned vs installed Odin
 	@echo "pinned:    $$(cat .odin-version)"; echo "installed: $$(odin version)"
 
-check: ## type-check + vet src/sim, src/pace, src/anim, src/replay, src/shots, tests/* (incl. tests/combo), tools/framedata, tools/transitions, tools/shots and src
+check: ## type-check + vet src/sim, src/pace, src/anim, src/replay, src/shots, tests/* (incl. tests/combo), tools/framedata, tools/transitions, tools/shots, tools/replayhash and src
 	$(PY) scripts/build.py check src/sim -no-entry-point
 	$(PY) scripts/build.py check src/pace -no-entry-point
 	$(PY) scripts/build.py check src/anim -no-entry-point
 	$(PY) scripts/build.py check src/replay -no-entry-point
 	$(PY) scripts/build.py check src/shots -no-entry-point
+	$(PY) scripts/build.py check src/smooth -no-entry-point
 	$(PY) scripts/build.py check tests/sim -no-entry-point
 	$(PY) scripts/build.py check tests/pace -no-entry-point
 	$(PY) scripts/build.py check tests/anim -no-entry-point
@@ -32,6 +33,8 @@ check: ## type-check + vet src/sim, src/pace, src/anim, src/replay, src/shots, t
 	$(PY) scripts/build.py check tools/framedata
 	$(PY) scripts/build.py check tools/transitions
 	$(PY) scripts/build.py check tools/shots
+	$(PY) scripts/build.py check tools/replayhash
+	$(PY) scripts/build.py check tools/smooth
 	@if ls src/*.odin >/dev/null 2>&1; then $(PY) scripts/build.py check src; fi
 
 test: ## run the tests in tests/{sim,pace,anim,replay,shots}
@@ -44,14 +47,21 @@ test: ## run the tests in tests/{sim,pace,anim,replay,shots}
 fuzz: ## heavy sim fuzz (FUZZ_ITERS=2000000; categories chaos/poison/sync/integ scale with it)
 	$(PY) scripts/build.py test tests/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
 
-test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch|bt|land|rise|wall|cdchain|ease|trans|p0|socd|p1|trans2|p2|p3|p4|xphase
+test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch|bt|land|rise|wall|cdchain|ease|trans|p0|socd|p1|trans2|p2|p3|p4|xphase|ctrl
 	$(PY) scripts/test_cat.py $(CAT)
 
 build: ## build the game into bin/
 	$(PY) scripts/build.py build src
 
-run: ## build and run the game (ARGS="-frames=120" auto-quits after N frames)
+run: ## build and run the game (ARGS="-frames=120" quits after N frames; -seconds=N watchdog; -play=<rec> replays and prints FINAL hash)
 	$(PY) scripts/build.py run src $(if $(ARGS),-- $(ARGS),)
+
+realloop: ## real game vs headless sim: play assets/recordings/*.kkkrec in the real loop (-play=), hashes must match (needs a visible window)
+	$(PY) scripts/realloop_check.py $(ARGS)
+
+smooth: ## frame by frame smoothness audit of assets/recordings/*.kkkrec (sim + anim, ADR 0030) -> build/smooth/REPORT.txt (ARGS="--dump" per tick TSVs, "--trace F0 F1 file" foot positions); exit 1 on a hard exceedance
+	$(PY) scripts/build.py build tools/smooth
+	./bin/smooth $(ARGS)
 
 smoke: ## verify the whole third-party stack links and runs
 	$(PY) scripts/build.py run tools/smoke
