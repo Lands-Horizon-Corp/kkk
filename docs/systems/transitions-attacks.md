@@ -566,6 +566,276 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | b,b | - | Walk_B | Walk_B | - |
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
+### 33 1,3 Left (Low) (35 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 34 1,d+3 Left (Low) (38 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 35 1,3,4 Right (Low) (38 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 36 1,3,2 Right (High) (30 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 37 1,3,2,1 Left (Mid) (30 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 38 1,3,2,1,4 Right (Mid) (38 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 39 1,2,3 Axe kick (Mid) (27 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 40 1,2,4 Hook kick (High) (29 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 41 2,4 Switchblade (High) (36 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 42 2,1,4 Roundhouse (Mid) (35 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 43 d/f+1,4 Roundhouse (High) (33 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 44 d/b+2,3 Cascade kick (Mid) (34 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 45 d/b+2,2,3 Kick (Mid) (35 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 46 3,1 Follow-up punch (High) (24 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 47 3,1,4 Kishin Rekko (Low) (38 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Neutral | - |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Walk_F | - |
+| u/b | - | Walk_B | Walk_B | - |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Neutral | - |
+| d,d | - | Crouch | Neutral | - |
+| f,f | - | Walk_F | Walk_F | - |
+| b,b | - | Walk_B | Walk_B | - |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
 ## Stun-out: Hit_Stun and Block_Stun
 
 ### Hit_Stun (jab, 1.0 m recipe) (26 f)
@@ -618,6 +888,26 @@ The first move is started on step 0; the follow-up button is tapped on step N (s
 | 20..22 | nothing (never starts) | -1..-1 |
 | 23..35 | fresh move row 2 after the move ends | 27..35 |
 
+### 1 Jab then 33 1,3 Left (Low) (window Tekken frames 12..22, parent 27 f)
+
+| Press steps (button B3 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..6 | nothing (never starts) | -1..-1 |
+| 7..10 | link, buffered to the window | 11..11 |
+| 11..21 | link on the press step | 11..21 |
+| 22..22 | nothing (never starts) | -1..-1 |
+| 23..35 | fresh move row 3 after the move ends | 27..35 |
+
+### 1 Jab then 34 1,d+3 Left (Low) (window Tekken frames 12..22, parent 27 f)
+
+| Press steps (button B3 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..6 | nothing (never starts) | -1..-1 |
+| 7..10 | link, buffered to the window | 11..11 |
+| 11..21 | link on the press step | 11..21 |
+| 22..22 | nothing (never starts) | -1..-1 |
+| 23..35 | fresh move row 23 after the move ends | 27..35 |
+
 ### 2 Right jab then 17 2,1 Left (Mid) (window Tekken frames 12..22, parent 29 f)
 
 | Press steps (button B1 tapped 2 f) | Result | Move starts at step |
@@ -627,6 +917,36 @@ The first move is started on step 0; the follow-up button is tapped on step N (s
 | 11..21 | link on the press step | 11..21 |
 | 22..24 | nothing (never starts) | -1..-1 |
 | 25..37 | fresh move row 1 after the move ends | 29..37 |
+
+### 2 Right jab then 41 2,4 Switchblade (High) (window Tekken frames 12..22, parent 29 f)
+
+| Press steps (button B4 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..6 | nothing (never starts) | -1..-1 |
+| 7..10 | link, buffered to the window | 11..11 |
+| 11..21 | link on the press step | 11..21 |
+| 22..24 | nothing (never starts) | -1..-1 |
+| 25..37 | fresh move row 4 after the move ends | 29..37 |
+
+### 3 Left high kick then 46 3,1 Follow-up punch (High) (window Tekken frames 16..28, parent 37 f)
+
+| Press steps (button B1 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..10 | nothing (never starts) | -1..-1 |
+| 11..14 | link, buffered to the window | 15..15 |
+| 15..27 | link on the press step | 15..27 |
+| 28..32 | nothing (never starts) | -1..-1 |
+| 33..45 | fresh move row 1 after the move ends | 37..45 |
+
+### 9 d/f+1 Mid left punch then 43 d/f+1,4 Roundhouse (High) (window Tekken frames 15..26, parent 31 f)
+
+| Press steps (button B4 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..9 | nothing (never starts) | -1..-1 |
+| 10..13 | link, buffered to the window | 14..14 |
+| 14..25 | link on the press step | 14..25 |
+| 26..26 | nothing (never starts) | -1..-1 |
+| 27..39 | fresh move row 4 after the move ends | 31..39 |
 
 ### 12 b+2 Backsway right punch then 19 b+2,1 Left (Mid) (window Tekken frames 17..29, parent 37 f)
 
@@ -647,6 +967,56 @@ The first move is started on step 0; the follow-up button is tapped on step N (s
 | 17..27 | link on the press step | 17..27 |
 | 28..33 | nothing (never starts) | -1..-1 |
 | 34..46 | fresh move row 2 after the move ends | 38..46 |
+
+### 15 d/b+2 Ducking mid punch then 44 d/b+2,3 Cascade kick (Mid) (window Tekken frames 18..26, parent 38 f)
+
+| Press steps (button B3 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..12 | nothing (never starts) | -1..-1 |
+| 13..16 | link, buffered to the window | 17..17 |
+| 17..25 | link on the press step | 17..25 |
+| 26..33 | nothing (never starts) | -1..-1 |
+| 34..46 | fresh move row 3 after the move ends | 38..46 |
+
+### 16 1,2 Right (High) then 39 1,2,3 Axe kick (Mid) (window Tekken frames 8..18, parent 23 f)
+
+| Press steps (button B3 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..2 | nothing (never starts) | -1..-1 |
+| 3..6 | link, buffered to the window | 7..7 |
+| 7..17 | link on the press step | 7..17 |
+| 18..18 | nothing (never starts) | -1..-1 |
+| 19..31 | fresh move row 3 after the move ends | 23..31 |
+
+### 16 1,2 Right (High) then 40 1,2,4 Hook kick (High) (window Tekken frames 8..18, parent 23 f)
+
+| Press steps (button B4 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..2 | nothing (never starts) | -1..-1 |
+| 3..6 | link, buffered to the window | 7..7 |
+| 7..17 | link on the press step | 7..17 |
+| 18..18 | nothing (never starts) | -1..-1 |
+| 19..31 | fresh move row 4 after the move ends | 23..31 |
+
+### 17 2,1 Left (Mid) then 42 2,1,4 Roundhouse (Mid) (window Tekken frames 8..20, parent 25 f)
+
+| Press steps (button B4 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..2 | nothing (never starts) | -1..-1 |
+| 3..6 | link, buffered to the window | 7..7 |
+| 7..19 | link on the press step | 7..19 |
+| 20..20 | nothing (never starts) | -1..-1 |
+| 21..33 | fresh move row 4 after the move ends | 25..33 |
+
+### 18 d/b+2,2 Right (High) then 45 d/b+2,2,3 Kick (Mid) (window Tekken frames 10..18, parent 33 f)
+
+| Press steps (button B3 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..4 | nothing (never starts) | -1..-1 |
+| 5..8 | link, buffered to the window | 9..9 |
+| 9..17 | link on the press step | 9..17 |
+| 18..28 | nothing (never starts) | -1..-1 |
+| 29..41 | fresh move row 3 after the move ends | 33..41 |
 
 ### 21 f+3 Left sidekick then 32 f+3~3 Stinger (High) (window Tekken frames 16..19, parent 44 f)
 
@@ -677,6 +1047,56 @@ The first move is started on step 0; the follow-up button is tapped on step N (s
 | 14..25 | link on the press step | 14..25 |
 | 26..31 | nothing (never starts) | -1..-1 |
 | 32..44 | fresh move row 3 after the move ends | 36..44 |
+
+### 33 1,3 Left (Low) then 35 1,3,4 Right (Low) (window Tekken frames 11..24, parent 35 f)
+
+| Press steps (button B4 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..5 | nothing (never starts) | -1..-1 |
+| 6..9 | link, buffered to the window | 10..10 |
+| 10..23 | link on the press step | 10..23 |
+| 24..30 | nothing (never starts) | -1..-1 |
+| 31..43 | fresh move row 4 after the move ends | 35..43 |
+
+### 33 1,3 Left (Low) then 36 1,3,2 Right (High) (window Tekken frames 11..24, parent 35 f)
+
+| Press steps (button B2 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..5 | nothing (never starts) | -1..-1 |
+| 6..9 | link, buffered to the window | 10..10 |
+| 10..23 | link on the press step | 10..23 |
+| 24..30 | nothing (never starts) | -1..-1 |
+| 31..43 | fresh move row 2 after the move ends | 35..43 |
+
+### 36 1,3,2 Right (High) then 37 1,3,2,1 Left (Mid) (window Tekken frames 10..22, parent 30 f)
+
+| Press steps (button B1 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..4 | nothing (never starts) | -1..-1 |
+| 5..8 | link, buffered to the window | 9..9 |
+| 9..21 | link on the press step | 9..21 |
+| 22..25 | nothing (never starts) | -1..-1 |
+| 26..38 | fresh move row 1 after the move ends | 30..38 |
+
+### 37 1,3,2,1 Left (Mid) then 38 1,3,2,1,4 Right (Mid) (window Tekken frames 9..22, parent 30 f)
+
+| Press steps (button B4 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..3 | nothing (never starts) | -1..-1 |
+| 4..7 | link, buffered to the window | 8..8 |
+| 8..21 | link on the press step | 8..21 |
+| 22..25 | nothing (never starts) | -1..-1 |
+| 26..38 | fresh move row 4 after the move ends | 30..38 |
+
+### 46 3,1 Follow-up punch (High) then 47 3,1,4 Kishin Rekko (Low) (window Tekken frames 10..18, parent 24 f)
+
+| Press steps (button B4 tapped 2 f) | Result | Move starts at step |
+| --- | --- | --- |
+| 1..4 | nothing (never starts) | -1..-1 |
+| 5..8 | link, buffered to the window | 9..9 |
+| 9..17 | link on the press step | 9..17 |
+| 18..19 | nothing (never starts) | -1..-1 |
+| 20..32 | fresh move row 4 after the move ends | 24..32 |
 
 ## Attack findings (flags)
 

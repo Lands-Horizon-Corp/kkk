@@ -61,6 +61,7 @@ Spec :: struct {
 	striking:               [Limb]bool,
 	phase:                  f32,
 	gait:                   bool,
+	knee_out:               f32, // extra outward knee pole (0 = the walking default): a wide squat points the knees over the toes, not at the camera
 	leg_fix:                f32, // 0..1: stabilise the knee pole when the leg points nearly along it (crouch dash lunge); blended like any field
 }
 
@@ -91,6 +92,7 @@ lerp_spec :: proc "contextless" (a, b: Spec, t_in: f32) -> Spec {
 	s.tilt = lerp(a.tilt, b.tilt, t)
 	s.roll = lerp(a.roll, b.roll, t)
 	s.leg_fix = lerp(a.leg_fix, b.leg_fix, t)
+	s.knee_out = lerp(a.knee_out, b.knee_out, t)
 	for side in Side {
 		s.foot[side] = lerp(a.foot[side], b.foot[side], t)
 		s.hand[side] = lerp(a.hand[side], b.hand[side], t)
@@ -189,7 +191,7 @@ solve :: proc "contextless" (s: ^Spec, fr: Frame) -> (p: Pose) {
 		sh := chest + shoulder_axis * sg
 		hp := s.pelvis + rot_roll(V3{0, HIP_HALF * sg, 0}, s.roll)
 		el, hd := ik2(sh, s.hand[side], V3{-0.3, 0.6 * sg, -1}, UPPER_ARM, FOREARM)
-		kn, ft := ik2(hp, s.foot[side], V3{0.8, 0.1 * sg, 0.4}, THIGH, SHIN, s.leg_fix)
+		kn, ft := ik2(hp, s.foot[side], V3{0.8, (0.1 + s.knee_out) * sg, 0.4}, THIGH, SHIN, s.leg_fix)
 		p.shoulder[side] = to_world(fr, sh)
 		p.elbow[side] = to_world(fr, el)
 		p.hand[side] = to_world(fr, hd)

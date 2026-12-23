@@ -29,7 +29,7 @@ Top left: frame number, then `P1` / `P2` state, state_frame (and `A<row>` during
 
 ## Presets (`shots --list`)
 
-`walk_f walk_b dash backdash run sidestep sidewalk crouch crouch_walk crouch_dash jump jump_f guard crouch_guard duck_high bt hit1 hit2 df1 d1 db2 string12`, plus the Phase 2 kicks `p2_3 p2_4 p2_f3 p2_f4 p2_d3 p2_d4 p2_db4 p2_b3 p2_b4 p2_df3 p2_df4 p2_abs p2_string_d33 p2_string_df33 p2_string_f33 p2_df3_block`. Each is a script plus default `every` / `count` / `dist` / `volumes` in `src/shots/preset.odin`. **Sequences (ADR 0022, `make sequences`):** `seq_walk_jab_walkb seq_dash_df1 seq_backdash_f2 seq_sidestep_2 seq_crouch_d1_stand seq_crouchwalk_df1 seq_run_jab seq_jump_land_jab seq_guard_punish_db2 seq_string12_block seq_string12_hit seq_string_b21 seq_hit_exit_guard seq_hit_exit_walkf seq_attack_backdash seq_hit_interrupts_attack`; `scripts/shots_sequences.py` renders them (side view, volumes on) to `build/shots/` and writes `build/shots/SEQUENCES.txt` (sheet, command, state sequence of both fighters). `bt` has P2 sidewalking round P1 (P1 goes back-turned). `guard` / `crouch_guard` / `duck_high` have P2 attack P1 at 1 m.
+`walk_f walk_b dash backdash run sidestep sidewalk crouch crouch_walk crouch_dash jump jump_f guard crouch_guard duck_high bt hit1 hit2 df1 d1 db2 string12`, plus the Phase 2 kicks `p2_3 p2_4 p2_f3 p2_f4 p2_d3 p2_d4 p2_db4 p2_b3 p2_b4 p2_df3 p2_df4 p2_abs p2_string_d33 p2_string_df33 p2_string_f33 p2_df3_block`, plus the Phase 3 strings `p3_1_3 p3_1_d3 p3_134 p3_123 p3_124 p3_24 p3_214 p3_df14 p3_db23 p3_db223 p3_3_1 p3_314 p3_stress p3_stress_crouch_guard p3_13_crouch_guard`. Each is a script plus default `every` / `count` / `dist` / `volumes` in `src/shots/preset.odin`. **Sequences (ADR 0022, `make sequences`):** `seq_walk_jab_walkb seq_dash_df1 seq_backdash_f2 seq_sidestep_2 seq_crouch_d1_stand seq_crouchwalk_df1 seq_run_jab seq_jump_land_jab seq_guard_punish_db2 seq_string12_block seq_string12_hit seq_string_b21 seq_hit_exit_guard seq_hit_exit_walkf seq_attack_backdash seq_hit_interrupts_attack`; `scripts/shots_sequences.py` renders them (side view, volumes on) to `build/shots/` and writes `build/shots/SEQUENCES.txt` (sheet, command, state sequence of both fighters). `bt` has P2 sidewalking round P1 (P1 goes back-turned). `guard` / `crouch_guard` / `duck_high` have P2 attack P1 at 1 m.
 
 ## Files
 
@@ -43,6 +43,10 @@ Top left: frame number, then `P1` / `P2` state, state_frame (and `A<row>` during
 | `src/shots/preset.odin` | the named scripts |
 | `tools/shots/main.odin` | the CLI |
 | `tests/shots/shots_test.odin` | 10 tests (`make test`) |
+
+## Reading crouch sheets (ADR 0025)
+
+The crouch family (`crouch crouch_walk crouch_dash`) defaults to `--dist 1.6` so the figure fills the panel. In a side view check: both feet on the floor (green foot circles), knees forward of the toes and well above the floor, torso leaning forward about 35 degrees, no back knee down. `--view front` shows the stance width. The `d+` presets must keep that squat through the whole move; `p2_b3` / `p2_b4` must lean back before the kick.
 
 ## Limits
 

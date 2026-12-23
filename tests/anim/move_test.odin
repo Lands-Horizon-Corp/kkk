@@ -660,3 +660,121 @@ test_move_random_play_sweep_finite_bones_constant_no_teleports :: proc(t: ^testi
 		}
 	}
 }
+
+// ---------------------------------------------------------------- Phase 3 strings (ADR 0024)
+
+@(private = "file")
+row_pad :: proc(id: i32) -> sim.Input {
+	row := sim.attack_row(id)
+	p := sim.Input{row.button}
+	#partial switch row.dir {
+	case .F: p += {.Right}
+	case .B: p += {.Left}
+	case .D: p += {.Down}
+	case .DF: p += {.Down, .Right}
+	case .DB: p += {.Down, .Left}
+	}
+	return p
+}
+
+// The script of the whole string that ends in row `id` (first move at tick 14, every follow-up on the first tick of its window).
+// Returns the tick each row of the chain starts at.
+string_script :: proc(id: i32) -> (script: [dynamic]Seg, starts: [8]int, chain: [8]i32, n: int) {
+	tmp: [8]i32
+	cur := id
+	for cur != 0 && n < len(tmp) {
+		tmp[n] = cur
+		n += 1
+		cur = sim.link_parent(cur)
+	}
+	for i in 0 ..< n {chain[i] = tmp[n - 1 - i]}
+	append(&script, Seg{N, 14})
+	starts[0] = 14
+	first := row_pad(chain[0])
+	append(&script, Seg{first, 1}, Seg{first - BTN_MASK, 2})
+	t := 17
+	for k in 1 ..< n {
+		par := sim.attack_row(chain[k - 1])
+		var_from := 0
+		pad := sim.Input{sim.attack_row(chain[k]).button}
+		for b in 0 ..< sim.MAX_BRANCHES {
+			br := sim.row_branch(par, b)
+			if br.to == chain[k] {
+				var_from = int(br.from)
+				if br.dir == .D {pad += {.Down}}
+			}
+		}
+		starts[k] = starts[k - 1] + var_from - 1
+		if starts[k] > t {append(&script, Seg{N, starts[k] - t})}
+		append(&script, Seg{pad, 1})
+		t = starts[k] + 1
+	}
+	append(&script, Seg{N, 90})
+	return
+}
+
+// Every string of Phase 3 runs on the real sim: each link comes out, every live volume is reached by the striking limb, and the
+// pose never jumps between two ticks (Attack -> Attack links are eased by the Blender and, for a crouch change, by the duck fade).
+@(test)
+test_move_phase3_strings_link_strike_the_volume_and_do_not_pop :: proc(t: ^testing.T) {
+	names := JOINT_NAMES
+	for id in 33 ..= 47 {
+		script, starts, chain, n := string_script(i32(id))
+		defer delete(script)
+		recs := run_script(script[:], {p1 = {-3, 0}, p2 = {3, 0}}, true)
+		defer delete(recs)
+		for k in 0 ..< n {
+			seen := false
+			for r in recs {
+				if r.st == .Attack && r.atk == chain[k] {seen = true}
+			}
+			testing.expectf(t, seen, "string %d: row %d never started", id, chain[k])
+		}
+		live := check_strike(t, recs[:], fmt.tprintf("string %d", id))
+		testing.expectf(t, live >= 2 * n, "string %d: %d live ticks for %d hits", id, live, n)
+		// no pop at any link: on the link tick nothing teleports (the entry limits of the single moves), and over the link's startup
+		// the pelvis moves at most 0.14 m (a stand -> kneel for a low link) and the torso leans at most 0.25 rad per tick (a crouch change takes the whole startup)
+		for k in 1 ..< n {
+			ctx := fmt.tprintf("string %d link %d (row %d) tick %d", id, k, chain[k], starts[k])
+			e := max_step(recs[:], starts[k], starts[k] + 1)
+			testing.expectf(t, e.joint_d < 0.20, "%s: joint %s moved %v m on the link tick", ctx, names[e.joint], e.joint_d)
+			d := max_step(recs[:], starts[k], starts[k] + int(sim.attack_row(chain[k]).startup))
+			testing.expectf(t, d.pelvis_d < 0.14, "%s: pelvis moved %v m in one tick", ctx, d.pelvis_d)
+			testing.expectf(t, d.lean_d < 0.25, "%s: lean changed %v rad in one tick", ctx, d.lean_d)
+		}
+	}
+}
+
+// d+3,3 (Low, Mid): the body used to pop at the end of the rise from the kneeling low kick to the standing mid kick (the pelvis lunge and
+// the support knee all moved in the last two ticks: 0.22 rad per tick, the striking foot 0.53 m). A string link now spreads its strike
+// over twice as many frames (render side, the sim is unchanged): 0.18 rad, foot 0.30 m. ADR 0025: the squat starts with a deeper knee bend
+// than the kneel did (0.67 rad open), so the same rise turns the knee 0.202 rad per tick (measured); the limit is 0.21.
+@(test)
+test_move_the_kneeling_leg_string_eases_up_instead_of_popping :: proc(t: ^testing.T) {
+	script := []Seg{{N, 14}, {sim.Input{.Down, .B3}, 1}, {sim.Input{.Down}, 2}, {N, 14}, {sim.Input{.B3}, 1}, {N, 70}}
+	recs := run_script(script, {p1 = {-3, 0}, p2 = {3, 0}}, true)
+	defer delete(recs)
+	l0 := -1
+	for r, i in recs {
+		if r.st == .Attack && r.atk == 30 {
+			l0 = i
+			break
+		}
+	}
+	testing.expect(t, l0 > 0, "d+3,3 never linked")
+	if l0 <= 0 {return}
+	rise := recs[l0 + 7].pose.pelvis.y - recs[l0 - 1].pose.pelvis.y // the pelvis climbs out of the kneel across the follow-up's startup
+	testing.expectf(t, rise > 0.15, "the pelvis rose only %v m across the link", rise)
+	// the support (right) knee: the angle between thigh and shin must not snap straight in one tick at the end of the rise
+	knee_angle :: proc(p: ^Pose) -> f32 {
+		a, b := linalg.normalize(p.hip[.R] - p.knee[.R]), linalg.normalize(p.foot[.R] - p.knee[.R])
+		return math.acos(clamp(linalg.dot(a, b), -1, 1))
+	}
+	worst_pelvis, worst_knee: f32
+	for i in l0 - 1 ..< l0 + 8 {
+		worst_pelvis = max(worst_pelvis, abs(recs[i + 1].pose.pelvis.y - recs[i].pose.pelvis.y))
+		worst_knee = max(worst_knee, abs(knee_angle(&recs[i + 1].pose) - knee_angle(&recs[i].pose)))
+	}
+	testing.expectf(t, worst_pelvis < 0.12, "the pelvis moved %v m in one tick across the link", worst_pelvis)
+	testing.expectf(t, worst_knee < 0.21, "the support knee turned %v rad in one tick across the link (the pop)", worst_knee)
+}

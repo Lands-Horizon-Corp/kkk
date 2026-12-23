@@ -351,10 +351,10 @@ Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun 
 | 13 b+1 Backsway left punch | b+1 | High | 12 | 2 | 17 | 31 | 11 | 22 | - | -9 | -9 | +2 | +2 | +2 | +2 | Jin_TK8 | yes |
 | 14 d+1 Crouch mid punch | d+1 | Mid | 16 | 2 | 18 | 36 | 13 | 23 | - | -8 | -8 | +2 | +2 | +2 | +2 | Placeholder | yes |
 | 15 d/b+2 Ducking mid punch | d/b+2 | Mid | 16 | 2 | 20 | 38 | 13 | 19 | - | -10 | -10 | -4 | -4 | -4 | -4 | Jin_TK8 | yes |
-| 16 1,2 Right (High) | 2 (after 1) | High | 4 | 2 | 17 | 23 | 17 | 26 | - | -3 | -3 | +6 | +6 | +6 | +6 | Jin_TK8 | yes |
-| 17 2,1 Left (Mid) | 1 (after 2) | Mid | 5 | 2 | 18 | 25 | 18 | 27 | - | -3 | -3 | +6 | +6 | +6 | +6 | Jin_TK8 | yes |
-| 18 d/b+2,2 Right (High) | 2 (after d/b+2) | High | 7 | 2 | 24 | 33 | 15 | 20 | - | -12 | -12 | -7 | -7 | -7 | -7 | Jin_TK8 | yes |
-| 19 b+2,1 Left (Mid) | 1 (after b+2) | Mid | 6 | 2 | 20 | 28 | 14 | 25 | - | -9 | -9 | +2 | +2 | +2 | +2 | Jin_TK8 | yes |
+| 16 1,2 Right (High) | 1,2 | High | 4 | 2 | 17 | 23 | 17 | 26 | - | -3 | -3 | +6 | +6 | +6 | +6 | Jin_TK8 | yes |
+| 17 2,1 Left (Mid) | 2,1 | Mid | 5 | 2 | 18 | 25 | 18 | 27 | - | -3 | -3 | +6 | +6 | +6 | +6 | Jin_TK8 | yes |
+| 18 d/b+2,2 Right (High) | d/b+2,2 | High | 7 | 2 | 24 | 33 | 15 | 20 | - | -12 | -12 | -7 | -7 | -7 | -7 | Jin_TK8 | yes |
+| 19 b+2,1 Left (Mid) | b+2,1 | Mid | 6 | 2 | 20 | 28 | 14 | 25 | - | -9 | -9 | +2 | +2 | +2 | +2 | Jin_TK8 | yes |
 | 20 d/b+3 Absolute (graybox) | d/b+3 | Absolute | 40 | 4 | 28 | 72 | 0 | 40 | - | n/a (unblockable) | n/a | n/a (knockdown) | n/a | n/a | n/a | Graybox | yes |
 | 21 f+3 Left sidekick | f+3 | Mid | 14 | 2 | 28 | 44 | 15 | 26 | - | -16 | -16 | -5 | -5 | -5 | -5 | Jin_TK8 | yes |
 | 22 f+4 Front thrust kick | f+4 | Mid | 16 | 2 | 24 | 42 | 19 | 31 | - | -8 | -8 | +4 | +4 | +4 | +4 | Jin_TK8 | yes |
@@ -365,11 +365,26 @@ Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun 
 | 27 b+4 Spinning sidekick | b+4 | Mid | 17 | 2 | 26 | 45 | 22 | 34 | - | -7 | -7 | +5 | +5 | +5 | +5 | Placeholder | yes |
 | 28 d/f+3 Left roundhouse | d/f+3 | Mid | 12 | 2 | 22 | 36 | 17 | 28 | - | -8 | -8 | +3 | +3 | +3 | +3 | Jin_TK8 | yes |
 | 29 d/f+4 Right spinning axe kick | d/f+4 | Mid | 20 | 2 | 24 | 46 | 27 | 35 | - | +0 | +0 | +8 | +8 | +8 | +8 | Jin_TK8 | yes |
-| 30 d+3,3 Left (Mid) | 3 (after d+3) | Mid | 8 | 2 | 24 | 34 | 18 | 29 | - | -9 | n/a | +2 | +2 | +2 | +2 | Placeholder | yes |
-| 31 d/f+3,3 Left (High) | 3 (after d/f+3) | High | 8 | 2 | 22 | 32 | 17 | 29 | - | -8 | -8 | +4 | n/a (ducked) | +4 | n/a (ducked) | Placeholder | yes |
-| 32 f+3~3 Stinger (High) | 3 (after f+3) | High | 8 | 2 | 22 | 32 | 17 | 33 | - | -8 | -8 | +8 | +8 | +8 | +8 | Jin_TK8 | yes |
+| 30 d+3,3 Left (Mid) | d+3,3 | Mid | 8 | 2 | 24 | 34 | 18 | 29 | - | -9 | n/a | +2 | +2 | +2 | +2 | Placeholder | yes |
+| 31 d/f+3,3 Left (High) | d/f+3,3 | High | 8 | 2 | 22 | 32 | 17 | 29 | - | -8 | -8 | +4 | n/a (ducked) | +4 | n/a (ducked) | Placeholder | yes |
+| 32 f+3~3 Stinger (High) | f+3,3 | High | 8 | 2 | 22 | 32 | 17 | 33 | - | -8 | -8 | +8 | +8 | +8 | +8 | Jin_TK8 | yes |
+| 33 1,3 Left (Low) | 1,3 | Low | 9 | 2 | 24 | 35 | 15 | 26 | - | -12 | -12 | -1 | -1 | -1 | -1 | Jin_TK8 | yes |
+| 34 1,d+3 Left (Low) | 1,d+3 | Low | 11 | 2 | 25 | 38 | 14 | 25 | - | -14 | -14 | -3 | -3 | -3 | -3 | Placeholder | yes |
+| 35 1,3,4 Right (Low) | 1,3,4 | Low | 10 | 2 | 26 | 38 | 16 | 32 | - | -13 | -13 | +3 | +3 | +3 | +3 | Jin_TK8 | yes |
+| 36 1,3,2 Right (High) | 1,3,2 | High | 8 | 2 | 20 | 30 | 14 | 25 | - | -9 | n/a | +2 | +2 | +2 | +2 | Placeholder | yes |
+| 37 1,3,2,1 Left (Mid) | 1,3,2,1 | Mid | 7 | 2 | 21 | 30 | 14 | 26 | - | -10 | n/a | +2 | +2 | +2 | +2 | Placeholder | yes |
+| 38 1,3,2,1,4 Right (Mid) | 1,3,2,1,4 | Mid | 9 | 2 | 27 | 38 | 17 | 35 | - | -13 | n/a | +5 | +5 | +5 | +5 | Placeholder | yes |
+| 39 1,2,3 Axe kick (Mid) | 1,2,3 | Mid | 10 | 2 | 15 | 27 | 18 | 26 | - | +0 | +0 | +8 | +8 | +8 | +8 | Placeholder | yes |
+| 40 1,2,4 Hook kick (High) | 1,2,4 | High | 9 | 2 | 18 | 29 | 17 | 27 | - | -4 | -4 | +6 | +6 | +6 | +6 | Placeholder | yes |
+| 41 2,4 Switchblade (High) | 2,4 | High | 8 | 2 | 26 | 36 | 16 | 36 | - | -13 | -13 | +7 | +7 | +7 | +7 | Jin_TK8 | yes |
+| 42 2,1,4 Roundhouse (Mid) | 2,1,4 | Mid | 9 | 2 | 24 | 35 | 17 | 30 | - | -10 | -10 | +3 | +3 | +3 | +3 | Jin_TK8 | yes |
+| 43 d/f+1,4 Roundhouse (High) | d/f+1,4 | High | 8 | 2 | 23 | 33 | 17 | 36 | - | -9 | -9 | +10 | +10 | +10 | +10 | Jin_TK8 | yes |
+| 44 d/b+2,3 Cascade kick (Mid) | d/b+2,3 | Mid | 10 | 2 | 22 | 34 | 17 | 32 | - | -8 | -8 | +7 | +7 | +7 | +7 | Jin_TK8 | yes |
+| 45 d/b+2,2,3 Kick (Mid) | d/b+2,2,3 | Mid | 10 | 2 | 23 | 35 | 17 | 34 | - | -9 | -9 | +8 | +8 | +8 | +8 | Placeholder | yes |
+| 46 3,1 Follow-up punch (High) | 3,1 | High | 8 | 2 | 14 | 24 | 16 | 24 | - | -1 | -1 | +7 | +7 | +7 | +7 | Jin_TK8 | yes |
+| 47 3,1,4 Kishin Rekko (Low) | 3,1,4 | Low | 10 | 2 | 26 | 38 | 16 | 32 | - | -13 | -13 | +3 | +3 | +3 | +3 | Jin_TK8 | yes |
 
-Attack rows that did not verify: 0. Hand rows 9..15 are the singles, 16..19 the hand string links; rows 21..29 are the Phase 2 leg singles (row 20 is the graybox Absolute `d/b+3`, the only knockdown) and 30..32 the leg string links (advantage measured from the link). `d/f+2` / `f+4` declare `Launches_On_CH` and `b+3` / `b+4` `Crumple_On_CH`: only their `ch_hitstun` applies (juggles are Phase 10). `4` is Homing (tracking tested in `p2`, not part of the advantage). WS+1 / WS+2 / WS+4 (out of the crouch rise) are Phase 6, not built.
+Attack rows that did not verify: 0. Hand rows 9..15 are the singles, 16..19 the hand string links; rows 21..29 are the Phase 2 leg singles (row 20 is the graybox Absolute `d/b+3`, the only knockdown) and 30..32 the leg string links (advantage measured from the link). Rows 33..47 are the Phase 3 hand + foot string links (ADR 0024: `1,3` `1,d+3` `1,3,4` `1,3,2` `1,3,2,1` `1,3,2,1,4` `1,2,3` `1,2,4` `2,4` `2,1,4` `d/f+1,4` `d/b+2,3` `d/b+2,2,3` `3,1` `3,1,4`), each measured from its own start after the whole chain; a cell is `n/a` when an earlier hit of the string is not blocked by the pose that blocks the link (a Low earlier in the string vs a stand guard). `d/f+2` / `f+4` declare `Launches_On_CH` and `b+3` / `b+4` `Crumple_On_CH`: only their `ch_hitstun` applies (juggles are Phase 10). `4` is Homing (tracking tested in `p2`, not part of the advantage). WS+1 / WS+2 / WS+4 (out of the crouch rise) are Phase 6, not built.
 <!-- framedata:end -->
 
 ## 11. Test documentation
@@ -726,7 +741,7 @@ Press `3` (or `2`, `4`, `5`; Shift = P2) to put the target on the floor; it stay
 2. [ ] Hold `s`+`a` (d/b): "crouch block", the fighter does NOT move backward. From a back walk, adding `s` stops it at once.
 3. [ ] Walk forward (`d`) and add `s`: crouch walk starts at once (no 8 f wait).
 4. [ ] While crouch walking, P2 pokes a Low (`3`): it connects (no block). Poke a High (`1`): it whiffs over you.
-5. [ ] Crouch dash: tap `d`, release, tap `s` and then add `d` (f, n, d, d/f) in about 0.2 s: "CROUCH DASH (f,n,d,d/f)", a low lunge about 1.3 m in 14 f; keep `s`+`d` held: it continues as the crouch walk. Too slow, or without the neutral release, you only get the plain crouch walk.
+5. [ ] Crouch dash: tap `d`, release, tap `s` and then add `d` (f, n, d, d/f) in about 0.2 s: "CROUCH DASH (f,n,d,d/f)", a low slide-step about 1.3 m in 14 f; keep `s`+`d` held: it continues as the crouch walk. Too slow, or without the neutral release, you only get the plain crouch walk.
 6. [ ] `d,d` still dashes, `s,s` still sidesteps, `w,w` still sidesteps; none of them gives the crouch dash.
 7. [ ] Lying (key 3): tap `d` ONCE: one "ROLL forward", then "stand up (after roll)". Tap `d` twice quickly (under 0.17 s): two rolls back to back, a third tap adds nothing. Hold `d`: ONE roll, then you stand up and walk forward (no repeat). Same for `a` (back, held = guard after the stand-up), `w` (background side roll) and `s` (foreground side roll). Lie still: you get up by yourself after the stay-down time.
 8. [ ] Roll forward (double tap) toward P2 standing close: the second roll stops at the 0.90 m pushbox (or is dropped). Roll back at the wall: ends there.
@@ -1048,7 +1063,7 @@ ADR [0012](../decisions/0012-roll-chaining-and-crouch-movement.md). User rules: 
 
 **Facing**: Crouch_Walk and Crouch_Dash are forward-moving states, so they realign like Walk_F ([facing.md](facing.md)).
 
-**Rig**: crouch walk = the crouch with a low alternating shuffle (no skating), crouch dash = a low lunge that starts and ends in the crouch; labels `CROUCH WALK (d/f)` / `CROUCH DASH (f,n,d,d/f)`.
+**Rig** (ADR 0025): the crouch is a squat with both feet planted wide and knees over the toes (no kneeling), hips about 0.29 m, torso leaning 0.6 rad; crouch walk = that squat with a low alternating shuffle (no skating), crouch dash = a small slide-step that starts and ends in it; labels `CROUCH WALK (d/f)` / `CROUCH DASH (f,n,d,d/f)`.
 
 **Golden hashes**: `d/f` used to walk standing for 8 f; now it crouch-walks at once, so both fuzz goldens changed. Proof in ADR 0012: per-frame hashes of both golden scripts equal the pre-change tree for all 900 frames when the two new rows are switched off, and the first divergence of the unmodified scripts is the first frame a fighter holds `d/f`.
 

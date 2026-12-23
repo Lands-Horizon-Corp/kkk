@@ -123,11 +123,20 @@ side_gait_spec :: proc "contextless" (f: ^sim.Fighter, who: int, sf: i32, speed:
 	return s
 }
 
+// The Tekken crouch (ADR 0025): a squat with BOTH feet planted wide, knees bent and pointing over the toes, hips low, torso
+// nearly upright with a slight forward lean, guard hands up. No knee touches the floor. The head top stays within 0.14 m of the
+// sim crouch hurt cylinder (1.0 m); the stagger is small so a kick can use either foot as the support.
+@(private)
+CROUCH_PELVIS :: V3{-0.06, 0, 0.285}
+@(private)
+CROUCH_LEAN :: 0.60
+
 @(private)
 crouch_spec :: proc "contextless" (low_guard: bool) -> (s: Spec) {
-	s.pelvis = {0.10, 0, 0.33} // head top 1.11 m over the 1.0 m sim hurt cylinder (it was 1.18 with the pelvis at 0.40)
-	s.lean_f = 0.95
-	s.foot = {.L = {0.25, 0.20, FOOT_REST}, .R = {-0.18, -0.20, FOOT_REST}}
+	s.pelvis = CROUCH_PELVIS
+	s.lean_f = CROUCH_LEAN
+	s.foot = {.L = {0.22, 0.24, FOOT_REST}, .R = {0.16, -0.24, FOOT_REST}}
+	s.knee_out = 0.0
 	s.planted = {.L = true, .R = true}
 	set_hands(&s, low_guard ? HAND_GUARD_LOW : HAND_GUARD)
 	return
@@ -302,8 +311,10 @@ ATK_LOOKS := [4]Atk_Look {
 // Windup amount w (0..1, limb pulled to its chamber) and extension (0..1, 1 on every active frame).
 // `n` is the Tekken frame number (entry step = 1), same convention as sim.attack_active.
 @(private)
-strike_phase :: proc "contextless" (n, startup, active, recovery: i32) -> (w, ext: f32) {
-	snap := clamp(startup / 4, 2, 6)
+strike_phase :: proc "contextless" (n, startup, active, recovery: i32, link := false) -> (w, ext: f32) {
+	// A string link starts from the pose of the move before it (a kneeling low kick into a standing mid kick), so its strike is spread
+	// over twice as many frames: the body arrives and the limb snaps out together instead of a pop in the last two ticks (ADR 0024).
+	snap := clamp(link ? startup - 2 : startup / 4, 2, 6)
 	wl := max(startup - snap, 1)
 	switch {
 	case n < startup - snap:
@@ -323,7 +334,8 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	id := sim.is_move_row(f.atk) ? f.atk : 1 // any move row; a corrupt id poses as the jab
 	row := sim.attack_row(id)
 	look := ATK_LOOKS[clamp(int(row.button) - int(sim.Button.B1), 0, 3)] // the limb follows the move's button (1 = left hand, 2 = right hand)
-	w, ext := strike_phase(sf + 1, row.startup, row.active, row.recovery)
+	is_link := .String_Link in row.flags
+	w, ext := strike_phase(sf + 1, row.startup, row.active, row.recovery, is_link)
 
 	// A mid-height punch (band 0.6-1.3 m) sinks the body and steps in like the right hand always did, whichever hand throws it:
 	// the left-hand look alone cannot put the fist 1 m out at 0.95 m height (the IK test caught a 6 cm miss).
@@ -342,32 +354,46 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 		case .Mid, .Absolute:
 			look.lean, look.chamber, drop = -0.18, {0.10, 0, 0.45}, 0.05
 		case .Low:
-			drop = min(drop, 0.06) // the crouch pose already sinks the hip: a deeper drop put the knee on the floor
+			drop = 0 // the crouch pose already sinks the hip: any drop folds the support knee toward the floor
 		}
 		lunge = max(lunge, fx(row.reach) - 0.72)
 	}
 
-	// Crouch punches: a down input on the press frame (d+1, d/b+2 = ducking, d/f+1 / d/f+2 = half ducked) starts from the
-	// crouch pose, not the standing one, so the body stays low through the whole move and the strike goes in the lower
-	// half of the Mid band (still inside it). The sim keeps the standing hurt cylinder during Attack (not changed here).
+	// Crouch moves (ADR 0025): a down input on the press frame (d+1, d/b+2, d+3, d+4, d/b+4 = ducking, d/f+ = half ducked) starts
+	// from the crouch pose and returns to it, the body stays low through the whole move and the strike goes in the lower half of the
+	// Mid band. The feet stay planted (no slide-step): the hips shift over the feet and the striking limb does the reaching.
+	// The sim keeps the standing hurt cylinder during Attack (not changed here).
 	duck := attack_duck(row)
+	vis := duck // how crouched the body looks on this frame
 	base := neutral_spec(sf)
-	if duck > 0 {
-		base = lerp_spec(base, crouch_spec(false), duck)
+	if vis > 0 {
+		base = lerp_spec(base, crouch_spec(false), vis)
 	}
+	hip_shift := kick ? f32(0.2) : 0.5 // share of the lunge the hips do NOT travel while the feet stay planted (a kick needs the hip within the leg's reach)
 	s := base
-	s.pelvis.x = base.pelvis.x + lunge * ext - 0.06 * w
-	s.pelvis.z = base.pelvis.z - drop * (1 - 0.6 * duck) * ext
-	s.lean_f = base.lean_f + (look.lean - 0.06) * (1 - duck) * ext
+	body := lunge * ext * (1 - hip_shift * vis) - 0.06 * w // pelvis travel
+	slide := (lunge * ext - 0.06 * w) * (1 - vis) // foot travel: a standing slide-step, none from a crouch
+	s.pelvis.x = base.pelvis.x + body
+	s.pelvis.z = base.pelvis.z - drop * (1 - 0.6 * vis) * ext
+	s.lean_f = base.lean_f + (look.lean - 0.06) * (1 - vis) * ext
 	s.twist = look.twist * ext
+	// b+3 / b+4: the back-sway. The torso leans away as the leg chambers and holds through the strike, then recovers with the leg.
+	if kick && row.dir == .B {
+		s.lean_f = base.lean_f - 0.55 * max(w, ext)
+	}
+	// A half or fully ducked kick keeps its support foot fixed on the floor (d/f+3 / d/f+4 used to slide it 0.1 m per tick); the
+	// hips shift over it. The striking foot is posed absolutely below, so its slide only shapes the chamber.
+	support: Side = look.limb == .Foot_L ? .R : .L
 	for side in Side {
-		s.foot[side].x += lunge * ext - 0.06 * w
+		if kick && vis > 0 && side == support {continue}
+		s.foot[side].x += slide
 	}
 	// The slide-step: feet are fixed points only on frames where the body is not travelling (windup / hold at either end).
-	w_prev, ext_prev := strike_phase(sf, row.startup, row.active, row.recovery)
-	moved := abs((lunge * ext - 0.06 * w) - (lunge * ext_prev - 0.06 * w_prev))
+	w_prev, ext_prev := strike_phase(sf, row.startup, row.active, row.recovery, is_link)
+	slide_prev := (lunge * ext_prev - 0.06 * w_prev) * (1 - vis)
+	moved := abs(slide - slide_prev)
 	for side in Side {
-		s.planted[side] = moved < 0.004
+		s.planted[side] = moved < 0.004 || (kick && vis > 0 && side == support)
 	}
 	set_hands(&s, HAND_GUARD)
 
@@ -394,9 +420,11 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	return s
 }
 
-// How crouched the body is during a move, from the direction the move was entered with (Move_Def.dir).
+// How crouched the body is during a move, from the direction the move was entered with (Move_Def.dir). A Low move is always
+// fully crouched: a straight standing leg cannot reach the floor 1 m out (the string lows 1,3 / 1,d+3 / 1,3,4 / 3,1,4 start from a stand).
 @(private)
 attack_duck :: proc "contextless" (row: sim.Move_Def) -> f32 {
+	if row.level == .Low {return 1}
 	#partial switch row.dir {
 	case .D, .DB:
 		return 1
@@ -510,6 +538,9 @@ build_spec :: proc "contextless" (f: ^sim.Fighter, who: int, travel: f32 = -1) -
 		s = crouch_spec(true)
 	case .Rising:
 		s = lerp_spec(crouch_spec(false), neutral_spec(sf), f32(sf) / sim.RISING_FRAMES)
+		if sf < sim.RISING_FRAMES {
+			s.planted = {} // the wide squat stance shuffles in to the standing one while the body rises: the feet move, they are not fixed points
+		}
 	case .Guard:
 		s = guard_spec(sf)
 	case .Attack:

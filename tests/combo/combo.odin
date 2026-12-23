@@ -123,6 +123,37 @@ S_SDF33 := [?]Seg{{DF | K3, 2}, {N, 13}, {K3, 2}} // d/f+3,3
 @(private)
 S_SF33 := [?]Seg{{F | K3, 2}, {N, 13}, {K3, 2}} // f+3~3 (narrow link window)
 
+@(private)
+S_P3_13 := [?]Seg{{P1, 2}, {N, 9}, {K3, 2}} // 1,3
+@(private)
+S_P3_1D3 := [?]Seg{{P1, 2}, {N, 9}, {D | K3, 2}} // 1,d+3 (directed branch)
+@(private)
+S_P3_134 := [?]Seg{{P1, 2}, {N, 9}, {K3, 2}, {N, 8}, {K4, 2}} // 1,3,4
+@(private)
+S_P3_123 := [?]Seg{{P1, 2}, {N, 9}, {P2, 2}, {N, 5}, {K3, 2}} // 1,2,3
+@(private)
+S_P3_124 := [?]Seg{{P1, 2}, {N, 9}, {P2, 2}, {N, 5}, {K4, 2}} // 1,2,4
+@(private)
+S_P3_24 := [?]Seg{{P2, 2}, {N, 9}, {K4, 2}} // 2,4
+@(private)
+S_P3_214 := [?]Seg{{P2, 2}, {N, 9}, {P1, 2}, {N, 5}, {K4, 2}} // 2,1,4
+@(private)
+S_P3_DF14 := [?]Seg{{DF | P1, 2}, {N, 12}, {K4, 2}} // d/f+1,4
+@(private)
+S_P3_DB23 := [?]Seg{{DB | P2, 2}, {N, 15}, {K3, 2}} // d/b+2,3
+@(private)
+S_P3_DB223 := [?]Seg{{DB | P2, 2}, {N, 15}, {P2, 2}, {N, 7}, {K3, 2}} // d/b+2,2,3
+@(private)
+S_P3_31 := [?]Seg{{K3, 2}, {N, 13}, {P1, 2}} // 3,1
+@(private)
+S_P3_314 := [?]Seg{{K3, 2}, {N, 13}, {P1, 2}, {N, 7}, {K4, 2}} // 3,1,4
+@(private)
+S_P3_132 := [?]Seg{{P1, 2}, {N, 9}, {K3, 2}, {N, 8}, {P2, 2}} // 1,3,2
+@(private)
+S_P3_1321 := [?]Seg{{P1, 2}, {N, 9}, {K3, 2}, {N, 8}, {P2, 2}, {N, 7}, {P1, 2}} // 1,3,2,1
+@(private)
+S_P3_13214 := [?]Seg{{P1, 2}, {N, 9}, {K3, 2}, {N, 8}, {P2, 2}, {N, 7}, {P1, 2}, {N, 6}, {K4, 2}} // 1,3,2,1,4
+
 FAMILIES := [?]Family {
 	{"idle", S_IDLE[:], false},
 	{"walk_f", S_WALK_F[:], false},
@@ -170,6 +201,22 @@ FAMILIES := [?]Family {
 	{"d+3,3", S_SD33[:], true},
 	{"d/f+3,3", S_SDF33[:], true},
 	{"f+3~3", S_SF33[:], true},
+	// Phase 3 strings (ADR 0024; appended: DEFENCES indices stay valid). Presses at the first step of each branch window
+	{"1,3", S_P3_13[:], true},
+	{"1,d+3", S_P3_1D3[:], true},
+	{"1,3,4", S_P3_134[:], true},
+	{"1,2,3", S_P3_123[:], true},
+	{"1,2,4", S_P3_124[:], true},
+	{"2,4", S_P3_24[:], true},
+	{"2,1,4", S_P3_214[:], true},
+	{"d/f+1,4", S_P3_DF14[:], true},
+	{"d/b+2,3", S_P3_DB23[:], true},
+	{"d/b+2,2,3", S_P3_DB223[:], true},
+	{"3,1", S_P3_31[:], true},
+	{"3,1,4", S_P3_314[:], true},
+	{"1,3,2", S_P3_132[:], true},
+	{"1,3,2,1", S_P3_1321[:], true},
+	{"1,3,2,1,4", S_P3_13214[:], true},
 }
 
 FAMILY_COUNT :: len(FAMILIES)

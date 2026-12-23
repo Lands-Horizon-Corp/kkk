@@ -73,6 +73,21 @@ Move_Source :: enum u8 {
 	Placeholder,
 }
 
+// One follow-up of a string (Phase 3, ADR 0024): the row `to` is started by a buffered press of its own button inside the
+// parent's frames `from` .. `until` (Tekken numbering, never before the parent's active frames are over). A branch with `dir` set
+// needs exactly that direction on the press-edge frame (`1,d+3`); `Neutral` accepts any direction. When several branches have a
+// buffered press, the more specific one (a set `dir`) wins, then the lower `prio`, then the earlier list position.
+Branch :: struct {
+	to:    i32, // follow-up row id (0 = unused slot)
+	dir:   Cmd_Dir,
+	from:  i32,
+	until: i32,
+	prio:  i32, // lower wins a tie between equally specific branches
+}
+
+MAX_EXTRA_BRANCHES :: 2 // a row has its primary branch (link_to / cancel_from_frame / cancel_until_frame, neutral, prio 0) plus these
+MAX_BRANCHES :: 1 + MAX_EXTRA_BRANCHES
+
 // One row of the move table (ADR 0017). `level` is the roadmap's `hit_level`. The game stays health-free (ADR 0006
 // amendment): `damage`, `chip_on_block` and `hitstop` are DATA ONLY and never applied by the sim.
 Move_Def :: struct {
@@ -107,6 +122,8 @@ Move_Def :: struct {
 	track_right:       i32, // Homing: same for a defender on the attacker's RIGHT
 	crush_from:        i32, // High_Crush: first frame the attacker's own hurt cylinder is crouch height (highs whiff over it)
 	crush_until:       i32, // High_Crush: last such frame
+	// ---- Phase 3 (ADR 0024): extra string branches (the primary branch is link_to / cancel_from_frame / cancel_until_frame) ----
+	extra:             [MAX_EXTRA_BRANCHES]Branch,
 }
 
 // Old name, kept so existing code and tests read unchanged.
@@ -120,11 +137,11 @@ Attack_Row :: Move_Def
 // (block / hit / CH) is derived by frame_advantage from the stun columns; `make framedata` measures it in the real sim.
 ATTACKS :: [?]Move_Def {
 	// 1 Jab (left hand): i10, +1 block, +8 hit; string 1,2
-	{id = 1, name = "1 Jab", button = .B1, level = .High, startup = 10, active = 2, recovery = 15, blockstun = 19, hitstun = 26, pushback = FIXED_ONE * 15 / 100, reach = FIXED_ONE * 95 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 16, cancel_from_frame = 12, cancel_until_frame = 20, source = .Jin_TK8},
+	{id = 1, name = "1 Jab", button = .B1, level = .High, startup = 10, active = 2, recovery = 15, blockstun = 19, hitstun = 26, pushback = FIXED_ONE * 15 / 100, reach = FIXED_ONE * 95 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 16, cancel_from_frame = 12, cancel_until_frame = 20, source = .Jin_TK8, extra = {{to = 33, from = 12, until = 22, prio = 1}, {to = 34, from = 12, until = 22, prio = 2, dir = .D}}},
 	// 2 Right jab: i10, 0 block, +9 hit; string 2,1
-	{id = 2, name = "2 Right jab", button = .B2, level = .High, startup = 10, active = 2, recovery = 17, blockstun = 20, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 17, cancel_from_frame = 12, cancel_until_frame = 22, source = .Jin_TK8},
+	{id = 2, name = "2 Right jab", button = .B2, level = .High, startup = 10, active = 2, recovery = 17, blockstun = 20, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 17, cancel_from_frame = 12, cancel_until_frame = 22, source = .Jin_TK8, extra = {{to = 41, from = 12, until = 22, prio = 1}, {}}},
 	// 3 left high kick: i14 High, -7 block, +4 hit (Jin_TK8 "Left High Kick")
-	{id = 3, name = "3 Left high kick", button = .B3, level = .High, startup = 14, active = 2, recovery = 21, blockstun = 17, hitstun = 28, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, source = .Jin_TK8},
+	{id = 3, name = "3 Left high kick", button = .B3, level = .High, startup = 14, active = 2, recovery = 21, blockstun = 17, hitstun = 28, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, link_to = 46, cancel_from_frame = 16, cancel_until_frame = 28, source = .Jin_TK8},
 	// 4 right roundhouse: i13 High, -9 / +10 / CH +13 (Jin_TK8), Homing: tracks a defender on the attacker's left until frame 15 (Phase 2 tracking test); the right side is not tracked
 	{id = 4, name = "4 Right roundhouse", button = .B4, level = .High, startup = 13, active = 2, recovery = 24, blockstun = 18, hitstun = 37, ch_hitstun = 40, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 115 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.Homing}, track_left = 15, track_right = 0, source = .Jin_TK8},
 	{id = 5, name = "5 Wake low kick", level = .Low, startup = 14, active = 3, recovery = 22, blockstun = 12, hitstun = 24, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
@@ -132,7 +149,7 @@ ATTACKS :: [?]Move_Def {
 	{id = 7, name = "7 Toe kick", level = .Low, startup = 10, active = 2, recovery = 16, blockstun = 10, hitstun = 22, pushback = FIXED_ONE * 10 / 100, reach = FIXED_ONE * 85 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral},
 	{id = 8, name = "8 Spring kick", level = .Mid, startup = 14, active = 3, recovery = 11, blockstun = 14, hitstun = 26, pushback = FIXED_ONE * 40 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral},
 	// 9 d/f+1 mid left punch: i13, -3 / +4 / CH +6
-	{id = 9, name = "9 d/f+1 Mid left punch", button = .B1, dir = .DF, level = .Mid, startup = 13, active = 2, recovery = 16, blockstun = 16, hitstun = 23, ch_hitstun = 25, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Jin_TK8},
+	{id = 9, name = "9 d/f+1 Mid left punch", button = .B1, dir = .DF, level = .Mid, startup = 13, active = 2, recovery = 16, blockstun = 16, hitstun = 23, ch_hitstun = 25, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, link_to = 43, cancel_from_frame = 15, cancel_until_frame = 26, source = .Jin_TK8},
 	// 10 d/f+2 mid right punch: i15, -9 / +6 / CH +11 (roadmap: launches on CH = Phase 10, flag only; reference is i16~17, so Placeholder)
 	{id = 10, name = "10 d/f+2 Mid right punch", button = .B2, dir = .DF, level = .Mid, startup = 15, active = 2, recovery = 22, blockstun = 16, hitstun = 31, ch_hitstun = 36, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Launches_On_CH}, source = .Placeholder},
 	// 11 f+2 high poke: i14, -6 / +4 (placeholder, no reference row)
@@ -144,14 +161,14 @@ ATTACKS :: [?]Move_Def {
 	// 14 d+1 crouch mid punch: i16, -8 / +2 (placeholder; NOT the Jin d+1 throw special)
 	{id = 14, name = "14 d+1 Crouch mid punch", button = .B1, dir = .D, level = .Mid, startup = 16, active = 2, recovery = 18, blockstun = 13, hitstun = 23, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Placeholder},
 	// 15 d/b+2 ducking mid punch: i16, -10 / -4; string d/b+2,2
-	{id = 15, name = "15 d/b+2 Ducking mid punch", button = .B2, dir = .DB, level = .Mid, startup = 16, active = 2, recovery = 20, blockstun = 13, hitstun = 19, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, link_to = 18, cancel_from_frame = 18, cancel_until_frame = 28, source = .Jin_TK8},
+	{id = 15, name = "15 d/b+2 Ducking mid punch", button = .B2, dir = .DB, level = .Mid, startup = 16, active = 2, recovery = 20, blockstun = 13, hitstun = 19, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, link_to = 18, cancel_from_frame = 18, cancel_until_frame = 28, source = .Jin_TK8, extra = {{to = 44, from = 18, until = 26, prio = 1}, {}}},
 	// ---- string links: startup counts from the link step; advantage is measured from the link (own active / recovery) ----
 	// 16 1,2 (High, High): -3 / +6
-	{id = 16, name = "16 1,2 Right (High)", button = .B2, level = .High, startup = 4, active = 2, recovery = 17, blockstun = 17, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	{id = 16, name = "16 1,2 Right (High)", button = .B2, level = .High, startup = 4, active = 2, recovery = 17, blockstun = 17, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 39, cancel_from_frame = 8, cancel_until_frame = 18, source = .Jin_TK8, extra = {{to = 40, from = 8, until = 18, prio = 1}, {}}},
 	// 17 2,1 (High, Mid): -3 / +6
-	{id = 17, name = "17 2,1 Left (Mid)", button = .B1, level = .Mid, startup = 5, active = 2, recovery = 18, blockstun = 18, hitstun = 27, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	{id = 17, name = "17 2,1 Left (Mid)", button = .B1, level = .Mid, startup = 5, active = 2, recovery = 18, blockstun = 18, hitstun = 27, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 42, cancel_from_frame = 8, cancel_until_frame = 20, source = .Jin_TK8},
 	// 18 d/b+2,2 (Mid, High): -12 / -7
-	{id = 18, name = "18 d/b+2,2 Right (High)", button = .B2, level = .High, startup = 7, active = 2, recovery = 24, blockstun = 15, hitstun = 20, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	{id = 18, name = "18 d/b+2,2 Right (High)", button = .B2, level = .High, startup = 7, active = 2, recovery = 24, blockstun = 15, hitstun = 20, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 45, cancel_from_frame = 10, cancel_until_frame = 18, source = .Jin_TK8},
 	// 19 b+2,1 (Mid, Mid): -9 / +2
 	{id = 19, name = "19 b+2,1 Left (Mid)", button = .B1, level = .Mid, startup = 6, active = 2, recovery = 20, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
 	// 20 GRAYBOX Absolute (the old button-4 row, ADR 0009 knockdown tests / goldens): d/b+3, NOT a Jin move; removed when Phase 6 / 8 give real launchers and unblockables
@@ -181,6 +198,37 @@ ATTACKS :: [?]Move_Def {
 	{id = 31, name = "31 d/f+3,3 Left (High)", button = .B3, level = .High, startup = 8, active = 2, recovery = 22, blockstun = 17, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
 	// 32 f+3~3 Stinger (Mid, High): -8 / +8 (Jin_TK8 "Left Sidekick > Stinger"; startup from the link is ours)
 	{id = 32, name = "32 f+3~3 Stinger (High)", button = .B3, level = .High, startup = 8, active = 2, recovery = 22, blockstun = 17, hitstun = 33, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	// ---- Phase 3 string links (ADR 0024): startup counts from the link step; advantage is measured from the link ----
+	// 33 1,3 Single Low (Low): Jin -12 / -1; startup from the link is ours
+	{id = 33, name = "33 1,3 Left (Low)", button = .B3, level = .Low, startup = 9, active = 2, recovery = 24, blockstun = 15, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 35, cancel_from_frame = 11, cancel_until_frame = 24, source = .Jin_TK8, extra = {{to = 36, from = 11, until = 24, prio = 1}, {}}},
+	// 34 1,d+3 (High, Low): the directional branch of 1,3, placeholder -14 / -3 (slower than 1,3 so the two are told apart by data)
+	{id = 34, name = "34 1,d+3 Left (Low)", button = .B3, level = .Low, startup = 11, active = 2, recovery = 25, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	// 35 1,3,4 Double Low (Low): Jin -13 / +3, CH launch is Phase 10 (flag only)
+	{id = 35, name = "35 1,3,4 Right (Low)", button = .B4, level = .Low, startup = 10, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link, .Launches_On_CH}, source = .Jin_TK8},
+	// 36 1,3,2 stress chain (High): placeholder -9 / +2
+	{id = 36, name = "36 1,3,2 Right (High)", button = .B2, level = .High, startup = 8, active = 2, recovery = 20, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 37, cancel_from_frame = 10, cancel_until_frame = 22, source = .Placeholder},
+	// 37 1,3,2,1 stress chain (Mid): placeholder -10 / +2
+	{id = 37, name = "37 1,3,2,1 Left (Mid)", button = .B1, level = .Mid, startup = 7, active = 2, recovery = 21, blockstun = 14, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 38, cancel_from_frame = 9, cancel_until_frame = 22, source = .Placeholder},
+	// 38 1,3,2,1,4 stress chain end (Mid): placeholder -13 / +5
+	{id = 38, name = "38 1,3,2,1,4 Right (Mid)", button = .B4, level = .Mid, startup = 9, active = 2, recovery = 27, blockstun = 17, hitstun = 35, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	// 39 1,2,3 Axe Kick (Mid): Jin block +0, hit is ours (+8; the reference +31d is a knockdown, Phase 10)
+	{id = 39, name = "39 1,2,3 Axe kick (Mid)", button = .B3, level = .Mid, startup = 10, active = 2, recovery = 15, blockstun = 18, hitstun = 26, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	// 40 1,2,4 Spinning Hook Kick (High): Jin block -4, hit is ours (+6; the reference +23a launches, Phase 10)
+	{id = 40, name = "40 1,2,4 Hook kick (High)", button = .B4, level = .High, startup = 9, active = 2, recovery = 18, blockstun = 17, hitstun = 27, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	// 41 2,4 Switchblade (High): Jin -13 / +7
+	{id = 41, name = "41 2,4 Switchblade (High)", button = .B4, level = .High, startup = 8, active = 2, recovery = 26, blockstun = 16, hitstun = 36, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	// 42 2,1,4 Roundhouse (Mid): Jin -10 / +3, CH launch is Phase 10 (flag only)
+	{id = 42, name = "42 2,1,4 Roundhouse (Mid)", button = .B4, level = .Mid, startup = 9, active = 2, recovery = 24, blockstun = 17, hitstun = 30, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link, .Launches_On_CH}, source = .Jin_TK8},
+	// 43 d/f+1,4 High Roundhouse (High): Jin -9 / +10, CH launch is Phase 10 (flag only)
+	{id = 43, name = "43 d/f+1,4 Roundhouse (High)", button = .B4, level = .High, startup = 8, active = 2, recovery = 23, blockstun = 17, hitstun = 36, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link, .Launches_On_CH}, source = .Jin_TK8},
+	// 44 d/b+2,3 Cascade Kick (Mid): Jin -8 / +7 (the reference marks the hit airborne, not modelled)
+	{id = 44, name = "44 d/b+2,3 Cascade kick (Mid)", button = .B3, level = .Mid, startup = 10, active = 2, recovery = 22, blockstun = 17, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
+	// 45 d/b+2,2,3 Savage Sword kick (Mid): Jin block -9, hit is ours (+8; the reference +20a launches, Phase 10)
+	{id = 45, name = "45 d/b+2,2,3 Kick (Mid)", button = .B3, level = .Mid, startup = 10, active = 2, recovery = 23, blockstun = 17, hitstun = 34, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	// 46 3,1 Follow-up Punch (High): Jin -1 / +7
+	{id = 46, name = "46 3,1 Follow-up punch (High)", button = .B1, level = .High, startup = 8, active = 2, recovery = 14, blockstun = 16, hitstun = 24, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 47, cancel_from_frame = 10, cancel_until_frame = 18, source = .Jin_TK8},
+	// 47 3,1,4 Kishin Rekko (Low): Jin -13 / +3, CH launch is Phase 10 (flag only)
+	{id = 47, name = "47 3,1,4 Kishin Rekko (Low)", button = .B4, level = .Low, startup = 10, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link, .Launches_On_CH}, source = .Jin_TK8},
 }
 WAKE_ATTACK_FIRST :: 5 // attack id of Wake_Low_Kick; ids 5..8 follow the state order
 WAKE_ATTACK_LAST :: 8
@@ -245,6 +293,62 @@ move_for_command :: proc "contextless" (button: Button, d: Cmd_Dir) -> i32 {
 attack_row :: proc "contextless" (id: i32) -> Move_Def {
 	rows := ATTACKS
 	return rows[clamp(int(id) - 1, 0, len(rows) - 1)]
+}
+
+// Branch `k` (0 .. MAX_BRANCHES - 1) of a row: 0 = the primary (link_to), 1.. = `extra`. `to == 0` = no branch in that slot.
+row_branch :: proc "contextless" (r: Move_Def, k: int) -> Branch {
+	if k == 0 {return {to = r.link_to, from = r.cancel_from_frame, until = r.cancel_until_frame}}
+	if k > 0 && k < MAX_BRANCHES {return r.extra[k - 1]}
+	return {}
+}
+
+// Does any branch of `r` lead to row `id`? (the parent search of the audit tools and tests)
+row_links_to :: proc "contextless" (r: Move_Def, id: i32) -> bool {
+	if id == 0 {return false}
+	for k in 0 ..< MAX_BRANCHES {
+		if row_branch(r, k).to == id {return true}
+	}
+	return false
+}
+
+// The row whose branch leads to `id` (0 = none; every link row of the table has exactly one parent).
+link_parent :: proc "contextless" (id: i32) -> i32 {
+	rows := ATTACKS
+	for r in rows {
+		if row_links_to(r, id) {return r.id}
+	}
+	return 0
+}
+
+// The branch of `row` a fighter's buffered presses take at parent frame `n` (Tekken numbering), or `{}` (to == 0) if none.
+// `pressed` = the attack buttons with an unconsumed press edge inside the attack buffer; `pad[b]` = the direction held on the
+// newest such edge of button b. Specificity wins (a branch with `dir` set over a neutral one), then the lower `prio`,
+// then the earlier slot. Pure and shared by the sim and the tests.
+pick_branch :: proc "contextless" (row: Move_Def, n: i32, pad: [Button]Cmd_Dir, pressed: Input) -> Branch {
+	best: Branch
+	best_score := min(i32)
+	for k in 0 ..< MAX_BRANCHES {
+		b := row_branch(row, k)
+		if b.to == 0 || n < b.from || n > b.until {continue}
+		btn := attack_row(b.to).button
+		if btn not_in pressed {continue}
+		if b.dir != .Neutral && pad[btn] != b.dir {continue}
+		score := (b.dir != .Neutral ? 1000 : 0) - b.prio * 10 - i32(k)
+		if score > best_score {
+			best, best_score = b, score
+		}
+	}
+	return best
+}
+
+// The gap between the parent's stun ending and the follow-up's first active frame when the follow-up press takes the branch at parent
+// frame `n` (Tekken numbering): <= 0 = the follow-up lands while the defender is still locked (a true string: guaranteed after a hit,
+// blockstring on block), > 0 = that many free frames for the defender (a delayed press: the fuzzy-guard window, the defender may duck,
+// mash or step; a stand guard that is held simply guards again). `kind` picks the stun (.Blocked blockstun, .Hit hitstun). Pure data;
+// `test_p3_sync_the_gap_formula_matches_the_real_sim` verifies it against the sim.
+branch_gap :: proc "contextless" (parent, link: Move_Def, n: i32, kind: Hit_Kind) -> i32 {
+	stun := kind == .Blocked ? parent.blockstun : parent.hitstun
+	return n + link.startup - (parent.startup + stun + 1)
 }
 
 attack_total :: proc "contextless" (r: Move_Def) -> i32 {

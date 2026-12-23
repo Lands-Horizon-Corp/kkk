@@ -1,5 +1,24 @@
 # Journal (newest first)
 
+## 2026-12-23 (cross-phase recheck of Phases 1 to 3; ADR 0026)
+
+- Gap: the combination fuzz had no Phase 3 string. Added 15 families (60 total) to `tests/combo`; trans2 pairs 3 600 x 3 gaps x 2 players, anim pairs 7 200, all pass. New category `xphase` (11 tests): every command from every movement state, 60 seeds x 600 frames of random mixed chains, determinism / mirror / rollback, hit-level matrix of every row, frame-advantage table (doc vs data vs real sim), crossings and mixups. No `src/sim` change, no bug found in the sim (two test-side mistakes fixed along the way: a repeated row is an entry too; a Low-startup move needs the wall pin). Goldens unchanged.
+- Sheets: 7 new `seq_xphase_*`; read all 23 `seq_*` sheets plus `p2_df3 p2_f4 p2_d4 p2_db4 p3_db223 p3_314`. No pops. Open design item: `d+1 d/b+2 d/b+4 d/f+3 d/f+4 3,1,4` look crouched but keep the 1.0 m hurt cylinder (only `d+3` / `d+4` have crush, ending before the squat does).
+- Next: decide the crouch-hurtbox rule for crouch moves (Phase 6), then Phase 4 chords.
+
+## 2026-12-23 (Tekken crouch pose, render only; ADR 0025)
+
+- Crouch and every `d+` move were a kneeling lunge. New `crouch_spec`: squat, both feet planted wide, knees over the toes (min knee 0.2 m, was 0.05), pelvis 0.285 m, lean 0.6; crouch walk / dash / guard / Rising share it. d+ moves keep the feet planted (hips shift, limb reaches: punch arm 0.5 m extended), `b+3` / `b+4` sway back 0.55 rad, `d+3,3` rises over 8 ticks (pelvis 0.08 m per tick, was 0.15), the Blender eases a big drop into an Attack longer. `src/sim` and goldens untouched.
+- Tests: `tests/anim/crouch_test.odin` (6 new); 2 old assertions relaxed because they encoded the kneel (reasons in ADR 0025). Viewed 17 sheets plus the crouch sequences.
+- Next: judge the squat in the real renderer (`make run`): stance width, hip height, the d+3 / d+4 sweep.
+
+## 2026-12-23 (Phase 3 strings; ADR 0024)
+
+- Rows 33..47: 15 hand + foot strings and stress chains. `Move_Def.extra: [2]Branch` (3 branches per row), `pick_branch` (direction specificity > `prio` > slot), `branch_gap` (fuzzy-guard / delay data). A hit starter is guaranteed on every branch, block gives a true blockstring at the window start.
+- Render: link strike snaps earlier, Low links take the crouch pose; `d+3,3` kneel-to-kick pop reduced (numbers and sheets).
+- Tests: category `p3` (25), p0 / p1 / trans2 edited minimally, 2 anim tests; golden hashes unchanged (the three golden tests pass without edit); `make framedata` 0 FAIL; `make transitions` clean. 15 `p3_*` presets read by eye.
+- Next: Phase 4 chords. Judge the `p3_*` sheets in the real renderer (`make run`, checklist 8e in combat.md).
+
 ## 2026-12-23 (Phase 2 legs; ADR 0023)
 
 - Buttons `3` / `4` built: rows 3, 4 real, ids 20..32 appended (11 singles incl. graybox Absolute at `d/b+3`, 3 leg strings). New data: `track_left/right` (homing), `crush_from/until` (high crush), flags `Crumple_On_CH`, `Forced_Crouch` (stance bits in `block_stance`).

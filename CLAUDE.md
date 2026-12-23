@@ -35,6 +35,7 @@ Always build through the wrapper (adds sokol collection + linker flags):
 
 ## Rules
 
+- Every roadmap phase follows `docs/phase-workflow.md` (plan, reuse audit, code, tests, simulate, iterate until smooth, close).
 - Follow `.claude/skills/odin-conventions/SKILL.md` for code style.
 - Every structural change → ADR in `docs/decisions/`. Every new/changed system → update its `docs/systems/` page.
 - Markdown must pass `make lint` (auto-fix: `make lint-fix`; config `.markdownlint-cli2.jsonc`).

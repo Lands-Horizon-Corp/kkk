@@ -3,7 +3,7 @@ package sim_tests
 // CATEGORY: TRANS2. Attack <-> movement integration (ADR 0022, docs/systems/transitions-attacks.md): every movement state x
 // every hand-move input (the press starts the move, a press up to 4 f early is honoured and 5 f early is not, P1 = P2), every
 // move row and stun x every movement key (no cancel out of a move, no dead Neutral frame at its end), the string link
-// windows, and COMBINATION FUZZ: every ordered pair of the 32 action families (movement and attacks), random triples and
+// windows, and COMBINATION FUZZ: every ordered pair of the action families (movement and attacks), random triples and
 // quadruples with a fixed seed, and attacker x defender interaction sequences. Each run checks the invariants every frame,
 // no dead Neutral frame under a steady pad, no PHANTOM attack (a move starts only from a fresh unconsumed press of its
 // button), no STUCK fighter, P1 / P2 mirror, and a rollback from the middle of the sequence. `make test-cat CAT=trans2`.
@@ -212,15 +212,27 @@ t2_expected_end :: proc(mask: Input, stun: bool, crouch_ok: bool) -> Fighter_Sta
 
 T2_MOVE_MASKS :: [?]Input{{}, {.Right}, {.Left}, {.Up}, {.Down}, {.Up, .Right}, {.Up, .Left}, {.Down, .Right}, {.Down, .Left}}
 
+t2_dir_keys :: proc(d: Cmd_Dir) -> Input {
+	#partial switch d {
+	case .F: return {.Right}
+	case .B: return {.Left}
+	case .D: return {.Down}
+	case .DF: return {.Down, .Right}
+	case .DB: return {.Down, .Left}
+	}
+	return {}
+}
+
 t2_pad_of :: proc(id: i32) -> Input {
 	row := attack_row(id)
-	p := Input{row.button}
-	#partial switch row.dir {
-	case .F: p += {.Right}
-	case .B: p += {.Left}
-	case .D: p += {.Down}
-	case .DF: p += {.Down, .Right}
-	case .DB: p += {.Down, .Left}
+	return Input{row.button} + t2_dir_keys(row.dir)
+}
+
+// The pad of the follow-up press that takes branch `to` of row `parent` (its button plus the branch direction).
+t2_branch_pad :: proc(parent, to: i32) -> Input {
+	p := Input{attack_row(to).button}
+	for k in 0 ..< MAX_BRANCHES {
+		if b := row_branch(attack_row(parent), k); b.to == to {p += t2_dir_keys(b.dir)}
 	}
 	return p
 }
@@ -231,17 +243,24 @@ t2_row :: proc(id: i32, who: int, sf: int) -> (s: Game_State, ok: bool) {
 	init(&s)
 	me := &s.fighters[who]
 	if .String_Link in row.flags {
-		parent: i32
-		rows := ATTACKS
-		for r in rows {
-			if r.link_to == id {parent = r.id}
+		chain: [8]i32 // the link rows from `id` back to the first move
+		n := 0
+		cur := id
+		for (cur != 0 && .String_Link in attack_row(cur).flags && n < len(chain)) {
+			chain[n] = cur
+			n += 1
+			cur = link_parent(cur)
 		}
-		step(&s, tt_in(who, t2_pad_of(parent)))
-		for _ in 0 ..< 40 {
-			if me.state == .Attack && me.atk == id {break}
-			step(&s, tt_in(who, Input{row.button}))
-			if me.state == .Attack && me.atk == id {break}
-			step(&s, tt_in(who, {}))
+		step(&s, tt_in(who, t2_pad_of(cur)))
+		for k := n - 1; k >= 0; k -= 1 {
+			target := chain[k]
+			pad := t2_branch_pad(link_parent(target), target)
+			for _ in 0 ..< 40 {
+				if me.state == .Attack && me.atk == target {break}
+				step(&s, tt_in(who, pad))
+				if me.state == .Attack && me.atk == target {break}
+				step(&s, tt_in(who, {}))
+			}
 		}
 	} else {
 		step(&s, tt_in(who, t2_pad_of(id)))
@@ -350,40 +369,45 @@ test_trans2_string_link_window_edges_for_every_link :: proc(t: ^testing.T) {
 	rows := ATTACKS
 	links := 0
 	for r in rows {
-		if r.link_to == 0 {continue}
-		link := attack_row(r.link_to)
-		total := int(attack_total(r))
-		from, until := int(r.cancel_from_frame), int(r.cancel_until_frame)
-		for who in 0 ..< 2 {
-			for tp in 1 ..= total + 4 {
-				s, ok := t2_row(r.id, who, 0)
-				testing.expect(t, ok)
-				f := &s.fighters[who]
-				entry, row := -1, i32(0)
-				for n in 1 ..= total + 20 {
-					ps, pa := f.state, f.atk
-					inp: Input
-					if n == tp || n == tp + 1 {inp = {link.button}}
-					step(&s, tt_in(who, inp))
-					if entry < 0 && t2_entered(f, ps, pa) {entry, row = n, f.atk}
-				}
-				switch {
-				case tp >= from - 1 - ATTACK_BUFFER_FRAMES && tp <= from - 2:
-					testing.expectf(t, entry == from - 1 && row == r.link_to, "row %d P%d press %d: want a buffered link at %d, got %d row %d", r.id, who + 1, tp, from - 1, entry, row)
-				case tp >= from - 1 && tp <= until - 1:
-					testing.expectf(t, entry == tp && row == r.link_to, "row %d P%d press %d: want the link at %d, got %d row %d", r.id, who + 1, tp, tp, entry, row)
-				case tp >= until && tp <= total - 1 - ATTACK_BUFFER_FRAMES:
-					testing.expectf(t, entry < 0, "row %d P%d press %d (window closed, move not over): started row %d at %d", r.id, who + 1, tp, row, entry)
-				case tp >= total - ATTACK_BUFFER_FRAMES && tp <= total:
-					testing.expectf(t, entry == total && row != r.link_to && row == move_for_command(link.button, .Neutral), "row %d P%d press %d: want a fresh move at %d, got %d row %d", r.id, who + 1, tp, total, entry, row)
-				case tp > total:
-					testing.expectf(t, entry == tp && row != r.link_to, "row %d P%d press %d (free): got %d row %d", r.id, who + 1, tp, entry, row)
+		for k in 0 ..< MAX_BRANCHES {
+			b := row_branch(r, k)
+			if b.to == 0 {continue}
+			link := attack_row(b.to)
+			pad := t2_branch_pad(r.id, b.to)
+			fresh := move_for_command(link.button, b.dir) // what the same press is once the move is over
+			total := int(attack_total(r))
+			from, until := int(b.from), int(b.until)
+			for who in 0 ..< 2 {
+				for tp in 1 ..= total + 4 {
+					s, ok := t2_row(r.id, who, 0)
+					testing.expect(t, ok)
+					f := &s.fighters[who]
+					entry, row := -1, i32(0)
+					for n in 1 ..= total + 20 {
+						ps, pa := f.state, f.atk
+						inp: Input
+						if n == tp || n == tp + 1 {inp = pad}
+						step(&s, tt_in(who, inp))
+						if entry < 0 && t2_entered(f, ps, pa) {entry, row = n, f.atk}
+					}
+					switch {
+					case tp >= from - 1 - ATTACK_BUFFER_FRAMES && tp <= from - 2:
+						testing.expectf(t, entry == from - 1 && row == b.to, "row %d -> %d P%d press %d: want a buffered link at %d, got %d row %d", r.id, b.to, who + 1, tp, from - 1, entry, row)
+					case tp >= from - 1 && tp <= until - 1:
+						testing.expectf(t, entry == tp && row == b.to, "row %d -> %d P%d press %d: want the link at %d, got %d row %d", r.id, b.to, who + 1, tp, tp, entry, row)
+					case tp >= until && tp <= total - 1 - ATTACK_BUFFER_FRAMES:
+						testing.expectf(t, entry < 0, "row %d -> %d P%d press %d (window closed, move not over): started row %d at %d", r.id, b.to, who + 1, tp, row, entry)
+					case tp >= total - ATTACK_BUFFER_FRAMES && tp <= total:
+						testing.expectf(t, entry == total && row != b.to && row == fresh, "row %d -> %d P%d press %d: want a fresh move at %d, got %d row %d", r.id, b.to, who + 1, tp, total, entry, row)
+					case tp > total:
+						testing.expectf(t, entry == tp && row != b.to, "row %d -> %d P%d press %d (free): got %d row %d", r.id, b.to, who + 1, tp, entry, row)
+					}
 				}
 			}
+			links += 1
 		}
-		links += 1
 	}
-	testing.expect_value(t, links, 7) // 1,2  2,1  d/b+2,2  b+2,1 (Phase 1)  d+3,3  d/f+3,3  f+3~3 (Phase 2)
+	testing.expect_value(t, links, 22) // Phase 1: 4 links, Phase 2: 3, Phase 3: 15 (every link row has exactly one branch leading to it)
 }
 
 // A link row is never started by a press: the follow-up button out of Neutral is the plain neutral move.

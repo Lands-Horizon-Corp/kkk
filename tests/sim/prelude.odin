@@ -124,6 +124,13 @@ Move_Def :: sim.Move_Def
 Move_Source :: sim.Move_Source
 Cmd_Dir :: sim.Cmd_Dir
 move_for_command :: sim.move_for_command
+Branch :: sim.Branch
+MAX_BRANCHES :: sim.MAX_BRANCHES
+row_branch :: sim.row_branch
+row_links_to :: sim.row_links_to
+link_parent :: sim.link_parent
+pick_branch :: sim.pick_branch
+branch_gap :: sim.branch_gap
 is_move_row :: sim.is_move_row
 WAKE_ATTACK_FIRST :: sim.WAKE_ATTACK_FIRST
 WAKE_ATTACK_LAST :: sim.WAKE_ATTACK_LAST

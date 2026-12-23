@@ -2,7 +2,7 @@ package anim_tests
 
 // Smoothness of COMBINATIONS (ADR 0022): the same action families as the sim category trans2 (tests/combo), chained back to back
 // through the real sim and the render-side blender. The single-transition limits of move_test.odin (CONT_JOINT / CONT_PELVIS /
-// CONT_LEAN per tick, planted foot slide) must hold across every ordered pair of the 32 families, three-step chains and the
+// CONT_LEAN per tick, planted foot slide) must hold across every ordered pair of every family, three-step chains and the
 // named long sequence, not only for one transition at a time. Failures name the chain, the tick and the states.
 import "core:fmt"
 import "core:testing"

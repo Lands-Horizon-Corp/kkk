@@ -126,6 +126,13 @@ blend_pose :: proc "contextless" (b: ^Blender, f: ^sim.Fighter, who: int, frame:
 			need = max(need, i32(linalg.length(b.from.foot[side] - target.foot[side]) * 7))
 		}
 		b.n = max(b.n, min(need, 8))
+		if f.state == .Attack {
+			// A big drop (a standing jab into a low kick that starts from the squat, ADR 0025) takes up to startup - 2 ticks: still finished
+			// one tick before the first live frame, so the strike tip is exact, but the pelvis moves less than 0.12 m per tick.
+			row := sim.attack_row(sim.is_move_row(f.atk) ? f.atk : 1)
+			drop := max(b.from.pelvis.z - target.pelvis.z, 0)
+			b.n = max(b.n, min(i32(drop * 10), max(row.startup - 2, 0), 8))
+		}
 	}
 	out := target
 	since := sf - b.base

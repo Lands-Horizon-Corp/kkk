@@ -43,6 +43,11 @@ test_p0_happy_move_def_rows_are_pinned :: proc(t: ^testing.T) {
 		{21, 14, 2, 28, 15, 26}, {22, 16, 2, 24, 19, 31}, {23, 15, 2, 27, 16, 27}, {24, 16, 2, 28, 19, 30},
 		{25, 20, 2, 27, 17, 33}, {26, 16, 2, 24, 21, 32}, {27, 17, 2, 26, 22, 34}, {28, 12, 2, 22, 17, 28},
 		{29, 20, 2, 24, 27, 35}, {30, 8, 2, 24, 18, 29}, {31, 8, 2, 22, 17, 29}, {32, 8, 2, 22, 17, 33},
+		// Phase 3 (ADR 0024) string links, startup counted from the link
+		{33, 9, 2, 24, 15, 26}, {34, 11, 2, 25, 14, 25}, {35, 10, 2, 26, 16, 32}, {36, 8, 2, 20, 14, 25},
+		{37, 7, 2, 21, 14, 26}, {38, 9, 2, 27, 17, 35}, {39, 10, 2, 15, 18, 26}, {40, 9, 2, 18, 17, 27},
+		{41, 8, 2, 26, 16, 36}, {42, 9, 2, 24, 17, 30}, {43, 8, 2, 23, 17, 36}, {44, 10, 2, 22, 17, 32},
+		{45, 10, 2, 23, 17, 34}, {46, 8, 2, 14, 16, 24}, {47, 10, 2, 26, 16, 32},
 	}
 	testing.expect_value(t, len(ATTACKS), len(want))
 	rows := ATTACKS
@@ -74,8 +79,10 @@ test_p0_happy_data_only_fields_are_inert_and_never_applied :: proc(t: ^testing.T
 			want_flags = {.Crumple_On_CH}
 		case 28, 29:
 			want_flags = {.Forced_Crouch}
-		case 16 ..= 19, 30 ..= 32:
+		case 16 ..= 19, 30 ..< 32 + 1, 33, 34, 36 ..= 41, 44 ..= 46:
 			want_flags = {.String_Link}
+		case 35, 42, 43, 47:
+			want_flags = {.String_Link, .Launches_On_CH} // Phase 3: Jin counter-hit launchers, flag only (Phase 10)
 		}
 		testing.expectf(t, r.flags == want_flags, "%s: flags %v", r.name, r.flags)
 	}

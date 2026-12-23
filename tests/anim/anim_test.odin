@@ -867,8 +867,8 @@ test_anim_crouch_dash_lunges_low_and_returns_to_the_crouch :: proc(t: ^testing.T
 	mid := mk(.Crouch_Dash, sim.CROUCH_DASH_FRAMES / 2)
 	pm := pose_for(&mid, 0)
 	testing.expect(t, pm.head.y < 1.15, "the dash keeps the crouch height (it crushes highs)")
-	testing.expect(t, pm.foot[.L].x > pc.foot[.L].x + 0.25, "front foot reaches forward")
-	testing.expect(t, pm.foot[.R].x < pc.foot[.R].x - 0.2, "back foot trails")
+	testing.expect(t, pm.foot[.L].x > pc.foot[.L].x + 0.20, "front foot reaches forward") // measured 0.22 / 0.14 m; 0.25 / 0.20 before ADR 0025 (the old kneeling lunge)
+	testing.expect(t, pm.foot[.R].x < pc.foot[.R].x - 0.12, "back foot trails")
 	testing.expect(t, !pm.planted[.L] && !pm.planted[.R], "mid-slide nothing is planted")
 	for sf in ([?]i32{0, sim.CROUCH_DASH_FRAMES}) {
 		e := mk(.Crouch_Dash, sf)

@@ -83,6 +83,24 @@ pad_of :: proc(id: i32) -> Input {
 	return p
 }
 
+// The pad of the follow-up press into link row `to` of row `parent`: its button plus the direction of the branch.
+link_pad_of :: proc(parent, to: i32) -> Input {
+	p := Input{sim.attack_row(to).button}
+	for k in 0 ..< sim.MAX_BRANCHES {
+		b := sim.row_branch(sim.attack_row(parent), k)
+		if b.to != to {continue}
+		switch b.dir {
+		case .Neutral:
+		case .F: p += F
+		case .B: p += B
+		case .D: p += D
+		case .DF: p += D | F
+		case .DB: p += D | B
+		}
+	}
+	return p
+}
+
 probe_attack_in :: proc(st: State) {
 	snaps: [2]Game
 	holds: [2]Input
@@ -166,18 +184,25 @@ build_row :: proc(id: i32, who: int, sf: int) -> (g: Game, ok: bool) {
 	sim.init(&s)
 	me := &s.fighters[who]
 	if .String_Link in row.flags {
-		parent: i32
-		rows := sim.ATTACKS
-		for r in rows {
-			if r.link_to == id {parent = r.id}
+		chain: [8]i32 // the rows from `id` back to the first move
+		n := 0
+		cur := id
+		for (cur != 0 && .String_Link in sim.attack_row(cur).flags && n < len(chain)) {
+			chain[n] = cur
+			n += 1
+			cur = sim.link_parent(cur)
 		}
-		step_with(&s, who, pad_of(parent), {})
-		if me.state != .Attack || me.atk != parent {return}
-		for _ in 0 ..< 40 {
-			if me.state == .Attack && me.atk == id {break}
-			step_with(&s, who, {row.button}, {})
-			if me.state == .Attack && me.atk == id {break}
-			step_with(&s, who, {}, {})
+		step_with(&s, who, pad_of(cur), {})
+		if me.state != .Attack || me.atk != cur {return}
+		for k := n - 1; k >= 0; k -= 1 {
+			target := chain[k]
+			pad := link_pad_of(sim.link_parent(target), target)
+			for _ in 0 ..< 40 {
+				if me.state == .Attack && me.atk == target {break}
+				step_with(&s, who, pad, {})
+				if me.state == .Attack && me.atk == target {break}
+				step_with(&s, who, {}, {})
+			}
 		}
 		if me.state != .Attack || me.atk != id || me.state_frame != 0 {return}
 	} else {
@@ -298,16 +323,17 @@ probe_out :: proc(sub: Subject, b: ^strings.Builder) {
 
 // ---------------------------------------------------------------- string link edges
 
-probe_link_edges :: proc(parent: i32, b: ^strings.Builder) {
+probe_link_edges :: proc(parent: i32, br: sim.Branch, b: ^strings.Builder) {
 	row := sim.attack_row(parent)
-	link := sim.attack_row(row.link_to)
+	link := sim.attack_row(br.to)
+	link_pad := link_pad_of(parent, br.to)
 	total := int(sim.attack_total(row))
 	g, ok := build_row(parent, 0, 0)
 	if !ok {
 		flag("RECIPE", .Attack, "link parent %d not reachable", parent)
 		return
 	}
-	fmt.sbprintf(b, "### %s then %s (window Tekken frames %d..%d, parent %d f)\n\n", row.name, link.name, row.cancel_from_frame, row.cancel_until_frame, total)
+	fmt.sbprintf(b, "### %s then %s (window Tekken frames %d..%d, parent %d f)\n\n", row.name, link.name, br.from, br.until, total)
 	fmt.sbprintf(b, "| Press steps (button %v tapped 2 f) | Result | Move starts at step |\n| --- | --- | --- |\n", link.button)
 	tr := new(Trace)
 	defer free(tr)
@@ -329,14 +355,14 @@ probe_link_edges :: proc(parent: i32, b: ^strings.Builder) {
 		fmt.sbprintf(b, "| %d..%d | %s | %d..%d |\n", lo, hi, what, n_lo, n_hi)
 	}
 	for t in 1 ..= total + 8 {
-		p := Plan{kind = .Pad, t0 = t, hold = {}, pad = {link.button}}
+		p := Plan{kind = .Pad, t0 = t, hold = {}, pad = link_pad}
 		run(tr, g, 0, &p, min(N_STEPS, total + 20))
 		first, r, _ := attack_entries(tr, t)
 		k: Key
 		switch {
 		case first < 0: k = {0, 0}
-		case r == row.link_to && first == t: k = {1, r}
-		case r == row.link_to: k = {2, r}
+		case r == br.to && first == t: k = {1, r}
+		case r == br.to: k = {2, r}
 		case: k = {3, r}
 		}
 		if k != prev {
@@ -412,7 +438,9 @@ attack_main :: proc(summary: bool) {
 		w(&out, "## String link edges\n\n")
 		w(&out, "The first move is started on step 0; the follow-up button is tapped on step N (steps count after the first move's entry; Tekken frame = step + 1).\n\n")
 		for r in rows {
-			if r.link_to != 0 {probe_link_edges(r.id, &out)}
+			for k in 0 ..< sim.MAX_BRANCHES {
+				if br := sim.row_branch(r, k); br.to != 0 {probe_link_edges(r.id, br, &out)}
+			}
 		}
 	}
 	// findings

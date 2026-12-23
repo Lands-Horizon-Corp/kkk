@@ -697,13 +697,51 @@ move_pad :: proc(id: i32) -> Input {
 	return p
 }
 
-// The string starter whose follow-up is link row `id` (0 = `id` is not a link).
+// The row whose branch leads to link row `id` (0 = `id` is not a link).
 starter_of :: proc(id: i32) -> i32 {
-	rows := sim.ATTACKS
-	for r in rows {
-		if r.link_to == id && id != 0 {return r.id}
+	if id == 0 {return 0}
+	return sim.link_parent(id)
+}
+
+// The string from its first move to `id` (root first): 1,3,2 -> {1, 33, 36}. Returns the number of rows.
+chain_of :: proc(id: i32, buf: ^[8]i32) -> int {
+	n := 0
+	cur := id
+	for cur != 0 && n < len(buf) {
+		buf[n] = cur
+		n += 1
+		cur = starter_of(cur)
 	}
-	return 0
+	for i in 0 ..< n / 2 {
+		buf[i], buf[n - 1 - i] = buf[n - 1 - i], buf[i]
+	}
+	return n
+}
+
+// The branch of `parent` that leads to link row `to`.
+branch_to :: proc(parent, to: i32) -> sim.Branch {
+	for k in 0 ..< sim.MAX_BRANCHES {
+		if b := sim.row_branch(sim.attack_row(parent), k); b.to == to {return b}
+	}
+	return {}
+}
+
+// The pad of the follow-up press into link row `to` (its button plus the direction of the branch).
+link_pad :: proc(parent, to: i32) -> Input {
+	p := Input{sim.attack_button(to)}
+	#partial switch branch_to(parent, to).dir {
+	case .D:
+		p += {.Down}
+	case .F:
+		p += {.Right}
+	case .B:
+		p += {.Left}
+	case .DF:
+		p += {.Down, .Right}
+	case .DB:
+		p += {.Down, .Left}
+	}
+	return p
 }
 
 // Measured frame advantage of attack row `id`: P1 swings once, P2 holds `def` (a blocking pose or nothing) or, with `ch`,
@@ -717,19 +755,19 @@ measure_advantage :: proc(id: i32, def: Input, ch := false) -> (adv: int, kind: 
 	sim.init(&s)
 	s.fighters[0].pos = {sim.ARENA_RADIUS - sim.FIXED_ONE * 12 / 10, 0}
 	s.fighters[1].pos = {sim.ARENA_RADIUS, 0}
-	first := starter_of(id)
-	link_at := first != 0 ? int(sim.attack_row(first).cancel_from_frame) + 1 : 0
+	chain: [8]i32
+	cn := chain_of(id, &chain)
+	press: [8]int // the step each row of the chain is pressed: the first move at step 2, a follow-up on the first step its window opens (the press step is frame 1 of the link)
+	press[0] = 2
+	for k in 1 ..< cn {
+		press[k] = press[k - 1] + int(branch_to(chain[k - 1], chain[k]).from) - 1
+	}
 	a_free, d_free := -1, -1
 	was_a, was_d := false, false
 	for i in 0 ..< 220 {
 		p1, p2 := Input{}, def
-		switch {
-		case first != 0 && i == 2:
-			p1 = move_pad(first)
-		case first != 0 && i == link_at:
-			p1 = {sim.attack_button(id)}
-		case first == 0 && i == 2:
-			p1 = move_pad(id)
+		for k in 0 ..< cn {
+			if i == press[k] {p1 = k == 0 ? move_pad(chain[0]) : link_pad(chain[k - 1], chain[k])}
 		}
 		if ch && i == 2 {p2 = {.Down, .Right, .B3}} // P2 d/b+3 = the graybox Absolute (row 20, 40 f startup)
 		sim.step(&s, {p1, p2})
@@ -756,7 +794,7 @@ attack_section :: proc() {
 		if !sim.is_move_row(m.id) {continue}
 		id := m.id
 		block_pose := m.level == .Low ? Input{.Down, .Right} : Input{.Right} // P2 faces left: back = Right
-		input := starter_of(id) != 0 ? fmt.tprintf("%s (after %s)", row_input(id), row_input(starter_of(id))) : row_input(id)
+		input := string_input(id)
 		ch := m.ch_hitstun > 0 ? fmt.tprintf("%d", m.ch_hitstun) : "-"
 		if m.level == .Absolute {
 			out("| %s | %s | %v | %d | %d | %d | %d | %d | %d | %s | n/a (unblockable) | n/a | n/a (knockdown) | n/a | n/a | n/a | %v | yes |\n", m.name, input, m.level, m.startup, m.active, m.recovery, sim.attack_total(m), m.blockstun, m.hitstun, ch, m.source)
@@ -766,10 +804,15 @@ attack_section :: proc() {
 		// A link row of a string whose first hit decides the second: a Low starter is not blocked by the stand guard that blocks the
 		// Mid link (and the crouch guard does not block a Mid), and a forced-crouch hit ducks a High link. Those cells have no measurement.
 		na_block, na_hit := false, false
-		if first := starter_of(id); first != 0 {
-			st := sim.attack_row(first)
-			na_block = st.level == .Low && m.level != .Low
-			na_hit = .Forced_Crouch in st.flags && m.level == .High
+		{
+			chain: [8]i32
+			cn := chain_of(id, &chain)
+			for k in 0 ..< cn - 1 {
+				st := sim.attack_row(chain[k])
+				// the pose that blocks `m` (stand for High / Mid, crouch for Low) must also block (or duck) every earlier hit of the string
+				na_block = na_block || (m.level == .Low ? st.level == .Mid : st.level == .Low)
+				na_hit = na_hit || (.Forced_Crouch in st.flags && m.level == .High)
+			}
 		}
 		sb, kb, okb := measure_advantage(id, block_pose)
 		sh, kh, okh := measure_advantage(id, {})
@@ -784,7 +827,20 @@ attack_section :: proc() {
 		scs := na_hit ? "n/a (ducked)" : fmt.tprintf("%+d", sc)
 		out("| %s | %s | %v | %d | %d | %d | %d | %d | %d | %s | %+d | %s | %+d | %s | %+d | %s | %v | %s |\n", m.name, input, m.level, m.startup, m.active, m.recovery, sim.attack_total(m), m.blockstun, m.hitstun, ch, ab, sbs, hb, shs, cb, scs, m.source, verified)
 	}
-	out("\nAttack rows that did not verify: %d. Hand rows 9..15 are the singles, 16..19 the hand string links; rows 21..29 are the Phase 2 leg singles (row 20 is the graybox Absolute `d/b+3`, the only knockdown) and 30..32 the leg string links (advantage measured from the link). `d/f+2` / `f+4` declare `Launches_On_CH` and `b+3` / `b+4` `Crumple_On_CH`: only their `ch_hitstun` applies (juggles are Phase 10). `4` is Homing (tracking tested in `p2`, not part of the advantage). WS+1 / WS+2 / WS+4 (out of the crouch rise) are Phase 6, not built.\n", fails)
+	out("\nAttack rows that did not verify: %d. Hand rows 9..15 are the singles, 16..19 the hand string links; rows 21..29 are the Phase 2 leg singles (row 20 is the graybox Absolute `d/b+3`, the only knockdown) and 30..32 the leg string links (advantage measured from the link). Rows 33..47 are the Phase 3 hand + foot string links (ADR 0024: `1,3` `1,d+3` `1,3,4` `1,3,2` `1,3,2,1` `1,3,2,1,4` `1,2,3` `1,2,4` `2,4` `2,1,4` `d/f+1,4` `d/b+2,3` `d/b+2,2,3` `3,1` `3,1,4`), each measured from its own start after the whole chain; a cell is `n/a` when an earlier hit of the string is not blocked by the pose that blocks the link (a Low earlier in the string vs a stand guard). `d/f+2` / `f+4` declare `Launches_On_CH` and `b+3` / `b+4` `Crumple_On_CH`: only their `ch_hitstun` applies (juggles are Phase 10). `4` is Homing (tracking tested in `p2`, not part of the advantage). WS+1 / WS+2 / WS+4 (out of the crouch rise) are Phase 6, not built.\n", fails)
+}
+
+// Notation of a whole string: the first move, then each follow-up press (`1,d+3`, `d/b+2,2,3`).
+string_input :: proc(id: i32) -> string {
+	chain: [8]i32
+	cn := chain_of(id, &chain)
+	out := row_input(chain[0])
+	for k in 1 ..< cn {
+		b := branch_to(chain[k - 1], chain[k])
+		pre := b.dir == .D ? "d+" : ""
+		out = fmt.tprintf("%s,%s%d", out, pre, int(sim.attack_button(chain[k])) - int(sim.Button.B1) + 1)
+	}
+	return out
 }
 
 // Notation of the input of row `id` (`d/f+2`, `1`).

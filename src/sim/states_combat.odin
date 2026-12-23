@@ -39,13 +39,21 @@ attack_buffered :: proc "contextless" (f: ^Fighter, idx: int) -> i32 {
 	return 0
 }
 
-// Is there an unconsumed press edge of `btn` within ATTACK_BUFFER_FRAMES (the string follow-up press)?
+// The unconsumed attack-button press edges inside ATTACK_BUFFER_FRAMES: which buttons, and the direction held on the newest edge of each
+// (the string follow-up press, ADR 0024). A press spent by consume_inputs never appears again, so a follow-up fires once.
 @(private)
-button_buffered :: proc "contextless" (f: ^Fighter, btn: Button) -> bool {
+buffered_presses :: proc "contextless" (f: ^Fighter, idx: int) -> (pressed: Input, pad: [Button]Cmd_Dir) {
 	for k in 0 ..= ATTACK_BUFFER_FRAMES {
-		if live(f, k) && btn in hist_input(f, k) && btn not_in hist_input(f, k + 1) {return true}
+		if !live(f, k) {continue}
+		cur, prev := hist_input(f, k), hist_input(f, k + 1)
+		for b in ATTACK_BUTTONS {
+			if b in cur && b not_in prev && b not_in pressed {
+				pressed += {b}
+				pad[b] = cmd_dir_of(idx, cur)
+			}
+		}
 	}
-	return false
+	return
 }
 
 // Starts attack row `id` (a move row). The press, and any older buffered input, is spent. The row is written AFTER the
@@ -62,15 +70,16 @@ start_attack :: proc "contextless" (f: ^Fighter, id: i32) {
 
 // Attack: locked for startup + active + recovery; a move that never connected is recorded as a whiff.
 @(private)
-attack_update :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
+attack_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	row := attack_row(f.atk)
-	// String link (ADR 0019): inside the row's window, a buffered press of the follow-up's button starts the follow-up row at
-	// once (its own startup, hit level and advantage). Taken whether the first hit landed, was blocked or whiffed; the window
-	// never opens before the first move's active frames are over, and the press is consumed so it fires once.
+	// String branches (ADR 0019, 0024): inside a branch's window, a buffered press of its button (and direction, when the branch
+	// has one) starts the follow-up row at once (its own startup, hit level and advantage). Taken whether the first hit landed,
+	// was blocked or whiffed; a window never opens before the parent's active frames are over, and the press is consumed so it
+	// fires once. Several branches: the more specific one wins, then the lower priority (pick_branch).
 	if row.link_to != 0 {
-		n := f.state_frame + 1
-		if n >= row.cancel_from_frame && n <= row.cancel_until_frame && button_buffered(f, attack_row(row.link_to).button) {
-			start_attack(f, row.link_to)
+		pressed, pad := buffered_presses(f, c.idx)
+		if b := pick_branch(row, f.state_frame + 1, pad, pressed); b.to != 0 {
+			start_attack(f, b.to)
 			return
 		}
 	}
