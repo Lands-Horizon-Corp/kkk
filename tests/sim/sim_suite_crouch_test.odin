@@ -305,7 +305,7 @@ test_crouch_sad_near_misses_do_not_dash :: proc(t: ^testing.T) {
 		{"f, n, d, f (d released, f alone)", mk({FWD, 2}, {{}, 2}, {KD, 2}, {FWD, 2}, {{}, 2})},
 		{"f held, d added (d/f by a d press)", mk({FWD, 6})},
 		{"f, n, u, d, d/f (up in the middle)", mk({FWD, 2}, {{}, 2}, {KU, 1}, {KD, 2})},
-		{"f, n, d+u, d/f", mk({FWD, 2}, {{}, 2}, {{.Up, .Down}, 2}, {KD, 1})},
+		{"f, n, d+u, d/f (d+u is neutral: no d step; ADR 0018)", mk({FWD, 2}, {{}, 2}, {{.Up, .Down}, 2})},
 		{"f, b, d, d/f (b is not neutral)", mk({FWD, 2}, {BACK, 2}, {KD, 2})},
 		{"f, n, d(1), d/f too slow (13 f)", mk({FWD, 4}, {{}, 4}, {KD, 5})},
 		{"f held 10, n, d, d/f (slow)", mk({FWD, 10}, {{}, 2}, {KD, 2})},

@@ -858,32 +858,6 @@ test_jump_cancel_to_sidestep :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_socd_no_phantom_edge :: proc(t: ^testing.T) {
-	s: Game_State
-	init(&s)
-	// hold forward, tap back (SOCD cancels), release back, forward re-emerges: no dash
-	run(&s, FWD, {}, 1)
-	run(&s, FWD + BACK, {}, 1)
-	run(&s, FWD, {}, 1)
-	testing.expect(t, s.fighters[0].state != .Dash_F && s.fighters[0].state != .Run)
-	// and a real tap right after is only the first tap of a pair... still no dash
-	run(&s, FWD, {}, 20)
-	testing.expect_value(t, s.fighters[0].state, Fighter_State.Walk_F)
-
-	// vertical: hold Down (crouch), tap Up (cancel), release Up -> Down re-emerges: no sidestep
-	init(&s)
-	run(&s, {.Down}, {}, 1)
-	run(&s, {.Down, .Up}, {}, 1)
-	run(&s, {.Down}, {}, 1)
-	testing.expect(t, s.fighters[0].state != .Sidestep)
-	// hold Up through: tap Down, release Down: no jump from phantom Up edge
-	init(&s)
-	run(&s, {.Up, .Down}, {}, 1)
-	run(&s, {.Up}, {}, 1)
-	testing.expect(t, s.fighters[0].state != .Pre_Jump)
-}
-
-@(test)
 test_junk_bits_ignored :: proc(t: ^testing.T) {
 	a, b: Game_State
 	init(&a)

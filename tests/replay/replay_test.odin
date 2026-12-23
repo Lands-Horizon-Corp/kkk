@@ -118,23 +118,53 @@ test_sad_notation_rejects_garbage :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_poison_normalize_masks_junk_keeps_opposing_dirs :: proc(t: ^testing.T) {
+test_poison_normalize_is_canonical_input :: proc(t: ^testing.T) {
 	junk := transmute(sim.Input)u16(0xFFFF)
-	testing.expect_value(t, replay.normalize(junk), transmute(sim.Input)u16(0xFF))
-	testing.expect_value(t, replay.normalize({.Left, .Right, .Up}), sim.Input{.Left, .Right, .Up})
+	testing.expect_value(t, replay.normalize(junk), sim.Input{.B1, .B2, .B3, .B4}) // junk dropped, L+R and U+D cancelled
+	testing.expect_value(t, replay.normalize({.Left, .Right, .Up}), sim.Input{.Up}) // ADR 0018
+	for v in 0 ..< 0x10000 {
+		inp := transmute(sim.Input)u16(v)
+		testing.expect(t, replay.normalize(inp) == sim.canonical_input(inp))
+	}
 }
 
 @(test)
-test_poison_opposing_dirs_write_as_hex_and_parse_back :: proc(t: ^testing.T) {
-	n := replay.format_input({.Left, .Right, .B1}, 0)
-	testing.expect_value(t, replay.notation_string(&n), "0x1C")
+test_poison_hex_notation_parses_canonical_and_never_written :: proc(t: ^testing.T) {
+	// legacy / hand-written 0xNN with opposing directions: accepted, canonicalized on load
 	back, ok := replay.parse_input("0x1C", 1)
 	testing.expect(t, ok)
-	testing.expect_value(t, back, sim.Input{.Left, .Right, .B1})
+	testing.expect_value(t, back, sim.Input{.B1})
+	back, ok = replay.parse_input("0x03", 0) // U+D
+	testing.expect(t, ok)
+	testing.expect_value(t, back, sim.Input{})
+	// format never writes hex: every pad has a notation
+	for v in 0 ..< 256 {
+		n := replay.format_input(transmute(sim.Input)u16(v), 0)
+		s := replay.notation_string(&n)
+		testing.expectf(t, !strings.has_prefix(s, "0x"), "pad %d wrote hex `%s`", v, s)
+	}
+	n := replay.format_input({.Left, .Right, .B1}, 0)
+	testing.expect_value(t, replay.notation_string(&n), "1")
 	for bad in ([?]string{"0x", "0x9", "0x91Z", "0xzz", "0x1g", "0X91", "0x-1"}) {
 		_, ok2 := replay.parse_input(bad, 0)
 		testing.expectf(t, !ok2, "`%s` must not parse", bad)
 	}
+}
+
+@(test)
+test_poison_recorder_stores_canonical_pad :: proc(t: ^testing.T) {
+	r := new(replay.Recording)
+	defer free(r)
+	replay.record_frame(r, {{.Left, .Right, .B1}, {}})
+	replay.record_frame(r, {{.Left, .B1}, {}})
+	testing.expect_value(t, r.count, 2)
+	testing.expect_value(t, r.cmds[0].input, sim.Input{.B1})
+	testing.expect_value(t, r.cmds[1].input, sim.Input{.Left, .B1})
+	replay.record_frame(r, {{.Up, .Down, .Left, .Right, .B1}, {}}) // canonical = B1, differs from Left+B1: one command
+	testing.expect_value(t, r.count, 3)
+	testing.expect_value(t, r.cmds[2].input, sim.Input{.B1})
+	replay.record_frame(r, {{.Up, .Down, .B1}, {}}) // canonical = B1 again: no new command
+	testing.expect_value(t, r.count, 3)
 }
 
 // ---------------------------------------------------------------- recorder / player
@@ -286,7 +316,7 @@ test_happy_text_roundtrip_is_lossless :: proc(t: ^testing.T) {
 
 @(test)
 test_happy_text_handwritten_moveset_plays :: proc(t: ^testing.T) {
-	text := "kkk-rec 1\n# hand written: forward dash then a launcher\nlength 40\n\n0 P1 f\n3 P1 n\n4 P1 f\n12 P1 d/f+2\n13 P1 n\n"
+	text := "kkk-rec 2\n# hand written: forward dash then a launcher\nlength 40\n\n0 P1 f\n3 P1 n\n4 P1 f\n12 P1 d/f+2\n13 P1 n\n"
 	r := new(replay.Recording)
 	defer free(r)
 	testing.expect_value(t, replay.from_text(text, r), replay.Parse_Error.None)
@@ -306,19 +336,21 @@ test_sad_text_rejects_bad_files :: proc(t: ^testing.T) {
 		want: replay.Parse_Error,
 	}{
 		{"", .Bad_Header},
-		{"kkk-rec 2\nlength 1\n", .Bad_Header},
+		{"kkk-rec 3\nlength 1\n", .Bad_Header},
+		{"kkk-rec 1\nlength 1\n", .Old_Version}, // raw-pad v1 files are rejected, not migrated (ADR 0018)
+		{"kkk-rec 0\nlength 1\n", .Bad_Header},
 		{"hello\nlength 1\n", .Bad_Header},
-		{"kkk-rec 1\n", .Bad_Length},
-		{"kkk-rec 1\nlength x\n", .Bad_Length},
-		{"kkk-rec 1\nlength -3\n", .Bad_Length},
-		{"kkk-rec 1\nlength 10\n0 P3 f\n", .Bad_Line},
-		{"kkk-rec 1\nlength 10\n0 P1 zz\n", .Bad_Line},
-		{"kkk-rec 1\nlength 10\nx P1 f\n", .Bad_Line},
-		{"kkk-rec 1\nlength 10\n0 P1\n", .Bad_Line},
-		{"kkk-rec 1\nlength 10\n0 P1 f extra\n", .Bad_Line},
-		{"kkk-rec 1\nlength 10\n5 P1 f\n4 P1 n\n", .Bad_Order},
-		{"kkk-rec 1\nlength 10\n10 P1 f\n", .Bad_Order},
-		{"kkk-rec 1\nlength 0\n0 P1 f\n", .Bad_Order},
+		{"kkk-rec 2\n", .Bad_Length},
+		{"kkk-rec 2\nlength x\n", .Bad_Length},
+		{"kkk-rec 2\nlength -3\n", .Bad_Length},
+		{"kkk-rec 2\nlength 10\n0 P3 f\n", .Bad_Line},
+		{"kkk-rec 2\nlength 10\n0 P1 zz\n", .Bad_Line},
+		{"kkk-rec 2\nlength 10\nx P1 f\n", .Bad_Line},
+		{"kkk-rec 2\nlength 10\n0 P1\n", .Bad_Line},
+		{"kkk-rec 2\nlength 10\n0 P1 f extra\n", .Bad_Line},
+		{"kkk-rec 2\nlength 10\n5 P1 f\n4 P1 n\n", .Bad_Order},
+		{"kkk-rec 2\nlength 10\n10 P1 f\n", .Bad_Order},
+		{"kkk-rec 2\nlength 0\n0 P1 f\n", .Bad_Order},
 	}
 	r := new(replay.Recording)
 	defer free(r)
@@ -334,7 +366,7 @@ test_poison_text_too_many_commands :: proc(t: ^testing.T) {
 	sb: strings.Builder
 	strings.builder_init(&sb)
 	defer strings.builder_destroy(&sb)
-	strings.write_string(&sb, "kkk-rec 1\nlength 100000\n")
+	strings.write_string(&sb, "kkk-rec 2\nlength 100000\n")
 	for i in 0 ..< replay.MAX_COMMANDS + 1 {
 		strings.write_string(&sb, i % 2 == 0 ? "0 P1 f\n" : "0 P1 n\n")
 	}

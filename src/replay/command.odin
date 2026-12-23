@@ -8,7 +8,7 @@ package replay
 import "game:sim"
 
 MAX_COMMANDS :: 16384 // ~27 minutes of a player changing the pad every 6 frames on both pads
-FORMAT_VERSION :: 1
+FORMAT_VERSION :: 2 // v2 = canonical pads (ADR 0018); v1 (raw pads) is rejected
 
 Command :: struct {
 	frame:  u32, // first frame the pad has this value
@@ -38,10 +38,10 @@ recording_reset :: proc "contextless" (r: ^Recording) {
 	r.overflow = false
 }
 
-// The pad value as the sim sees it: the 8 button bits, junk above them dropped (step masks the same way).
-// Opposing directions are KEPT: the sim's history ring sees the raw bits, so a faithful replay must too.
+// The pad value as the sim sees it (ADR 0018): junk bits dropped and opposite cardinals cancelled to
+// neutral, exactly `sim.canonical_input`. Recordings store this value, so they never hold L+R / U+D.
 normalize :: proc "contextless" (inp: sim.Input) -> sim.Input {
-	return transmute(sim.Input)(transmute(u16)inp & sim.ALL_BUTTONS_MASK)
+	return sim.canonical_input(inp)
 }
 
 // Call once per sim tick with the inputs that tick used. Frame number = frames recorded so far.

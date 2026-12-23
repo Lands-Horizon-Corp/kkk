@@ -25,7 +25,7 @@ note_make :: proc(p1, p2: string, frames: int) -> (sc: Note_Script, ok: bool) {
 	ok = true
 	for i in 0 ..< 2 {
 		sc.recs[i] = new(replay.Recording)
-		text := fmt.tprintf("kkk-rec 1\nlength %d\n%s\n", frames, srcs[i])
+		text := fmt.tprintf("kkk-rec %d\nlength %d\n%s\n", replay.FORMAT_VERSION, frames, srcs[i])
 		if replay.from_text(text, sc.recs[i]) != .None {ok = false}
 		sc.player[i] = replay.player_start(sc.recs[i])
 	}

@@ -2,7 +2,7 @@ package replay
 
 // Text form of a Recording (human-readable, diffable, hand-editable, usable as moveset input):
 //
-//   kkk-rec 1
+//   kkk-rec 2
 //   length 600
 //   0 P1 d/f+2
 //   14 P1 n
@@ -17,7 +17,8 @@ import "core:strings"
 
 Parse_Error :: enum {
 	None,
-	Bad_Header, // first line is not `kkk-rec <FORMAT_VERSION>`
+	Bad_Header, // first line is not `kkk-rec <n>`
+	Old_Version, // `kkk-rec 1`: raw-pad recording from before ADR 0018, rejected (not migrated)
 	Bad_Length, // second line is not `length <n>`
 	Bad_Line, // a command line is malformed (frame, player or notation)
 	Bad_Order, // frames go backwards or reach/pass length
@@ -59,7 +60,9 @@ from_text :: proc(text: string, r: ^Recording) -> Parse_Error {
 			l := line
 			if next_token(&l) != "kkk-rec" {return fail(r, .Bad_Header)}
 			v, ok := strconv.parse_int(next_token(&l))
-			if !ok || v != FORMAT_VERSION || len(strings.trim_space(l)) != 0 {return fail(r, .Bad_Header)}
+			if !ok || len(strings.trim_space(l)) != 0 {return fail(r, .Bad_Header)}
+			if v == 1 {return fail(r, .Old_Version)}
+			if v != FORMAT_VERSION {return fail(r, .Bad_Header)}
 			have_header = true
 			continue
 		}

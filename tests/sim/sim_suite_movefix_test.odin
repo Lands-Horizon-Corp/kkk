@@ -87,7 +87,7 @@ test_happy_dash_with_f_held_single_vertical_sidesteps :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_happy_run_back_press_wins_over_held_forward :: proc(t: ^testing.T) {
+test_happy_run_f_plus_b_is_neutral_then_back_walks_back :: proc(t: ^testing.T) {
 	for p in 0 ..< 2 {
 		s: Game_State
 		init(&s)
@@ -98,12 +98,14 @@ test_happy_run_back_press_wins_over_held_forward :: proc(t: ^testing.T) {
 		run(&s, fwd, fwd, 3) // both fighters hold forward; only fighter p is injected as Run
 		s.fighters[1 - p].state = .Neutral
 		testing.expect_value(t, s.fighters[p].state, Fighter_State.Run)
-		in_f := fwd + back // f STILL held, b newly pressed
+		// ADR 0018: f + b is NEUTRAL, not "b pressed while f is held": it ends the Run but is not a Guard.
+		in_f := fwd + back
 		step(&s, {p == 0 ? in_f : Input{}, p == 1 ? in_f : Input{}})
-		testing.expect_value(t, s.fighters[p].state, Fighter_State.Guard)
-		testing.expect_value(t, s.fighters[p].last_cancel, i32(14)) // Run>Guard
-		run(&s, p == 0 ? in_f : Input{}, p == 1 ? in_f : Input{}, GUARD_FRAMES - 1)
-		testing.expect_value(t, s.fighters[p].state, Fighter_State.Guard)
+		testing.expect_value(t, s.fighters[p].state, Fighter_State.Neutral)
+		testing.expect(t, s.fighters[p].last_cancel != i32(14)) // not Run>Guard
+		// releasing f leaves b alone: a real back press from neutral, a plain back walk (Guard is only the Run cancel)
+		step(&s, {p == 0 ? back : Input{}, p == 1 ? back : Input{}})
+		testing.expect_value(t, s.fighters[p].state, Fighter_State.Walk_B)
 	}
 }
 

@@ -61,13 +61,33 @@ test_sad_mashing_alternating :: proc(t: ^testing.T) {
 test_sad_socd_never_dashes :: proc(t: ^testing.T) {
 	LR :: Input{.Left, .Right}
 	UD :: Input{.Up, .Down}
-	patterns := [?][]Input{{LR}, {UD}, {BACK, LR}, {FWD, LR}, {KU, UD}, {KD, UD}, {LR, {}}, {UD, {}}, {LR, UD}, {BACK, LR, FWD, LR}}
-	for pat, pi in patterns {
+	// ADR 0018: opposite cardinals are NEUTRAL, so a pad with L+R / U+D behaves exactly like the same pad
+	// with that axis released. Patterns that hold no lone direction can never dash; patterns that do
+	// (f, L+R, f == f, n, f) dash exactly as the clean sequence does, no more, no less.
+	pure := [?][]Input{{LR}, {UD}, {LR, {}}, {UD, {}}, {LR, UD}, {LR + UD}}
+	for pat, pi in pure {
 		s: Game_State
 		init(&s)
 		for i in 0 ..< 200 {
 			step(&s, {pat[i % len(pat)], {}})
-			testing.expectf(t, s.fighters[0].state not_in DASHY, "pattern %d frame %d: %v", pi, i, s.fighters[0].state)
+			testing.expectf(t, s.fighters[0].state not_in DASHY, "pure pattern %d frame %d: %v", pi, i, s.fighters[0].state)
+		}
+	}
+	strip :: proc(i: Input) -> Input { // hand-written, NOT canonical_input
+		v := i
+		if .Left in v && .Right in v {v -= {.Left, .Right}}
+		if .Up in v && .Down in v {v -= {.Up, .Down}}
+		return v
+	}
+	mixed := [?][]Input{{BACK, LR}, {FWD, LR}, {KU, UD}, {KD, UD}, {BACK, LR, FWD, LR}}
+	for pat, pi in mixed {
+		dirty, clean: Game_State
+		init(&dirty)
+		init(&clean)
+		for i in 0 ..< 200 {
+			step(&dirty, {pat[i % len(pat)], {}})
+			step(&clean, {strip(pat[i % len(pat)]), {}})
+			testing.expectf(t, dirty.fighters[0] == clean.fighters[0], "mixed pattern %d frame %d: dirty %v vs clean %v", pi, i, dirty.fighters[0].state, clean.fighters[0].state)
 		}
 	}
 	// pure SOCD neutral: standing still, nothing moves

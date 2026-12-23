@@ -67,7 +67,7 @@ test_integ_snapshot_restore_and_ring_shadow :: proc(t: ^testing.T) {
 			apply_poke(&s, script[i].poke, u64(i))
 			step(&s, script[i].inp)
 			for p in 0 ..< 2 {
-				shadow[p][i] = transmute(u16)script[i].inp[p] & ALL_BUTTONS_MASK
+				shadow[p][i] = transmute(u16)canonical_input(script[i].inp[p]) // the ring holds the canonical pad (ADR 0018): L+R / U+D are neutral
 				for ago in 0 ..< min(i + 1, HIST_LEN) {
 					got := transmute(u16)hist_input(&s.fighters[p], ago)
 					if got != shadow[p][i - ago] {

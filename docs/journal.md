@@ -1,5 +1,12 @@
 # Journal (newest first)
 
+## 2026-12-23 (Decision 7: opposite cardinals are neutral; ADR 0018)
+
+- `sim.canonical_input` (junk dropped, L+R and U+D cleared, buttons untouched) now runs once in `step`, before the ring, `prev_input`, edges and taps. Recordings store the canonical pad; text format `kkk-rec 2`, v1 files rejected (`Old_Version`).
+- Golden proof (per-frame dump of both fighters, old vs new tree): `GOLDEN_HASH_900` and `GOLDEN_KBD_HASH` unchanged; `GOLDEN_COMBAT_HASH` 0xa35a5d944d497e4f -> 0x170b284d4673cebe, first diff at step 124 (P2 U+D), identical to the old tree for all 900 frames with the pairs stripped. Random differential 2000 x 400 frames: no difference in games without opposite cardinals, none before the first opposite tick in the others.
+- Existing tests reviewed and edited (listed in the ADR): integ ring shadow, sad socd never dashes, socd phantom edge (moved), crouch near misses, Run + back (renamed). New category `socd` (14 tests). 483 sim + 3 + 30 + 18 = 534.
+- Next: Phase 1 (hands). NOT seen on screen (no window).
+
 ## 2026-12-23 (Phase 0 finished: stun exit through recover_free)
 
 - User decision "finish phase 0": `STUN_RECOVER_FREE` removed, Hit_Stun / Block_Stun end through `recover_free` (held `b` = Guard, not Walk_B). ADR 0017 amended with the golden proof.

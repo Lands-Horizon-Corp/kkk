@@ -1,13 +1,13 @@
 # System: tests
 
 - **Rule: tests live in `/tests`, never in `src`** (user request 2026-12-23: "separate the logic from the tests"). `src/` contains game code only, plus one small test-support file per package where a test needs a private internal.
-- **Status:** built. 519 tests: 469 sim + 3 pace + 30 anim + 17 replay (ADR 0014 added 60 sim tests in the categories bt, land, rise, wall, cdchain, ease; ADR 0015 added 21 in the category trans; ADR 0017 added 35 in the category p0, 5 of them for the stun exit). Counts per category and what each covers: [movement.md](movement.md) section 11.
+- **Status:** built. 534 tests: 483 sim + 3 pace + 30 anim + 18 replay (ADR 0018 added 14 sim tests in the category socd and one replay test; ADR 0014 added 60 sim tests in the categories bt, land, rise, wall, cdchain, ease; ADR 0015 added 21 in the category trans; ADR 0017 added 35 in the category p0, 5 of them for the stun exit). Counts per category and what each covers: [movement.md](movement.md) section 11.
 
 ## Layout
 
 | Directory | Package | Tests | Contents |
 | --- | --- | --- | --- |
-| `tests/sim` | `sim_tests` | 469 | `sim_test.odin` (original tests), `sim_suite_<cat>_test.odin` (categorized suite: happy, sad, poison, chaos, integ, smoke, sync, upwindow, movefix, block (combat), kd, wake, quick, face, roll, crouch, bt, land, rise, wall, cdchain, ease, trans, p0, state), `sim_suite_common_test.odin` (shared helpers: `Rng`, `Fuzzer`, `check_invariants`, trace builders), `prelude.odin` (aliases) |
+| `tests/sim` | `sim_tests` | 483 | `sim_test.odin` (original tests), `sim_suite_<cat>_test.odin` (categorized suite: happy, sad, poison, chaos, integ, smoke, sync, upwindow, movefix, block (combat), kd, wake, quick, face, roll, crouch, bt, land, rise, wall, cdchain, ease, trans, p0, socd, state), `sim_suite_common_test.odin` (shared helpers: `Rng`, `Fuzzer`, `check_invariants`, trace builders), `prelude.odin` (aliases) |
 | `tests/pace` | `pace_tests` | 3 | `pace_test.odin` (pure pacing stats of `src/pace`) |
 | `tests/anim` | `anim_tests` | 30 | `anim_test.odin` (rig bones, mirror, IK reach, strike tips, labels), `prelude.odin` (aliases) |
 
@@ -26,7 +26,7 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 | Goal | Command |
 | --- | --- |
 | everything | `make test` (= `scripts/build.py test tests/sim`, `tests/pace`, `tests/anim`) |
-| one category | `make test-cat CAT=<happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans p0>`; `scripts/test_cat.py` scans `tests/sim/sim_suite_*_test.odin` for the `test_<cat>_` name prefix and passes `-define:ODIN_TEST_NAMES=sim_tests.<name>,...` |
+| one category | `make test-cat CAT=<happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans p0 socd>`; `scripts/test_cat.py` scans `tests/sim/sim_suite_*_test.odin` for the `test_<cat>_` name prefix and passes `-define:ODIN_TEST_NAMES=sim_tests.<name>,...` |
 | one test | `python3 scripts/build.py test tests/sim -define:ODIN_TEST_NAMES=sim_tests.test_happy_kbd_loop_4_cycles` (`anim_tests.`, `pace_tests.` for the others) |
 | heavy fuzz | `make fuzz` (`-define:FUZZ_ITERS=2000000`, about 3.5 minutes) |
 | type-check and vet | `make check` (includes `tests/*` with `-vet -strict-style`) |
@@ -40,8 +40,8 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 
 ## Golden hashes
 
-`GOLDEN_HASH_900` (`sim_test.odin`) `0xa63d89b1e7e53c36`, `GOLDEN_KBD_HASH` (`sim_suite_smoke_test.odin`) `0x6626591fe40ec77`, `GOLDEN_COMBAT_HASH` (`sim_suite_block_test.odin`) `0xad52c211375a9899` (all three changed by ADR 0014 with a per-frame differential proof, see the comments at the constants and the ADR). They changed only with deliberate sim changes (history: [sim.md](sim.md)); moving the tests changed none.
+`GOLDEN_HASH_900` (`sim_test.odin`) `0x770c841c5b4b4397`, `GOLDEN_KBD_HASH` (`sim_suite_smoke_test.odin`) `0x6626591fe40ec77`, `GOLDEN_COMBAT_HASH` (`sim_suite_block_test.odin`) `0x170b284d4673cebe` (ADR 0018 moved only this one; all three changed by ADR 0014 with a per-frame differential proof, see the comments at the constants and the ADR). They changed only with deliberate sim changes (history: [sim.md](sim.md)); moving the tests changed none.
 
 ## tests/replay (package replay_tests)
 
-17 tests: notation round trip for all 256 pads x 2 players, recorder/player identity, overflow, text parse errors (14 cases), disk round trip, and `state_hash` equality between a live run and its replay (3600 frames). Run: `python3 scripts/build.py test tests/replay`, included in `make test`.
+18 tests: notation round trip `parse(format(x)) == normalize(x)` for all 256 pads x 2 players, `normalize` == `sim.canonical_input` for all 65 536 pads, recorder stores the canonical pad, hex notation parses canonical and is never written, recorder/player identity, overflow, text parse errors (16 cases incl. `kkk-rec 1` = `Old_Version`), disk round trip, and `state_hash` equality between a live run and its replay (3600 frames). Run: `python3 scripts/build.py test tests/replay`, included in `make test`.

@@ -17,6 +17,22 @@ Input :: bit_set[Button;u16]
 
 ALL_BUTTONS_MASK :: 0xFF // the 8 defined Button bits
 
+// The pad as the sim sees it (ADR 0018): junk bits above the 8 defined buttons dropped, and opposite
+// cardinals held together (Left+Right, Up+Down) both cleared = Neutral on that axis. Stateless (no
+// last-wins / first-wins), directions only: B1..B4 are never touched, so chords 1+2 / 3+4 / 1+3 / 2+4
+// pass through. Applied once at the input boundary in `step`, so the ring, prev_input, press edges and
+// taps only ever see this value. Idempotent. The replay recorder stores the same value.
+canonical_input :: proc "contextless" (inp: Input) -> Input {
+	v := transmute(Input)(transmute(u16)inp & ALL_BUTTONS_MASK)
+	if .Left in v && .Right in v {
+		v -= {.Left, .Right}
+	}
+	if .Up in v && .Down in v {
+		v -= {.Up, .Down}
+	}
+	return v
+}
+
 // Directions relative to the fighter (P1 forward = Right, P2 forward = Left).
 @(private)
 Dirs :: struct {

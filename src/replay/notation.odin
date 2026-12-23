@@ -3,8 +3,9 @@ package replay
 // Tekken notation for one pad value: directions f b u d (relative to the fighter, so P1 forward = Right and
 // P2 forward = Left), `n` = neutral, buttons 1 2 3 4 joined with `+`. Examples: `n`, `d/f`, `d/f+2`, `1+2`,
 // `u/b+3+4`. Same text the moveset data will use (docs/systems/moveset.md), so recordings can be pasted
-// into a move list. A pad with opposing directions held (L+R or U+D, which notation cannot express) is written
-// as a raw hex byte `0x1B`. Round trip parse_input(format_input(x)) == normalize(x) for every pad value.
+// into a move list. Pads are canonical (ADR 0018: L+R and U+D are already neutral), so every pad value has
+// notation. Round trip parse_input(format_input(x)) == normalize(x) for every pad value. `parse_input` still
+// accepts a raw hex byte `0x1B` (legacy / hand-written) and canonicalizes it; format never writes it.
 
 import "game:sim"
 
@@ -37,14 +38,6 @@ back_button :: proc "contextless" (player: int) -> sim.Button {
 
 format_input :: proc "contextless" (inp: sim.Input, player: int) -> (n: Notation) {
 	v := normalize(inp)
-	if (.Left in v && .Right in v) || (.Up in v && .Down in v) {
-		put(&n, "0x")
-		raw := u8(transmute(u16)v)
-		hex := "0123456789ABCDEF"
-		put(&n, hex[raw >> 4:(raw >> 4) + 1])
-		put(&n, hex[raw & 15:(raw & 15) + 1])
-		return
-	}
 	f := fwd_button(player) in v
 	b := back_button(player) in v
 	u := .Up in v
@@ -89,7 +82,7 @@ parse_input :: proc "contextless" (s: string, player: int) -> (inp: sim.Input, o
 			}
 			v = v * 16 + d
 		}
-		return transmute(sim.Input)v, true
+		return normalize(transmute(sim.Input)v), true
 	}
 	bytes := transmute([]u8)s
 	start := 0

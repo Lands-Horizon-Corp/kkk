@@ -124,10 +124,10 @@ sanitize :: proc "contextless" (f: ^Fighter) {
 step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 	sanitize(&s.fighters[0])
 	sanitize(&s.fighters[1])
-	// Junk bits above the 8 defined buttons never enter state/hash.
+	// Input boundary (ADR 0018): junk bits dropped, opposite cardinals -> neutral; nothing else ever sees raw pads.
 	inputs: [2]Input
 	for i in 0 ..< 2 {
-		inputs[i] = transmute(Input)(transmute(u16)raw_inputs[i] & ALL_BUTTONS_MASK)
+		inputs[i] = canonical_input(raw_inputs[i])
 	}
 	old := [2]Vec2{s.fighters[0].pos, s.fighters[1].pos}
 	sep := vec2_sub(old[1], old[0])
