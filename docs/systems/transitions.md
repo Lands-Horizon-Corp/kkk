@@ -23,8 +23,8 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Jump | 26 f | Landing | 0 f | 0 | 19 | n/a |
 | Crouch_Block | - | - | 0 f | 0 | 0 | Neutral (L0) |
 | Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
-| Guard | 8 f | Neutral | 0 f | 0 | 5 | n/a |
-| Attack | 27 f | Neutral | 26 f | 8 | 21 | n/a |
+| Guard | 8 f | Neutral | 0 f | 0 | 6 | n/a |
+| Attack | 27 f | Neutral | 0 f | 8 | 15 | n/a |
 | Hit_Stun | 26 f | Neutral | 25 f | 6 | 21 | n/a |
 | Block_Stun | 19 f | Guard | 18 f | 1 | 2 | Neutral (L18) |
 | Air_Hit | 23 f | Kd_Bounce | 21 f | 5 | 21 | n/a |
@@ -56,7 +56,7 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Bt_Walk_Away | - | - | 0 f | 0 | 0 | Bt_Neutral (L0) |
 | Bt_Turn | 11 f | Neutral | 10 f | 6 | 21 | n/a |
 | Bt_Crouch | - | - | 0 f | 0 | 0 | Bt_Neutral (L0) |
-| Landing | 4 f | Neutral | 3 f | 0 | 5 | n/a |
+| Landing | 4 f | Neutral | 3 f | 0 | 6 | n/a |
 
 ## Findings (flags)
 
@@ -93,7 +93,7 @@ Duration: no timed exit under its baseline input. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | **cancel** Walk_F | Walk_F (L0) |
 
 #### Walk_F
 
@@ -122,7 +122,7 @@ Duration: no timed exit under its baseline input. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | - | Neutral (L2) |
 
 #### Walk_B
 
@@ -151,7 +151,7 @@ Duration: no timed exit under its baseline input. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | **cancel** Walk_F | Walk_F (L0) |
 
 #### Sidestep
 
@@ -209,7 +209,7 @@ Duration: no timed exit under its baseline input. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | **cancel** Walk_F | Walk_F (L0) |
 
 #### Dash_F
 
@@ -267,7 +267,7 @@ Duration: 12 f then Walk_F. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | - | Neutral (L2) |
 
 #### Backdash
 
@@ -325,7 +325,7 @@ Duration: no timed exit under its baseline input. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | **cancel** Walk_F | Walk_F (L0) |
 
 #### Pre_Jump
 
@@ -412,7 +412,7 @@ Duration: no timed exit under its baseline input. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | **cancel** Walk_F | Walk_F (L0) |
 
 #### Rising
 
@@ -470,11 +470,11 @@ Duration: 8 f then Neutral. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | held-only Walk_F (L7) | - |
 
 #### Attack
 
-Duration: 27 f then Neutral. Lockout: 26 f.
+Duration: 27 f then Neutral. Lockout: 0 f.
 
 | Input | Press (held) | Tap (2 f) |
 | --- | --- | --- |
@@ -493,13 +493,13 @@ Duration: 27 f then Neutral. Lockout: 26 f.
 | b,b | held-only Walk_B (L23) | - |
 | f,n,d,d/f | held-only Crouch_Walk (L22) | - |
 | 1 | ignore (from f27: Attack, look-back 4) | - |
-| 2 | ignore (from f27: Attack, look-back 4) | - |
-| 3 | ignore (from f27: Attack, look-back 4) | - |
-| 4 | ignore (from f27: Attack, look-back 4) | - |
-| 1+2 | ignore (from f27: Attack, look-back 4) | - |
-| 3+4 | ignore (from f27: Attack, look-back 4) | - |
+| 2 | buffer Attack (L26, look-back 4) | Attack (L26) |
+| 3 | **cancel** Neutral | Neutral (L0) |
+| 4 | **cancel** Neutral | Neutral (L0) |
+| 1+2 | buffer Attack (L26, look-back 4) | Attack (L26) |
+| 3+4 | **cancel** Neutral | Neutral (L0) |
 | d+1 | held-only Crouch (L26) | - |
-| f+3+4 | held-only Walk_F (L26) | - |
+| f+3+4 | **cancel** Walk_F | Walk_F (L0) |
 
 #### Hit_Stun
 
@@ -557,7 +557,7 @@ Duration: 19 f then Guard. Lockout: 18 f.
 | 1+2 | buffer Neutral (L18, look-back 4) | Neutral (L18) |
 | 3+4 | buffer Neutral (L18, look-back 4) | Neutral (L18) |
 | d+1 | buffer Crouch (L18, look-back 4) | Neutral (L18) |
-| f+3+4 | buffer Walk_F (L18, look-back 4) | Neutral (L18) |
+| f+3+4 | buffer Walk_F (L18, look-back 1) | Neutral (L18) |
 
 #### Air_Hit
 
@@ -644,7 +644,7 @@ Duration: 60 f then Wake_Stand. Lockout: 0 f.
 | 1+2 | **cancel** Side_Roll_L | Side_Roll_L (L0) |
 | 3+4 | buffer Wake_Low_Kick (L1, look-back 4) | Wake_Low_Kick (L1) |
 | d+1 | **cancel** Side_Roll_R | Side_Roll_R (L0) |
-| f+3+4 | buffer Spring_Kick (L1, look-back 4) | Spring_Kick (L1) |
+| f+3+4 | buffer Spring_Kick (L1, look-back 1) | Spring_Kick (L1) |
 
 #### FDFT
 
@@ -673,7 +673,7 @@ Duration: 60 f then Wake_Stand. Lockout: 0 f.
 | 1+2 | **cancel** Side_Roll_L | Side_Roll_L (L0) |
 | 3+4 | buffer Wake_Low_Kick (L1, look-back 4) | Wake_Low_Kick (L1) |
 | d+1 | **cancel** Side_Roll_R | Side_Roll_R (L0) |
-| f+3+4 | buffer Spring_Kick (L1, look-back 4) | Spring_Kick (L1) |
+| f+3+4 | buffer Spring_Kick (L1, look-back 1) | Spring_Kick (L1) |
 
 #### FUFT
 
@@ -702,7 +702,7 @@ Duration: 60 f then Wake_Stand. Lockout: 0 f.
 | 1+2 | **cancel** Side_Roll_L | Side_Roll_L (L0) |
 | 3+4 | buffer Wake_Low_Kick (L1, look-back 4) | Wake_Low_Kick (L1) |
 | d+1 | **cancel** Side_Roll_R | Side_Roll_R (L0) |
-| f+3+4 | buffer Wake_Low_Kick (L1, look-back 4) | Wake_Low_Kick (L1) |
+| f+3+4 | buffer Wake_Low_Kick (L1, look-back 1) | Wake_Low_Kick (L1) |
 
 #### FDFA
 
@@ -731,7 +731,7 @@ Duration: 60 f then Wake_Stand. Lockout: 0 f.
 | 1+2 | **cancel** Side_Roll_L | Side_Roll_L (L0) |
 | 3+4 | buffer Wake_Low_Kick (L1, look-back 4) | Wake_Low_Kick (L1) |
 | d+1 | **cancel** Side_Roll_R | Side_Roll_R (L0) |
-| f+3+4 | buffer Wake_Low_Kick (L1, look-back 4) | Wake_Low_Kick (L1) |
+| f+3+4 | buffer Wake_Low_Kick (L1, look-back 1) | Wake_Low_Kick (L1) |
 
 #### Wake_Stand
 
@@ -818,7 +818,7 @@ Duration: 24 f then Wake_Stand. Lockout: 39 f.
 | 1+2 | ignore (from f40: Attack, look-back 4) | - |
 | 3+4 | ignore (from f40: Attack, look-back 4) | - |
 | d+1 | held-only Crouch (L39) | - |
-| f+3+4 | buffer Roll_F (L23, look-back 4) | Roll_F (L23) |
+| f+3+4 | buffer Roll_F (L23, look-back 1) | Roll_F (L23) |
 
 #### Roll_B
 
@@ -1166,7 +1166,7 @@ Duration: no timed exit under its baseline input. Lockout: 0 f.
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
 | d+1 | **cancel** Attack | Attack (L0) |
-| f+3+4 | **cancel** Attack | Attack (L0) |
+| f+3+4 | **cancel** Walk_F | Walk_F (L0) |
 
 #### Crouch_Dash
 
@@ -1427,4 +1427,4 @@ Duration: 4 f then Neutral. Lockout: 3 f.
 | 1+2 | buffer Attack (L3, look-back 3) | Attack (L3) |
 | 3+4 | buffer Attack (L3, look-back 3) | Attack (L3) |
 | d+1 | buffer Attack (L3, look-back 3) | Attack (L3) |
-| f+3+4 | buffer Attack (L3, look-back 3) | Attack (L3) |
+| f+3+4 | held-only Walk_F (L3) | - |

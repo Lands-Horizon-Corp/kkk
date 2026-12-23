@@ -154,6 +154,28 @@ S_P3_1321 := [?]Seg{{P1, 2}, {N, 9}, {K3, 2}, {N, 8}, {P2, 2}, {N, 7}, {P1, 2}} 
 @(private)
 S_P3_13214 := [?]Seg{{P1, 2}, {N, 9}, {K3, 2}, {N, 8}, {P2, 2}, {N, 7}, {P1, 2}, {N, 6}, {K4, 2}} // 1,3,2,1,4
 
+// Phase 4 chords (ADR 0028). Staggered families press the second button 1 / 2 frames after the first (inside the chord window).
+@(private)
+S_C12 := [?]Seg{{P1 | P2, 2}, {N, 1}}
+@(private)
+S_CF12 := [?]Seg{{F | P1 | P2, 2}, {N, 1}}
+@(private)
+S_CDF12 := [?]Seg{{DF | P1 | P2, 2}, {N, 1}}
+@(private)
+S_CB12 := [?]Seg{{B | P1 | P2, 2}, {N, 1}}
+@(private)
+S_C34 := [?]Seg{{K3 | K4, 2}, {N, 1}}
+@(private)
+S_CD34 := [?]Seg{{D | K3 | K4, 2}, {N, 1}}
+@(private)
+S_C1_2 := [?]Seg{{P1, 1}, {P1 | P2, 2}, {N, 1}} // 1 then 2 one frame later (1 stays down)
+@(private)
+S_C3__4 := [?]Seg{{K3, 1}, {N, 1}, {K4, 2}, {N, 1}} // 3 then 4 two frames later (the window edge)
+@(private)
+S_R13 := [?]Seg{{P1 | K3, 2}, {N, 1}} // reserved: throw pair, inert
+@(private)
+S_R24 := [?]Seg{{P2 | K4, 2}, {N, 1}} // reserved: throw pair, inert
+
 FAMILIES := [?]Family {
 	{"idle", S_IDLE[:], false},
 	{"walk_f", S_WALK_F[:], false},
@@ -217,6 +239,17 @@ FAMILIES := [?]Family {
 	{"1,3,2", S_P3_132[:], true},
 	{"1,3,2,1", S_P3_1321[:], true},
 	{"1,3,2,1,4", S_P3_13214[:], true},
+	// Phase 4 chords (ADR 0028; appended: DEFENCES indices stay valid)
+	{"1+2", S_C12[:], true},
+	{"f+1+2", S_CF12[:], true},
+	{"d/f+1+2", S_CDF12[:], true},
+	{"b+1+2", S_CB12[:], true},
+	{"3+4", S_C34[:], true},
+	{"d+3+4", S_CD34[:], true},
+	{"1~2 (1 f)", S_C1_2[:], true},
+	{"3~4 (2 f)", S_C3__4[:], true},
+	{"1+3 (reserved)", S_R13[:], true},
+	{"2+4 (reserved)", S_R24[:], true},
 }
 
 FAMILY_COUNT :: len(FAMILIES)

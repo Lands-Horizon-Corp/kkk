@@ -92,6 +92,12 @@ Rules behind the table:
 | 3 (after d/b+2,2) | d/b+2,2,3 Kick (Mid) | Mid | 10 | 2 | 23 | 35 | 17 | 34 | -9 | +8 | 0.25 m | 1.05 m | 0.40 m | 1.90 m |
 | 1 (after 3) | 3,1 Follow-up punch (High) | High | 8 | 2 | 14 | 24 | 16 | 24 | -1 | +7 | 0.20 m | 1.00 m | 0.35 m | 1.80 m |
 | 4 (after 3,1) | 3,1,4 Kishin Rekko (Low) | Low | 10 | 2 | 26 | 38 | 16 | 32 | -13 | +3 | 0.25 m | 1.10 m | 0.40 m | 1.95 m |
+| 1+2 | 1+2 Median line destruction | Mid | 13 | 2 | 27 | 42 | 16 | 42 | -14 | +12 (reference +12a: launches, Phase 10) | 0.30 m | 1.05 m | 0.40 m | 1.95 m |
+| 1+2 + f | f+1+2 Double chamber punch | High | 14 | 2 | 24 | 40 | 21 | 48 | -6 | +21 (reference +21a: launches, Phase 10; the 2nd hit is not modelled) | 0.30 m | 1.05 m | 0.35 m | 1.85 m |
+| 1+2 + d/f | d/f+1+2 Two-hand mid | Mid | 17 | 2 | 22 | 41 | 13 | 28 | -12 | +3 | 0.25 m | 1.05 m | 0.40 m | 1.90 m |
+| 1+2 + b | b+1+2 Suigetsu strike | Mid | 23 | 2 | 26 | 51 | 17 | 35 | -12 | +6 (punch sabaki window: Phase 8) | 0.25 m | 1.00 m | 0.40 m | 1.85 m |
+| 3+4 | 3+4 Double kick | Mid | 16 | 2 | 26 | 44 | 16 | 32 | -13 | +3 | 0.30 m | 1.15 m | 0.40 m | 2.00 m |
+| 3+4 + d | d+3+4 Double lift kick | Mid | 15 | 2 | 36 | 53 | 20 | 71 | -19 | +32 (reference +32a: launches, Phase 10; high crush f1..53, Placeholder window) | 0.30 m | 1.10 m | 0.40 m | 1.95 m |
 
 Row ids (`id`, also the `atk` value): 1..4 the neutral move of each button, 5..8 the wake attacks below, then in table order 9 `d/f+1`, 10 `d/f+2`, 11 `f+2`, 12 `b+2`, 13 `b+1`, 14 `d+1`, 15 `d/b+2`, 16 `1,2`, 17 `2,1`, 18 `d/b+2,2`, 19 `b+2,1`, then the Phase 2 rows 20 `d/b+3` (graybox Absolute), 21 `f+3`, 22 `f+4`, 23 `d+3`, 24 `d+4`, 25 `d/b+4`, 26 `b+3`, 27 `b+4`, 28 `d/f+3`, 29 `d/f+4`, 30 `d+3,3`, 31 `d/f+3,3`, 32 `f+3~3`. The old button-2 Mid is gone (button 2 is the right jab, High); tests that needed "a Mid" use `d/f+1` (row 9).
 
@@ -154,7 +160,7 @@ Buttons 3 (left kick) and 4 (right kick) use the same command table as the hands
 - **The graybox Absolute (`d/b+3`, row 20)** is the old button-4 row unchanged (40 f startup, knockdown `FUFT`, techable) so every knockdown test, the kd chaos and the wake tests still prove ADR 0009; it is NOT a Jin move and goes away when Phase 6 / 8 provide real launchers and unblockables. Tests reach it through `ROW_ABS`, `ABS_PAD_P1` and `move_input(20)`; `ROW_LOW` (row 25, `d/b+4`, the slowest low) replaces the old graybox Low in the level-matrix tests.
 - **Strings.** `d+3,3` (Low, Mid: block the low and the mid hits), `d/f+3,3` (Mid, High), `f+3~3` (Mid, High, built as the same link mechanism with a 4 f window = the slide input; a press outside the window is the plain `3`). Rules of 2c apply unchanged (a whiffed starter still links, one hit per move instance, the press is spent).
 
-**Not built (documented):** `WS+1` / `WS+2` / `WS+4` (out of the crouch rise window, Phase 6; `Rising` ignores attack presses), the `d/f+2` / `f+4` counter-hit launches and the `b+3` / `b+4` CH crumple (Phase 10, flags only), chords `1+2` / `3+4` (Phase 4; a simultaneous `1` and `2` start `1`, `3` and `4` start `3` today), hit levels `sl` and throw (Phases 6 and 9).
+**Not built (documented):** `WS+1` / `WS+2` / `WS+4` (out of the crouch rise window, Phase 6; `Rising` ignores attack presses), the `d/f+2` / `f+4` counter-hit launches and the `b+3` / `b+4` CH crumple (Phase 10, flags only), chords (built in Phase 4, section 2f), hit levels `sl` and throw (Phases 6 and 9).
 
 ### 2e. Hand and foot strings, branches (Phase 3, [ADR 0024](../decisions/0024-hand-foot-strings.md))
 
@@ -165,6 +171,14 @@ Rows 33..47 (all `String_Link`) are the mixed-limb strings: `1,3` `1,d+3` `1,3,4
 - **Guaranteed on hit, gaps on block (data, `branch_gap`).** `gap = n + link.startup - (parent.startup + stun + 1)` for a press at string frame `n`. `<= 0` = the follow-up lands while the defender is locked. Every branch is `<= 0` on hit over its whole window (a hit string is guaranteed) and `<= 0` at the window start on block (true blockstring); later presses on block leave `gap` free frames (fuzzy guard / delay: the defender can act, interrupt or duck a High). Tested against the real sim.
 - **Whiff and hit.** A whiffed starter still branches (Phase 1 rule); a hit starter loses nothing; link rows are never entered from a neutral press, only through their parent.
 - **Render.** Link rows snap their strike earlier (`strike_phase` link mode) and a Low link from a standing starter takes the crouch pose; the `d+3,3` kneel-to-kick pop shrank (knee 0.22 -> 0.18 rad / tick, kick foot 0.53 -> 0.30 m / tick). The pelvis rise itself is inherent to the move.
+
+### 2f. Chords (Phase 4, [ADR 0028](../decisions/0028-chords.md))
+
+Rows 48..53: `1+2` (i13 Mid, -14 / +12), `f+1+2` (i14 High, -6 / +21, one hit), `d/f+1+2` (i17 Mid, Placeholder), `b+1+2` (i23 Mid, -12 / +6, sabaki deferred to Phase 8), `3+4` (i16 Mid, Placeholder), `d+3+4` (i15 Mid, -19 / +32, one hit, `High_Crush` 1..53 Placeholder window). `1+2`, `f+1+2`, `d+3+4` carry `Launches_On_Hit` (flag only, Phase 10).
+
+- **Window.** `CHORD_WINDOW_FRAMES` 2: two edges of `1`+`2` (or `3`+`4`) at most 2 frames apart, either order, are the chord; 3 apart are two presses. The chord replaces a single still in its startup with no dead frame, and beats a string link (pressed inside an open link window it starts at once). It never double-fires and a held pair never repeats.
+- **Inert.** `1+3`, `2+4` (throws, Phase 9), `1+4`, `2+3` (Heat Burst, Phase 13) and the stance chords `d/b+1+2`, `b+3+4`, `f+3+4` start nothing and fire no single. If the partner arrives 1-2 frames late the single shows 1-2 ticks of Attack state with no volume.
+- Tests: `sim_suite_p4_test.odin`, 25 tests, `make test-cat CAT=p4`.
 
 ### 2b. Invulnerability and volumes of the wake states (ADR 0010, decisions 5 and 6 of grounded.md)
 

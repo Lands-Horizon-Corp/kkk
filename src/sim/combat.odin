@@ -48,9 +48,21 @@ Move_Flag :: enum u8 {
 	String_Link, // follow-up row of a string (`1,2`): reached only through the first move's `link_to`, never from a press
 	Crumple_On_CH, // a counter-hit on this move will crumple the defender (Phase 10); declared, no reader yet
 	Forced_Crouch, // a HIT leaves the defender in a crouching Hit_Stun (hurt cylinder 1.0 m, so Highs whiff); ADR 0023
+	Launches_On_Hit, // a clean HIT launches (Jin's `+12a` / `+21a` / `+32a` on the chords); declared only until Phase 10 (juggles); implies Airborne there (ADR 0028)
 }
 
-Move_Flags :: bit_set[Move_Flag;u8]
+Move_Flags :: bit_set[Move_Flag;u16]
+
+// Two-button chords (Phase 4, ADR 0028). `Hands` = 1+2, `Legs` = 3+4. The other pairs are reserved and start nothing:
+// 1+3 / 2+4 = throws (Phase 9), 1+4 / 2+3 = Heat Burst (Phase 13).
+Chord :: enum u8 {
+	None,
+	Hands,
+	Legs,
+}
+
+// Two presses of a chord pair count as one chord when their press edges are at most this many frames apart (0 = same frame).
+CHORD_WINDOW_FRAMES :: 2
 
 // The direction a command needs, relative to the fighter, read from the pad on the frame of the button press edge
 // (roadmap input priority 5 over 6: a directional normal beats the neutral one). `Neutral` also covers every direction
@@ -124,6 +136,8 @@ Move_Def :: struct {
 	crush_until:       i32, // High_Crush: last such frame
 	// ---- Phase 3 (ADR 0024): extra string branches (the primary branch is link_to / cancel_from_frame / cancel_until_frame) ----
 	extra:             [MAX_EXTRA_BRANCHES]Branch,
+	// ---- Phase 4 (ADR 0028): chords. A chord row has `chord` set; `button` is its lower button (B1 or B3) ----
+	chord:             Chord,
 }
 
 // Old name, kept so existing code and tests read unchanged.
@@ -229,6 +243,19 @@ ATTACKS :: [?]Move_Def {
 	{id = 46, name = "46 3,1 Follow-up punch (High)", button = .B1, level = .High, startup = 8, active = 2, recovery = 14, blockstun = 16, hitstun = 24, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 47, cancel_from_frame = 10, cancel_until_frame = 18, source = .Jin_TK8},
 	// 47 3,1,4 Kishin Rekko (Low): Jin -13 / +3, CH launch is Phase 10 (flag only)
 	{id = 47, name = "47 3,1,4 Kishin Rekko (Low)", button = .B4, level = .Low, startup = 10, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush, .String_Link, .Launches_On_CH}, crush_from = 6, crush_until = 29, source = .Jin_TK8},
+	// ---- Phase 4 chords (ADR 0028): `button` is the lower button of the pair, `chord` the pair; started by both buttons inside CHORD_WINDOW_FRAMES ----
+	// 48 1+2 Median Line Destruction: i13 Mid, -14 / +12a (Jin_TK8; the launch is Phase 10, flag only; the reference's 3 hits are one hit here)
+	{id = 48, name = "48 1+2 Median line destruction", button = .B1, chord = .Hands, level = .Mid, startup = 13, active = 2, recovery = 27, blockstun = 16, hitstun = 42, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Launches_On_Hit}, source = .Jin_TK8},
+	// 49 f+1+2 Double Chamber Punch: i14 High, -6 / +21a (Jin_TK8; two hits in the reference, ONE hit here; the launch is Phase 10, flag only)
+	{id = 49, name = "49 f+1+2 Double chamber punch", button = .B1, chord = .Hands, dir = .F, level = .High, startup = 14, active = 2, recovery = 24, blockstun = 21, hitstun = 48, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.Launches_On_Hit}, source = .Jin_TK8},
+	// 50 d/f+1+2: the reference has NO Jin d/f+1+2; our own two-hand mid, Placeholder: i17 Mid, -12 / +3
+	{id = 50, name = "50 d/f+1+2 Two-hand mid", button = .B1, chord = .Hands, dir = .DF, level = .Mid, startup = 17, active = 2, recovery = 22, blockstun = 13, hitstun = 28, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Placeholder},
+	// 51 b+1+2 Suigetsu Strike: i23 Mid, -12 / +6 (Jin_TK8 i23~24; the punch sabaki window is Phase 8, not modelled)
+	{id = 51, name = "51 b+1+2 Suigetsu strike", button = .B1, chord = .Hands, dir = .B, level = .Mid, startup = 23, active = 2, recovery = 26, blockstun = 17, hitstun = 35, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Jin_TK8},
+	// 52 3+4: Jin has no standing 3+4 (b+3+4 / f+3+4 are stances, Phase 7); our own double kick, Placeholder: i16 Mid, -13 / +3
+	{id = 52, name = "52 3+4 Double kick", button = .B3, chord = .Legs, level = .Mid, startup = 16, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 115 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Placeholder},
+	// 53 d+3+4 Double Lift Kick: i15 Mid, -19 / +32a (Jin_TK8; two hits, one here; launch flag only); the reference gives no crush data: the high-crush window is a Placeholder measured from the pose (ADR 0027 method)
+	{id = 53, name = "53 d+3+4 Double lift kick", button = .B3, chord = .Legs, dir = .D, level = .Mid, startup = 15, active = 2, recovery = 36, blockstun = 20, hitstun = 71, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush, .Launches_On_Hit}, crush_from = 1, crush_until = 53, source = .Jin_TK8},
 }
 WAKE_ATTACK_FIRST :: 5 // attack id of Wake_Low_Kick; ids 5..8 follow the state order
 WAKE_ATTACK_LAST :: 8
@@ -275,13 +302,41 @@ attack_button :: proc "contextless" (id: i32) -> Button {
 	return attack_row(id).button
 }
 
+// The attack buttons that must be pressed to start row `id`: the one button, or both of a chord row.
+attack_press :: proc "contextless" (id: i32) -> Input {
+	r := attack_row(id)
+	switch r.chord {
+	case .None:
+		return {attack_button(id)}
+	case .Hands:
+		return {.B1, .B2}
+	case .Legs:
+		return {.B3, .B4}
+	}
+	return {}
+}
+
+// The chord command table lookup: the row of `c` whose `dir` is exactly `d`, else the neutral row of the chord. 0 = the chord starts
+// nothing in that direction: d/b+1+2 (Power Stance) and b+3+4 / f+3+4 (stance entries) are Phase 7 and stay inert until then.
+chord_for_command :: proc "contextless" (c: Chord, d: Cmd_Dir) -> i32 {
+	if c == .None || (c == .Hands && d == .DB) || (c == .Legs && (d == .B || d == .F)) {return 0}
+	rows := ATTACKS
+	neutral: i32
+	for r in rows {
+		if r.chord != c {continue}
+		if r.dir == d {return r.id}
+		if r.dir == .Neutral {neutral = r.id}
+	}
+	return neutral
+}
+
 // The command table lookup (roadmap input priority 5 over 6): the row of `button` whose `dir` is exactly `d`, else the
-// neutral row of the button (id 1..4). String links and wake rows are never a command. Pure data scan.
+// neutral row of the button (id 1..4). String links, chords and wake rows are never a single-button command. Pure data scan.
 move_for_command :: proc "contextless" (button: Button, d: Cmd_Dir) -> i32 {
 	if d != .Neutral {
 		rows := ATTACKS
 		for r in rows {
-			if r.button == button && r.dir == d && is_move_row(r.id) && .String_Link not_in r.flags {return r.id}
+			if r.button == button && r.dir == d && r.chord == .None && is_move_row(r.id) && .String_Link not_in r.flags {return r.id}
 		}
 	}
 	for b, i in ATTACK_BUTTONS {

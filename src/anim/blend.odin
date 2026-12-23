@@ -126,6 +126,12 @@ blend_pose :: proc "contextless" (b: ^Blender, f: ^sim.Fighter, who: int, frame:
 			need = max(need, i32(linalg.length(b.from.foot[side] - target.foot[side]) * 7))
 		}
 		b.n = max(b.n, min(need, 8))
+		if blend_exempt(b.st) && !blend_exempt(f.state) {
+			// Out of an authored impact pose (a hit stun that ends with d held): the hips may fall 0.45 m to the crouch, which a 2 tick
+			// ease turned into a 0.24 m step (the random play sweep caught it, Phase 4). Ease it over drop x 9 ticks (at most 8).
+			drop := max(b.from.pelvis.z - target.pelvis.z, 0)
+			b.n = max(b.n, min(i32(drop * 9), 8))
+		}
 		if f.state == .Attack {
 			// A big drop (a standing jab into a low kick that starts from the squat, ADR 0025) takes up to startup - 2 ticks: still finished
 			// one tick before the first live frame, so the strike tip is exact, but the pelvis moves less than 0.12 m per tick.

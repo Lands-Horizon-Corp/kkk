@@ -9,7 +9,7 @@ package sim_tests
 import "core:fmt"
 import "core:testing"
 
-GOLDEN_COMBAT_HASH: u64 : 0x899389b7efefa058 // ADR 0023 (Phase 2 leg moves): per-frame dumps (every field of both fighters, 900 frames, old tree = HEAD 5c6b157 vs new) are IDENTICAL until frame index 560 and differ first at index 561: P2 presses b+3 (back + button 3) in Neutral, the old table starts the graybox row 3 (atk 3), the new table starts row 26 b+3 (atk 26); 339 of 900 frames differ afterwards. Ablation (rows 3 / 4 restored to the old data, kicks ignore the direction): IDENTICAL for all 900 frames of this script, of the GOLDEN_HASH_900 script and of the KBD script, so every other Phase 2 change (tracking, crush, forced crouch, stance bits, sanitize) is inert here. GOLDEN_HASH_900 and GOLDEN_KBD_HASH are unchanged (identical dumps). Previous value 0xe9706f5d4a65bb71 (ADR 0022)
+GOLDEN_COMBAT_HASH: u64 : 0xcf8f32bc0962caf5 // ADR 0028 (Phase 4 chords): per-frame dumps (every field of both fighters, 900 frames, old tree = HEAD 5192008 vs new) are IDENTICAL for frames 0..313 and differ first at index 314: P2 presses d/b + 1 + 3 on ONE frame (a reserved throw pair, 1+3), the old table started the d/f+1 mid punch (lowest button wins, atk 9), the new resolver keeps the pair inert (P2 enters Crouch_Walk, no move); every later difference follows from that one press. GOLDEN_HASH_900 and GOLDEN_KBD_HASH are unchanged. Previous value 0x899389b7efefa058 (ADR 0023). Older note: ADR 0023 (Phase 2 leg moves): per-frame dumps (every field of both fighters, 900 frames, old tree = HEAD 5c6b157 vs new) are IDENTICAL until frame index 560 and differ first at index 561: P2 presses b+3 (back + button 3) in Neutral, the old table starts the graybox row 3 (atk 3), the new table starts row 26 b+3 (atk 26); 339 of 900 frames differ afterwards. Ablation (rows 3 / 4 restored to the old data, kicks ignore the direction): IDENTICAL for all 900 frames of this script, of the GOLDEN_HASH_900 script and of the KBD script, so every other Phase 2 change (tracking, crush, forced crouch, stance bits, sanitize) is inert here. GOLDEN_HASH_900 and GOLDEN_KBD_HASH are unchanged (identical dumps). Previous value 0xe9706f5d4a65bb71 (ADR 0022)
 
 duel_init :: proc(s: ^Game_State) {
 	init(s)
@@ -51,12 +51,19 @@ move_note :: proc(id: i32) -> string {
 	case .DB:
 		pre = "d/b+"
 	}
+	switch row.chord {
+	case .None:
+	case .Hands:
+		return fmt.tprintf("%s1+2", pre)
+	case .Legs:
+		return fmt.tprintf("%s3+4", pre)
+	}
 	return fmt.tprintf("%s%d", pre, int(attack_button(id)) - int(Button.B1) + 1)
 }
 
 move_input :: proc(id: i32) -> Input {
 	row := attack_row(id)
-	p := Input{attack_button(id)}
+	p := attack_press(id)
 	switch row.dir {
 	case .Neutral:
 	case .F:

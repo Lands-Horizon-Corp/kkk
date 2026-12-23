@@ -1,5 +1,12 @@
 # Journal (newest first)
 
+## 2026-12-23 (Phase 4 chords; ADR 0028)
+
+- Built chords: `CHORD_WINDOW_FRAMES` 2, rows 48..53 (`1+2`, `f+1+2`, `d/f+1+2`, `b+1+2`, `3+4`, `d+3+4`), a press resolver (`scan_press`, `chord_replace`) that replaces a single in startup without a dead frame and beats string links. Reserved pairs (`1+3` `2+4` `1+4` `2+3`) and stance chords are inert. `d/f+1+2` and `3+4` are Placeholder (Jin has neither); `d+3+4` crush window is Placeholder; `f+1+2` / `d+3+4` model one of two hits; launches are flags only.
+- `GOLDEN_COMBAT_HASH` moved (first divergence tick 314, a same-frame reserved `1+3`; ticks 0..313 identical), the other two goldens unchanged.
+- Render: two-hand strike, double kick (faster landing), blender ease for Hit_Stun exits (0.24 m pelvis step found by the sweep). All Phase 4 sheets read.
+- Next: play-test chord feel (2 f window) and the 1-2 tick Attack state of a late reserved partner; Phase 5 gate.
+
 ## 2026-12-23 (crush windows vs shallow poses; ADR 0027)
 
 - Closed the ADR 0026 open item. User decision: lows crush, mids stay vulnerable. Every Low now has a `High_Crush` window measured from the squat pose (head top under the 1.2 m High band): `d+3` 1..44, `d+4` 1..46, `d/b+4` 1..49, `1,3` 6..26, `1,d+3` 6..29, `1,3,4` 1..29, `3,1,4` 6..29, one carry-over frame on `d+3,3` and `1,3,2` (all `Placeholder`, the reference has no crush frames). Link rows needed no new mechanism: `in_high_crush` already reads the link row's own window.

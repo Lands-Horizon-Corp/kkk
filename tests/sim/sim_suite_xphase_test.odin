@@ -44,6 +44,19 @@ XP_STRINGS := [?]struct {
 
 // The chain of rows a family is meant to play: {id} for a plain move, the whole string for a link row.
 xp_family_rows :: proc(name: string) -> (c: [8]i32, n: int) {
+	for ch in ([?]struct {
+		name: string,
+		id:   i32,
+	}{{"1+2", 48}, {"f+1+2", 49}, {"d/f+1+2", 50}, {"b+1+2", 51}, {"3+4", 52}, {"d+3+4", 53}, }) {
+		if ch.name == name {
+			c[0] = ch.id
+			return c, 1
+		}
+	}
+	// the staggered families: the single starts on its press frame and the chord replaces it (no dead frame)
+	if name == "1~2 (1 f)" {return {1, 48, 0, 0, 0, 0, 0, 0}, 2}
+	if name == "3~4 (2 f)" {return {3, 52, 0, 0, 0, 0, 0, 0}, 2}
+	if name == "1+3 (reserved)" || name == "2+4 (reserved)" {return {}, 0}
 	for s in XP_STRINGS {
 		if s.name == name {return p3_chain(s.id)}
 	}
@@ -59,6 +72,15 @@ xp_family_rows :: proc(name: string) -> (c: [8]i32, n: int) {
 // A move entry on this step: Attack at frame 0 (also the same row again at the very step the previous one ends).
 xp_entered :: proc(f: ^Fighter) -> bool {
 	return f.state == .Attack && f.state_frame == 0
+}
+
+// Is any follow-up window of `row` open at its frame `n` (Tekken numbering)?
+xp_window_open :: proc(row: Move_Def, n: i32) -> bool {
+	for k in 0 ..< MAX_BRANCHES {
+		b := row_branch(row, k)
+		if b.to != 0 && n >= b.from && n <= b.until {return true}
+	}
+	return false
 }
 
 xp_free :: proc(st: Fighter_State) -> bool {
@@ -134,6 +156,25 @@ XP_CROUCH_POSTURE :: bit_set[Fighter_State]{.Crouch, .Crouch_Block, .Crouch_Walk
 
 @(test)
 test_xphase_a_every_command_from_every_movement_state_starts_or_is_rejected_by_rule :: proc(t: ^testing.T) {
+	xp_a_run(t, T2_CLASSES[:], proc(c: T2_Class) -> i32 {return move_for_command(c.btn, c.dir)}, 15000)
+}
+
+// Phase 4 (ADR 0028): the same rule for the six chord rows, after every movement family (the press is both buttons on one frame).
+@(test)
+test_xphase_a_every_chord_from_every_movement_state_starts_or_is_rejected_by_rule :: proc(t: ^testing.T) {
+	classes: [len(P4_CHORDS)]T2_Class
+	for c, i in P4_CHORDS {
+		classes[i] = {c.note, c.pad, .B1, .Neutral}
+	}
+	xp_a_run(t, classes[:], proc(c: T2_Class) -> i32 {
+		for k in P4_CHORDS {
+			if k.note == c.name {return k.id}
+		}
+		return 0
+	}, 1500)
+}
+
+xp_a_run :: proc(t: ^testing.T, classes: []T2_Class, want_of: proc(c: T2_Class) -> i32, min_starts: int) {
 	rejected: [Fighter_State]int
 	seen: [Fighter_State]int
 	starts, rejects := 0, 0
@@ -158,8 +199,8 @@ test_xphase_a_every_command_from_every_movement_state_starts_or_is_rejected_by_r
 	for pre in prefixes {
 		fam := pre.name
 		base := pre.pads[:]
-		for c in T2_CLASSES {
-			want := move_for_command(c.btn, c.dir)
+		for c in classes {
+			want := want_of(c)
 			for who in 0 ..< 2 {
 				accepted := make([dynamic]bool)
 				press_st := make([dynamic]Fighter_State)
@@ -221,7 +262,7 @@ test_xphase_a_every_command_from_every_movement_state_starts_or_is_rejected_by_r
 		}
 	}
 	fmt.printfln("[xphase] (a) %d presses started the right row, %d were buffer-lost lockout presses (by state: %v)", starts, rejects, rejected)
-	testing.expect(t, starts > 15000, "too few cells")
+	testing.expect(t, starts > min_starts, "too few cells")
 	for st in ([?]Fighter_State{.Neutral, .Walk_F, .Walk_B, .Dash_F, .Backdash, .Run, .Sidestep, .Sidewalk, .Crouch, .Crouch_Walk, .Crouch_Dash, .Guard, .Crouch_Block, .Rising, .Landing}) {
 		testing.expectf(t, seen[st] > 0, "state %v was never visited by a press", st)
 	}
@@ -397,8 +438,26 @@ xp_play :: proc(t: ^testing.T, name: string, pads: ^[2][XP_N]Input, start: int, 
 				entry_id[k] += 1
 				want := attack_button(f.atk)
 				found: Maybe(XP_Edge)
-				for e in edges[k] {
-					if e.btn == want && e.step >= i + 1 - ATTACK_BUFFER_FRAMES && e.step > my_mark[k] {found = e}
+				if attack_row(f.atk).chord != .None {
+					// a chord (ADR 0028): both buttons have an edge inside buffer + chord window, at least one of them unconsumed
+					all, fresh := true, false
+					for b in ATTACK_BUTTONS {
+						if b not_in attack_press(f.atk) {continue}
+						has := false
+						for e in edges[k] {
+							if e.btn == b && e.step >= i + 1 - ATTACK_BUFFER_FRAMES - CHORD_WINDOW_FRAMES {
+								has = true
+								fresh ||= e.step > my_mark[k]
+								found = e
+							}
+						}
+						all &&= has
+					}
+					if !(all && fresh) {found = nil}
+				} else {
+					for e in edges[k] {
+						if e.btn == want && e.step >= i + 1 - ATTACK_BUFFER_FRAMES && e.step > my_mark[k] {found = e}
+					}
 				}
 				if found == nil {
 					fail(t, &failed, name, i, fmt.tprintf("P%d row %d fired without a fresh press of %v (double fire or phantom)", k + 1, f.atk, want))
@@ -423,6 +482,10 @@ xp_play :: proc(t: ^testing.T, name: string, pads: ^[2][XP_N]Input, start: int, 
 								fail(t, &failed, name, i, "1,3 started although d was held on the press frame (1,d+3 is more specific)")
 							}
 						}
+					} else if row.chord != .None && attack_row(before[k].atk).chord == .None && before[k].sf + 1 < attack_row(before[k].atk).startup {
+						// a chord REPLACES a single still in its startup (chord forgiveness, ADR 0028)
+					} else if row.chord != .None && xp_window_open(attack_row(before[k].atk), before[k].sf + 2) {
+						// a chord pressed inside an open link window takes the link's place (ADR 0028)
 					} else if before[k].sf + 1 < attack_total(attack_row(before[k].atk)) {
 						fail(t, &failed, name, i, fmt.tprintf("P%d plain row %d started inside row %d at frame %d (move not over)", k + 1, f.atk, before[k].atk, before[k].sf + 1))
 					}

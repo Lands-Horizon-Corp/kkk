@@ -335,7 +335,10 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	row := sim.attack_row(id)
 	look := ATK_LOOKS[clamp(int(row.button) - int(sim.Button.B1), 0, 3)] // the limb follows the move's button (1 = left hand, 2 = right hand)
 	is_link := .String_Link in row.flags
-	w, ext := strike_phase(sf + 1, row.startup, row.active, row.recovery, is_link)
+	// A double kick is airborne: both feet are back on the floor over the first ~55% of its recovery (the held pose read as hovering)
+	rec := row.recovery
+	if row.chord == .Legs {rec = rec * 5 / 9}
+	w, ext := strike_phase(sf + 1, row.startup, row.active, rec, is_link)
 
 	// A mid-height punch (band 0.6-1.3 m) sinks the body and steps in like the right hand always did, whichever hand throws it:
 	// the left-hand look alone cannot put the fist 1 m out at 0.95 m height (the IK test caught a 6 cm miss).
@@ -356,7 +359,7 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 		case .Low:
 			drop = 0 // the crouch pose already sinks the hip: any drop folds the support knee toward the floor
 		}
-		lunge = max(lunge, fx(row.reach) - 0.72)
+		lunge = max(lunge, fx(row.reach) - (row.chord != .None ? 0.55 : 0.72)) // a double kick throws both feet: the hips travel further
 	}
 
 	// Crouch moves (ADR 0025): a down input on the press frame (Lows = squat and crush highs; d+1, d/b+2, d/f+ = shallow half-squat, ADR 0027) starts
@@ -384,17 +387,18 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	// A half or fully ducked kick keeps its support foot fixed on the floor (d/f+3 / d/f+4 used to slide it 0.1 m per tick); the
 	// hips shift over it. The striking foot is posed absolutely below, so its slide only shapes the chamber.
 	support: Side = look.limb == .Foot_L ? .R : .L
+	chord := row.chord != .None // Phase 4 (ADR 0028): two limbs strike together, neither foot is a support
 	for side in Side {
-		if kick && vis > 0 && side == support {continue}
+		if kick && vis > 0 && side == support && !chord {continue}
 		s.foot[side].x += slide
 	}
 	// The slide-step: feet are fixed points only on frames where the body is not travelling (windup / hold at either end).
-	w_prev, ext_prev := strike_phase(sf, row.startup, row.active, row.recovery, is_link)
+	w_prev, ext_prev := strike_phase(sf, row.startup, row.active, rec, is_link)
 	slide_prev := (lunge * ext_prev - 0.06 * w_prev) * (1 - vis)
 	moved := abs(slide - slide_prev)
 	rising := abs(vis - attack_vis(row, sf - 1)) > 0.002 // the stance narrows while a string low stands up: the feet shuffle
 	for side in Side {
-		s.planted[side] = !rising && (moved < 0.004 || (kick && vis > 0 && side == support))
+		s.planted[side] = !rising && (moved < 0.004 || (kick && vis > 0 && side == support && !chord))
 	}
 	set_hands(&s, HAND_GUARD)
 
@@ -403,21 +407,51 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	if kick && row.level == .High {
 		tip.z = fx(lo) + 0.10 // a high kick lands at the bottom of the band: the hip cannot lift the foot to its middle
 	}
+	// A chord strikes with BOTH limbs of its pair (ADR 0028): the two tips sit CHORD_TIP_SPREAD either side of the volume centre.
+	spread: f32 = chord ? CHORD_TIP_SPREAD : 0
+	if chord && !kick {
+		// two-hand strike: both palms drive out together, shoulders square (no punch twist), the chest leans in
+		s.twist = 0
+		s.lean_f += 0.10 * ext
+	}
+	if chord && kick {
+		// double kick: both feet leave the floor together, the body falls back behind them (the d+ version stays in its squat)
+		s.lean_f = base.lean_f - (0.30 + 0.25 * vis) * ext
+		s.pelvis.z += 0.22 * (1 - vis) * ext
+	}
 	switch look.limb {
 	case .Hand_L, .Hand_R:
-		side: Side = look.limb == .Hand_L ? .L : .R
-		guard := s.hand[side]
-		chamber := guard + V3{-0.15, 0, -0.04}
-		s.hand[side] = lerp(lerp(guard, chamber, w), tip, ext)
+		for side in Side {
+			if !chord && side != (look.limb == .Hand_L ? Side.L : Side.R) {continue}
+			guard := s.hand[side]
+			chamber := guard + V3{-0.15, 0, -0.04}
+			t := tip
+			t.y = side == .L ? spread : -spread
+			s.hand[side] = lerp(lerp(guard, chamber, w), t, ext)
+		}
 	case .Foot_L, .Foot_R:
-		side: Side = look.limb == .Foot_L ? .L : .R
 		tip.z = max(tip.z, FOOT_REST)
-		rest := s.foot[side]
-		chamber := rest + look.chamber
-		s.foot[side] = lerp(lerp(rest, chamber, w), tip, ext)
-		s.planted[side] = w < 0.02 && ext < 0.004 // a kick's recovery eases out slowly: the foot counts as planted only once it has settled (ADR 0023)
+		for side in Side {
+			if !chord && side != (look.limb == .Foot_L ? Side.L : Side.R) {continue}
+			rest := s.foot[side]
+			chamber := rest + look.chamber
+			t := tip
+			t.y = side == .L ? spread : -spread
+			s.foot[side] = lerp(lerp(rest, chamber, w), t, ext)
+			s.planted[side] = w < 0.02 && ext < 0.004 // a kick's recovery eases out slowly: the foot counts as planted only once it has settled (ADR 0023)
+		}
 	}
-	s.striking[look.limb] = sim.attack_active(f)
+	active := sim.attack_active(f)
+	s.striking[look.limb] = active
+	if chord {
+		switch row.chord {
+		case .Hands:
+			s.striking[.Hand_L], s.striking[.Hand_R] = active, active
+		case .Legs:
+			s.striking[.Foot_L], s.striking[.Foot_R] = active, active
+		case .None:
+		}
+	}
 	return s
 }
 
@@ -427,7 +461,7 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 // the weight, not as crouched.
 @(private)
 attack_duck :: proc "contextless" (row: sim.Move_Def) -> f32 {
-	if .High_Crush in row.flags && row.level == .Low {return 1}
+	if .High_Crush in row.flags && (row.level == .Low || row.chord != .None) {return 1} // d+3+4 (ADR 0028) squats like a Low
 	#partial switch row.dir {
 	case .D, .DB, .DF:
 		return SHALLOW_DUCK
@@ -439,6 +473,10 @@ attack_duck :: proc "contextless" (row: sim.Move_Def) -> f32 {
 @(private)
 SHALLOW_DUCK :: 0.15
 
+// Lateral spread (m) of the two tips of a chord about the hit-volume centre (left tip +, right tip -): inside every chord's 0.35 m radius.
+@(private)
+CHORD_TIP_SPREAD :: 0.08
+
 // Frames before the end of a crushing string low (one that starts from a stand) over which the body rises again; the rise is
 // finished at the last frame, so the standing hurt cylinder after the move never meets a squatting pose.
 @(private)
@@ -449,7 +487,7 @@ SQUAT_RISE_FRAMES :: 10
 @(private)
 attack_vis :: proc "contextless" (row: sim.Move_Def, sf: i32) -> f32 {
 	duck := attack_duck(row)
-	if .High_Crush in row.flags && row.level == .Low && row.dir != .D && row.dir != .DB {
+	if .High_Crush in row.flags && row.level == .Low && row.dir != .D && row.dir != .DB && row.chord == .None {
 		fade := clamp(f32(sf + 1 - (sim.attack_total(row) - SQUAT_RISE_FRAMES)) / SQUAT_RISE_FRAMES, 0, 1)
 		return duck * (1 - smooth(fade))
 	}

@@ -95,6 +95,22 @@ PRESETS := [?]Preset {
 	{name = "seq_xphase_jumpland_314", p1 = "0 u;1 n;34 3;35 n;49 1;50 n;58 4;59 n", every = 4, count = 24, dist = 1.8, volumes = true, note = "jump, land, 3,1,4 (the 3 is buffered into the landing)"},
 	{name = "seq_xphase_block_punish_p3", p1 = "0 d/b;38 d/f+1;39 n;52 4;53 n", p2 = "6 d/b+4;7 n", every = 4, count = 24, dist = 1.1, volumes = true, note = "crouch block d/b+4 (-13), punish with the d/f+1,4 string"},
 	{name = "seq_xphase_block_punish_p1", p1 = "0 b;34 2;35 n", p2 = "0 f+3;1 n", every = 4, count = 20, dist = 0.95, volumes = true, note = "stand guard f+3 (-16), punish with the Phase 1 right jab"},
+	// ---- ADR 0028: Phase 4 chords (P2 stands 1.3 m away, volumes drawn) ----
+	{name = "p4_1p2", p1 = "4 1+2;5 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "1+2 Median Line Destruction (i13 Mid, two-hand strike)"},
+	{name = "p4_f12", p1 = "4 f+1+2;5 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "f+1+2 Double Chamber Punch (i14 High)"},
+	{name = "p4_df12", p1 = "4 d/f+1+2;5 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "d/f+1+2 two-hand mid (i17, Placeholder: Jin has none)"},
+	{name = "p4_d34", p1 = "4 d+3+4;5 n", every = 3, count = 20, dist = 1.3, volumes = true, note = "d+3+4 Double Lift Kick (i15 Mid, high crush for the whole squat)"},
+	{name = "p4_b12", p1 = "4 b+1+2;5 n", every = 3, count = 20, dist = 1.3, volumes = true, note = "b+1+2 Suigetsu Strike (i23 Mid)"},
+	{name = "p4_34", p1 = "4 3+4;5 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "3+4 double kick (i16 Mid, Placeholder: Jin has none)"},
+	{name = "p4_chord_1f", p1 = "4 1;5 1+2;6 n", every = 2, count = 16, dist = 1.3, volumes = true, note = "1 then 2 one frame later: the jab is replaced by 1+2, startup counted from the chord frame"},
+	{name = "p4_chord_late", p1 = "4 3;5 n;6 3+4;7 n", every = 2, count = 16, dist = 1.3, volumes = true, note = "3 then 4 two frames later (the window edge): 3+4"},
+	{name = "p4_chord_in_string", p1 = "4 1;5 n;15 1+2;16 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "1+2 pressed inside the 1,2 / 1,3 link window: the chord, not the link"},
+	{name = "p4_reserved_13", p1 = "4 1+3;5 n", every = 6, count = 8, dist = 1.3, volumes = true, note = "1+3 (reserved for throws, Phase 9): nothing starts"},
+	{name = "seq_xphase_dash_12_backdash", p1 = "0 f;2 n;4 f;6 n;16 1+2;17 n;80 b;82 n;84 b;86 n", every = 6, count = 22, dist = 2.4, volumes = true, note = "dash, 1+2, backdash"},
+	{name = "seq_xphase_crouchwalk_d34", p1 = "0 d/f;14 d+3+4;15 n;70 n", every = 5, count = 20, dist = 1.8, volumes = true, note = "crouch walk, d+3+4 (the squat chord out of a crouch)"},
+	{name = "seq_xphase_sidestep_f12_34", p1 = "0 u;2 n;4 u;6 n;21 f+1+2;22 n;70 3+4;71 n", every = 6, count = 22, dist = 1.6, volumes = true, note = "sidestep into f+1+2, then 3+4"},
+	{name = "seq_xphase_guard_b12_punish", p1 = "0 b;34 b+1+2;35 n", p2 = "0 f+3;1 n", every = 4, count = 22, dist = 0.95, volumes = true, note = "stand guard f+3 (-16), punish with b+1+2 (i23: too slow, shows the real timing)"},
+	{name = "seq_xphase_run_34_string", p1 = "0 f;2 n;4 f;44 3+4;45 n;90 1;91 n;102 1+2;103 n", every = 6, count = 24, dist = 5.0, volumes = true, note = "run into 3+4, then a jab and 1+2 in its link window"},
 }
 
 

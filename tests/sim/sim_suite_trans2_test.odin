@@ -225,7 +225,7 @@ t2_dir_keys :: proc(d: Cmd_Dir) -> Input {
 
 t2_pad_of :: proc(id: i32) -> Input {
 	row := attack_row(id)
-	return Input{row.button} + t2_dir_keys(row.dir)
+	return attack_press(id) + t2_dir_keys(row.dir)
 }
 
 // The pad of the follow-up press that takes branch `to` of row `parent` (its button plus the branch direction).
@@ -255,6 +255,9 @@ t2_row :: proc(id: i32, who: int, sf: int) -> (s: Game_State, ok: bool) {
 		for k := n - 1; k >= 0; k -= 1 {
 			target := chain[k]
 			pad := t2_branch_pad(link_parent(target), target)
+			for _ in 0 ..< CHORD_WINDOW_FRAMES + 1 {
+				step(&s, tt_in(who, {})) // the follow-up press is more than a chord window after the previous press (else it is a chord, ADR 0028)
+			}
 			for _ in 0 ..< 40 {
 				if me.state == .Attack && me.atk == target {break}
 				step(&s, tt_in(who, pad))
@@ -506,8 +509,25 @@ t2_check :: proc(t: ^testing.T, name: string, rel: [2][]Input, su: T2_Setup, tai
 				// PHANTOM: a move starts only from a press edge of ITS button, at most ATTACK_BUFFER_FRAMES old, not consumed before
 				want := attack_button(f.atk)
 				found := false
+				if attack_row(f.atk).chord != .None {
+					// a chord (ADR 0028): each of its buttons has a press edge inside buffer + chord window, at least one of them unconsumed
+					found = true
+					fresh := false
+					for b in ATTACK_BUTTONS {
+						if b not_in attack_press(f.atk) {continue}
+						has := false
+						for e in edges[k] {
+							if e.btn == b && e.step >= i + 1 - ATTACK_BUFFER_FRAMES - CHORD_WINDOW_FRAMES {
+								has = true
+								fresh ||= e.step > int(before[k].mark)
+							}
+						}
+						found &&= has
+					}
+					found &&= fresh
+				}
 				for e in edges[k] {
-					if e.btn == want && e.step >= i + 1 - ATTACK_BUFFER_FRAMES && e.step > int(before[k].mark) {found = true}
+					if attack_row(f.atk).chord == .None && e.btn == want && e.step >= i + 1 - ATTACK_BUFFER_FRAMES && e.step > int(before[k].mark) {found = true}
 				}
 				testing.expectf(t, found, "%s: PHANTOM attack row %d on P%d at step %d (no fresh press of %v)", name, f.atk, k + 1, i + 1, want)
 			}
@@ -548,9 +568,18 @@ t2_check :: proc(t: ^testing.T, name: string, rel: [2][]Input, su: T2_Setup, tai
 
 // P1 / P2 mirror: fighter k of run X equals fighter 1-k of run Y (roles swapped): states, frames, rows, mirrored x, equal z.
 t2_mirror :: proc(t: ^testing.T, name: string, x, y: ^[2]T2_Run) {
+	// A Homing row tracks ONE side (track_left, ADR 0023): with a lateral offset an x-mirror is not a symmetry of the game (the
+	// defender is on the other side), so the comparison ends at the first step a fighter is in a Homing attack at an offset.
+	stop := len(x[0].st)
+	for n in 0 ..< len(x[0].st) {
+		if x[0].pz[n] == x[1].pz[n] {continue}
+		for k in 0 ..< 2 {
+			if x[k].st[n] == .Attack && .Homing in attack_row(x[k].atk[n]).flags {stop = min(stop, n)}
+		}
+	}
 	for k in 0 ..< 2 {
 		a, b := &x[k], &y[1 - k]
-		for n in 0 ..< len(a.st) {
+		for n in 0 ..< stop {
 			if a.st[n] != b.st[n] || a.sf[n] != b.sf[n] || a.atk[n] != b.atk[n] || a.px[n] != fixed_neg(b.px[n]) || a.pz[n] != b.pz[n] {
 				testing.expectf(t, false, "%s: ASYMMETRY at step %d fighter %d: %v/%d/%d vs %v/%d/%d", name, n + 1, k + 1, a.st[n], a.sf[n], a.atk[n], b.st[n], b.sf[n], b.atk[n])
 				return

@@ -117,6 +117,10 @@ WALK_B_SPEED :: sim.WALK_B_SPEED
 WALK_F_SPEED :: sim.WALK_F_SPEED
 WR_GRACE_FRAMES :: sim.WR_GRACE_FRAMES
 attack_button :: sim.attack_button
+attack_press :: sim.attack_press
+chord_for_command :: sim.chord_for_command
+Chord :: sim.Chord
+CHORD_WINDOW_FRAMES :: sim.CHORD_WINDOW_FRAMES
 frame_advantage :: sim.frame_advantage
 hit_stun_length :: sim.hit_stun_length
 is_counter_hit :: sim.is_counter_hit

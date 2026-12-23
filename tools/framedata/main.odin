@@ -680,7 +680,7 @@ main :: proc() {
 // The pad that starts move row `id` as P1 (P1 forward = Right): its button plus the direction of its `dir`.
 move_pad :: proc(id: i32) -> Input {
 	m := sim.attack_row(id)
-	p := Input{sim.attack_button(id)}
+	p := sim.attack_press(id)
 	switch m.dir {
 	case .Neutral:
 	case .F:
@@ -827,7 +827,7 @@ attack_section :: proc() {
 		scs := na_hit ? "n/a (ducked)" : fmt.tprintf("%+d", sc)
 		out("| %s | %s | %v | %d | %d | %d | %d | %d | %d | %s | %+d | %s | %+d | %s | %+d | %s | %v | %s |\n", m.name, input, m.level, m.startup, m.active, m.recovery, sim.attack_total(m), m.blockstun, m.hitstun, ch, ab, sbs, hb, shs, cb, scs, m.source, verified)
 	}
-	out("\nAttack rows that did not verify: %d. Hand rows 9..15 are the singles, 16..19 the hand string links; rows 21..29 are the Phase 2 leg singles (row 20 is the graybox Absolute `d/b+3`, the only knockdown) and 30..32 the leg string links (advantage measured from the link). Rows 33..47 are the Phase 3 hand + foot string links (ADR 0024: `1,3` `1,d+3` `1,3,4` `1,3,2` `1,3,2,1` `1,3,2,1,4` `1,2,3` `1,2,4` `2,4` `2,1,4` `d/f+1,4` `d/b+2,3` `d/b+2,2,3` `3,1` `3,1,4`), each measured from its own start after the whole chain; a cell is `n/a` when an earlier hit of the string is not blocked by the pose that blocks the link (a Low earlier in the string vs a stand guard). `d/f+2` / `f+4` declare `Launches_On_CH` and `b+3` / `b+4` `Crumple_On_CH`: only their `ch_hitstun` applies (juggles are Phase 10). `4` is Homing (tracking tested in `p2`, not part of the advantage). WS+1 / WS+2 / WS+4 (out of the crouch rise) are Phase 6, not built.\n", fails)
+	out("\nAttack rows that did not verify: %d. Hand rows 9..15 are the singles, 16..19 the hand string links; rows 21..29 are the Phase 2 leg singles (row 20 is the graybox Absolute `d/b+3`, the only knockdown) and 30..32 the leg string links (advantage measured from the link). Rows 48..53 are the Phase 4 chords (ADR 0028: `1+2` `f+1+2` `d/f+1+2` `b+1+2` `3+4` `d+3+4`, one hit each; `d/f+1+2` and `3+4` are Placeholder rows, Jin has neither). Rows 33..47 are the Phase 3 hand + foot string links (ADR 0024: `1,3` `1,d+3` `1,3,4` `1,3,2` `1,3,2,1` `1,3,2,1,4` `1,2,3` `1,2,4` `2,4` `2,1,4` `d/f+1,4` `d/b+2,3` `d/b+2,2,3` `3,1` `3,1,4`), each measured from its own start after the whole chain; a cell is `n/a` when an earlier hit of the string is not blocked by the pose that blocks the link (a Low earlier in the string vs a stand guard). `d/f+2` / `f+4` declare `Launches_On_CH` and `b+3` / `b+4` `Crumple_On_CH`: only their `ch_hitstun` applies (juggles are Phase 10). `4` is Homing (tracking tested in `p2`, not part of the advantage). WS+1 / WS+2 / WS+4 (out of the crouch rise) are Phase 6, not built.\n", fails)
 }
 
 // Notation of a whole string: the first move, then each follow-up press (`1,d+3`, `d/b+2,2,3`).
@@ -860,6 +860,12 @@ row_input :: proc(id: i32) -> string {
 		pre = "d/f+"
 	case .DB:
 		pre = "d/b+"
+	}
+	#partial switch m.chord {
+	case .Hands:
+		return fmt.tprintf("%s1+2", pre)
+	case .Legs:
+		return fmt.tprintf("%s3+4", pre)
 	}
 	return fmt.tprintf("%s%d", pre, int(sim.attack_button(id)) - int(sim.Button.B1) + 1)
 }

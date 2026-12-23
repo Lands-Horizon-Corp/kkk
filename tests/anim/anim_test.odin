@@ -332,6 +332,10 @@ test_anim_strike_tip_matches_sim_hit_volume :: proc(t: ^testing.T) {
 			f.face = {fixed(0.6), fixed(0.8)}
 			p := pose_for(&f, 0)
 			tip := limb_tip(&p, limb)
+			if row.chord != .None { // a chord strikes with both limbs of its pair: the MIDPOINT of the two tips is the hit-volume centre (ADR 0028)
+				other := limbs[int(row.button) - int(sim.Button.B1) + 1] // the chord's lower button is B1 / B3, its partner is the next limb
+				tip = (tip + limb_tip(&p, other)) * 0.5
+			}
 			centre := [2]f32{anim.test_fx(f.pos.x) + anim.test_fx(f.face.x) * anim.test_fx(row.reach), anim.test_fx(f.pos.z) + anim.test_fx(f.face.z) * anim.test_fx(row.reach)}
 			dh := math.sqrt((tip.x - centre.x) * (tip.x - centre.x) + (tip.z - centre.y) * (tip.z - centre.y))
 			if c, _, y0, y1, ok := sim.attack_volume(&f); ok {
@@ -340,7 +344,8 @@ test_anim_strike_tip_matches_sim_hit_volume :: proc(t: ^testing.T) {
 				testing.expectf(t, dh < 0.05, "atk %d sf %d: tip %v m from the hit-volume centre", id, sf, dh)
 				testing.expectf(t, tip.y >= anim.test_fx(y0) - 0.005 && tip.y <= anim.test_fx(y1) + 0.005, "atk %d sf %d: tip height %v outside band", id, sf, tip.y)
 				for l in Limb {
-					testing.expect_value(t, p.striking[l], l == limb)
+					pair := row.chord == .Hands ? (l == .Hand_L || l == .Hand_R) : (l == .Foot_L || l == .Foot_R)
+					testing.expect_value(t, p.striking[l], row.chord != .None ? pair : l == limb)
 				}
 			} else {
 				testing.expectf(t, !p.striking[limb], "atk %d sf %d striking flagged outside active frames", id, sf)

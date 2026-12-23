@@ -143,10 +143,10 @@ test_p1_happy_command_table_rows :: proc(t: ^testing.T) {
 test_p1_happy_every_command_is_unique_and_links_are_never_commands :: proc(t: ^testing.T) {
 	rows := ATTACKS
 	for a, i in rows {
-		is_cmd := is_move_row(a.id) && .String_Link not_in a.flags
+		is_cmd := is_move_row(a.id) && .String_Link not_in a.flags && a.chord == .None // chords have their own table (p4)
 		if !is_cmd {continue}
 		for b, j in rows {
-			if j <= i || !is_move_row(b.id) || .String_Link in b.flags {continue}
+			if j <= i || !is_move_row(b.id) || .String_Link in b.flags || b.chord != .None {continue}
 			testing.expectf(t, !(a.button == b.button && a.dir == b.dir), "rows %d and %d share the command %v+%v", a.id, b.id, a.dir, a.button)
 		}
 		testing.expect_value(t, move_for_command(a.button, a.dir), a.id) // the table finds its own row
@@ -779,7 +779,7 @@ test_p1_sync_rollback_inside_a_string_restores_exactly :: proc(t: ^testing.T) {
 @(test)
 test_p1_chaos_every_hand_move_is_reached_and_invariants_hold :: proc(t: ^testing.T) {
 	seen: [ATTACK_ROWS + 1]bool
-	for sd in 0 ..< chaos_seeds(2) {
+	for sd in 0 ..< chaos_seeds(4) {
 		seed := u64(21000 + sd)
 		r := rng_seed(seed)
 		fz := atk_fuzz_pair()

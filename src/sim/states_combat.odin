@@ -25,35 +25,110 @@ cmd_dir_of :: proc "contextless" (idx: int, inp: Input) -> Cmd_Dir {
 	return .Neutral
 }
 
-// The move row picked by the newest unconsumed attack-button press edge within ATTACK_BUFFER_FRAMES (ties: lowest button):
-// its button plus the direction held on the frame of that press edge, through the command table. 0 = no press.
-@(private)
-attack_buffered :: proc "contextless" (f: ^Fighter, idx: int) -> i32 {
-	for k in 0 ..= ATTACK_BUFFER_FRAMES {
-		if !live(f, k) {continue}
-		cur, prev := hist_input(f, k), hist_input(f, k + 1)
-		for b in ATTACK_BUTTONS {
-			if b in cur && b not_in prev {return move_for_command(b, cmd_dir_of(idx, cur))}
-		}
-	}
-	return 0
+// ---- Press resolution (Phase 4, ADR 0028) ----
+// One scan of the unconsumed attack-button press edges decides what the player meant: a CHORD (1+2 / 3+4: the two edges at most
+// CHORD_WINDOW_FRAMES apart, either order, one frame or the same frame), a reserved pair (1+3 / 2+4 / 1+4 / 2+3: INERT, no single
+// fires, they are throws and Heat Burst later), or the plain single presses. The partner of an edge may be up to CHORD_WINDOW_FRAMES
+// older than the attack buffer, so a pair never falls apart into a lone press as it ages out.
+PRESS_SCAN_FRAMES :: ATTACK_BUFFER_FRAMES + CHORD_WINDOW_FRAMES
+
+Press_Kind :: enum u8 {
+	None,
+	Single, // `id` = the single's row (newest edge, ties: lowest button)
+	Chord, // `id` = the chord row; 0 = a chord with no move yet (d/b+1+2, b+3+4, f+3+4: Phase 7), spent without a move
+	Inert, // only reserved pairs are down: nothing starts
 }
 
-// The unconsumed attack-button press edges inside ATTACK_BUFFER_FRAMES: which buttons, and the direction held on the newest edge of each
-// (the string follow-up press, ADR 0024). A press spent by consume_inputs never appears again, so a follow-up fires once.
+Press :: struct {
+	kind:    Press_Kind,
+	id:      i32,
+	singles: Input, // the buttons that are still plain single presses (empty for a Chord or Inert result)
+	pad:     [Button]Cmd_Dir, // the direction held on the newest edge of each button
+}
+
 @(private)
-buffered_presses :: proc "contextless" (f: ^Fighter, idx: int) -> (pressed: Input, pad: [Button]Cmd_Dir) {
-	for k in 0 ..= ATTACK_BUFFER_FRAMES {
-		if !live(f, k) {continue}
-		cur, prev := hist_input(f, k), hist_input(f, k + 1)
-		for b in ATTACK_BUTTONS {
-			if b in cur && b not_in prev && b not_in pressed {
-				pressed += {b}
-				pad[b] = cmd_dir_of(idx, cur)
+edge_at :: proc "contextless" (f: ^Fighter, b: Button, k: int) -> bool {
+	return b in hist_input(f, k) && b not_in hist_input(f, k + 1)
+}
+
+// The chord a pair of attack buttons makes (None = a reserved pair, or the same button).
+@(private)
+chord_of :: proc "contextless" (a, b: Button) -> Chord {
+	if (a == .B1 && b == .B2) || (a == .B2 && b == .B1) {return .Hands}
+	if (a == .B3 && b == .B4) || (a == .B4 && b == .B3) {return .Legs}
+	return .None
+}
+
+@(private)
+scan_press :: proc "contextless" (f: ^Fighter, idx: int) -> (p: Press) {
+	ago: [Button]int
+	for &a in ago {
+		a = -1
+	}
+	for b in ATTACK_BUTTONS {
+		for k in 0 ..= PRESS_SCAN_FRAMES {
+			if live(f, k) && edge_at(f, b, k) {
+				ago[b] = k
+				p.pad[b] = cmd_dir_of(idx, hist_input(f, k))
+				break
 			}
 		}
 	}
+	near :: proc "contextless" (ago: [Button]int, x, y: Button) -> bool {
+		return ago[x] >= 0 && ago[y] >= 0 && abs(ago[x] - ago[y]) <= CHORD_WINDOW_FRAMES && min(ago[x], ago[y]) <= ATTACK_BUFFER_FRAMES
+	}
+	reserved: Input
+	best_chord := PRESS_SCAN_FRAMES + 1 // the newest valid chord wins (a stale chord must not mask a newer one)
+	for pair in ([2][2]Button{{.B1, .B2}, {.B3, .B4}}) {
+		if !near(ago, pair[0], pair[1]) {continue}
+		newest := ago[pair[0]] <= ago[pair[1]] ? pair[0] : pair[1]
+		id := chord_for_command(chord_of(pair[0], pair[1]), p.pad[newest])
+		if id == 0 {
+			reserved += {pair[0], pair[1]} // a chord with no move yet (Phase 7 stances): spent, the other buttons still count
+		} else if ago[newest] < best_chord {
+			best_chord = ago[newest]
+			p.kind, p.id = .Chord, id
+		}
+	}
+	if p.kind == .Chord {return}
+	for pair in ([4][2]Button{{.B1, .B3}, {.B2, .B4}, {.B1, .B4}, {.B2, .B3}}) {
+		if near(ago, pair[0], pair[1]) {
+			reserved += {pair[0], pair[1]}
+		}
+	}
+	best: Button
+	found := false
+	for b in ATTACK_BUTTONS {
+		if ago[b] < 0 || ago[b] > ATTACK_BUFFER_FRAMES || b in reserved {continue}
+		p.singles += {b}
+		if !found || ago[b] < ago[best] {
+			best, found = b, true
+		}
+	}
+	switch {
+	case found:
+		p.kind = .Single
+		p.id = move_for_command(best, p.pad[best])
+	case reserved != {}:
+		p.kind = .Inert
+	}
 	return
+}
+
+// The move row picked by the unconsumed attack presses within ATTACK_BUFFER_FRAMES (0 = nothing to start): a chord row for a
+// chord, else the single of the newest edge (ties: lowest button) through the command table, with the direction held on that edge.
+@(private)
+attack_buffered :: proc "contextless" (f: ^Fighter, idx: int) -> i32 {
+	return scan_press(f, idx).id
+}
+
+// The unconsumed SINGLE attack-button press edges inside ATTACK_BUFFER_FRAMES: which buttons, and the direction held on the newest edge of each
+// (the string follow-up press, ADR 0024). A press spent by consume_inputs never appears again, so a follow-up fires once. A chord or a
+// reserved pair is not a single press: its buttons never link (the chord decides, ADR 0028).
+@(private)
+buffered_presses :: proc "contextless" (f: ^Fighter, idx: int) -> (pressed: Input, pad: [Button]Cmd_Dir) {
+	p := scan_press(f, idx)
+	return p.singles, p.pad
 }
 
 // Starts attack row `id` (a move row). The press, and any older buffered input, is spent. The row is written AFTER the
@@ -72,13 +147,19 @@ start_attack :: proc "contextless" (f: ^Fighter, id: i32) {
 @(private)
 attack_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	row := attack_row(f.atk)
+	if chord_replace(f, c) {return}
 	// String branches (ADR 0019, 0024): inside a branch's window, a buffered press of its button (and direction, when the branch
 	// has one) starts the follow-up row at once (its own startup, hit level and advantage). Taken whether the first hit landed,
 	// was blocked or whiffed; a window never opens before the parent's active frames are over, and the press is consumed so it
-	// fires once. Several branches: the more specific one wins, then the lower priority (pick_branch).
+	// fires once. Several branches: the more specific one wins, then the lower priority (pick_branch). A chord pressed inside an open
+	// link window takes the link's place (ADR 0028): the chord row starts, the single link never fires; a reserved pair fires neither.
 	if row.link_to != 0 {
-		pressed, pad := buffered_presses(f, c.idx)
-		if b := pick_branch(row, f.state_frame + 1, pad, pressed); b.to != 0 {
+		p := scan_press(f, c.idx)
+		if p.kind == .Chord && p.id != 0 && branch_window_open(row, f.state_frame + 1) {
+			start_attack(f, p.id)
+			return
+		}
+		if b := pick_branch(row, f.state_frame + 1, p.pad, p.singles); b.to != 0 {
 			start_attack(f, b.to)
 			return
 		}
@@ -88,6 +169,72 @@ attack_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 		record_out(f, .Whiff, row.level)
 	}
 	enter_state(f, .Neutral)
+}
+
+// Is any follow-up window of `row` open at its frame `n`?
+@(private)
+branch_window_open :: proc "contextless" (row: Move_Def, n: i32) -> bool {
+	for k in 0 ..< MAX_BRANCHES {
+		b := row_branch(row, k)
+		if b.to != 0 && n >= b.from && n <= b.until {return true}
+	}
+	return false
+}
+
+// Chord forgiveness (ADR 0028): a single that was started by a press and is still in its startup is REPLACED when a second button of
+// a chord pair is pressed within CHORD_WINDOW_FRAMES of that press: `1` on N and `2` on N+1 is `1+2` with its startup counted from the
+// chord frame, no dead frame (the jab never reaches an active frame, so it has no whiff / hit to record). A reserved pair (1+3, 2+4,
+// 1+4, 2+3) cancels the started single instead and starts nothing. The single's own press was consumed when it started, so the
+// partner is the only live edge. Returns true when it took the step.
+@(private)
+chord_replace :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) -> bool {
+	row := attack_row(f.atk)
+	n := f.state_frame + 1
+	if row.chord != .None || .String_Link in row.flags || n >= row.startup {return false}
+	b := row.button
+	own := -1 // the frames-ago of the press that started this single (at or before the start step)
+	for k in int(f.state_frame) ..= int(f.state_frame) + ATTACK_BUFFER_FRAMES {
+		if k >= HIST_LEN - 1 {break}
+		if edge_at(f, b, k) {
+			own = k
+			break
+		}
+	}
+	if own < 0 {return false}
+	partner :: proc "contextless" (f: ^Fighter, b, o: Button, own: int) -> int {
+		for j in 0 ..= PRESS_SCAN_FRAMES {
+			if live(f, j) && edge_at(f, o, j) && abs(j - own) <= CHORD_WINDOW_FRAMES {return j}
+		}
+		return -1
+	}
+	for o in ATTACK_BUTTONS {
+		if o == b || chord_of(b, o) == .None {continue}
+		if j := partner(f, b, o, own); j >= 0 {
+			id := chord_for_command(chord_of(b, o), cmd_dir_of(c.idx, hist_input(f, min(j, own))))
+			if id != 0 {
+				start_attack(f, id)
+				return true
+			}
+			cancel_single(f, c)
+			return true
+		}
+	}
+	for o in ATTACK_BUTTONS {
+		if o == b || chord_of(b, o) != .None {continue}
+		if partner(f, b, o, own) >= 0 {
+			cancel_single(f, c)
+			return true
+		}
+	}
+	return false
+}
+
+// Drops a started single without a trace (reserved pair or a chord with no move): the presses are spent and the held keys pick the
+// next state through the shared end-of-recovery rule (no dead frame).
+@(private)
+cancel_single :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
+	consume_inputs(f)
+	recover_free(f, c, false)
 }
 
 // Leaving Attack for any reason (timeout, got hit): the move is gone.

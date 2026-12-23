@@ -38,21 +38,6 @@ dir_input :: proc(d: sim.Cmd_Dir) -> sim.Input {
 	return {}
 }
 
-@(private = "file")
-button_input :: proc(b: sim.Button) -> sim.Input {
-	#partial switch b {
-	case .B1:
-		return {.B1}
-	case .B2:
-		return {.B2}
-	case .B3:
-		return {.B3}
-	case .B4:
-		return {.B4}
-	}
-	return {}
-}
-
 // Script that plays row `id` (a single, or a string through its parents). Returns the script and ok.
 @(private = "file")
 row_script :: proc(id: i32, out: ^[dynamic]Seg) -> bool {
@@ -60,7 +45,7 @@ row_script :: proc(id: i32, out: ^[dynamic]Seg) -> bool {
 	if .String_Link not_in row.flags {
 		pre := (row.dir == .D || row.dir == .DB) ? D : N
 		append(out, Seg{pre, 30})
-		inp := dir_input(row.dir) + button_input(row.button)
+		inp := dir_input(row.dir) + sim.attack_press(row.id)
 		append(out, Seg{inp, 1}, Seg{inp - BTN4, 2})
 		return true
 	}
@@ -80,7 +65,7 @@ row_script :: proc(id: i32, out: ^[dynamic]Seg) -> bool {
 		if !found || !row_script(p.id, out) {continue}
 		n := int(from) - 3
 		if n > 0 {append(out, Seg{N, n})}
-		inp := dir_input(sim.Cmd_Dir(dir)) + button_input(row.button)
+		inp := dir_input(sim.Cmd_Dir(dir)) + sim.attack_press(row.id)
 		append(out, Seg{inp, 1}, Seg{inp - BTN4, 2})
 		return true
 	}
@@ -193,7 +178,7 @@ test_squat_non_crushing_moves_keep_the_head_inside_the_standing_cylinder :: proc
 		}
 		testing.expectf(t, late <= (from_crouch ? CROUCH_EXIT_EASE : 0), "%s: %d low ticks", row.name, late)
 		if from_crouch { // the same move from a stand is strict on every tick
-			inp := dir_input(row.dir) + button_input(row.button)
+			inp := dir_input(row.dir) + sim.attack_press(row.id)
 			st := run_script([]Seg{{N, 30}, {inp, 1}, {inp - BTN4, 2}, {N, 80}}, {p1 = {-3, 0}, p2 = {3, 0}}, true)
 			defer delete(st)
 			n, low := 0, 0
@@ -216,7 +201,7 @@ POST_MOVE_EASE :: 2
 test_squat_after_a_down_low_the_pose_lags_the_standing_cylinder_by_at_most_two_ticks :: proc(t: ^testing.T) {
 	for id in ([?]i32{23, 24, 25}) {
 		row := sim.attack_row(id)
-		inp := dir_input(row.dir) + button_input(row.button)
+		inp := dir_input(row.dir) + sim.attack_press(row.id)
 		for post in ([?]sim.Input{N, {.Left}, {.Right}, {.Up}, {.Down}}) {
 			recs := run_script([]Seg{{D, 30}, {inp, 1}, {inp - BTN4, 2}, {N, int(sim.attack_total(row)) - 3}, {post, 12}, {N, 20}}, {p1 = {-3, 0}, p2 = {3, 0}}, true)
 			defer delete(recs)

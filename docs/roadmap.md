@@ -12,7 +12,7 @@
 | 1 | Hand moves (`1`, `2`, directional and WS hands, hand strings) | **Built 2026-12-23 (ADR 0019), apart from the WS hands:** the move table is the command table (button + direction on the press-edge frame, else the neutral move; `u` counts as neutral), the nine singles `1`, `2`, `d/f+1`, `d/f+2`, `f+2`, `b+2`, `b+1`, `d+1`, `d/b+2` (High / Mid only, `source` tag per row) and the four string links `1,2`, `2,1`, `d/b+2,2`, `b+2,1` (own startup / level / advantage, data windows, a whiffed starter still links), `d/f+2` declares `Launches_On_CH`, the i10 punish floor is proved with scripts (-10 `d/b+2` punished, -9 `d/f+2` / `b+1` safe), category `p1` (34 tests), `make framedata` rows 9..19 (0 FAIL). Deferred: **`WS+1` / `WS+2` to Phase 6** (hands out of the crouch rise), the **`d/f+2` counter-hit launch to Phase 10** (flag + `ch_hitstun` only), string branches / delays to Phase 3, chord `1+2` to Phase 4. Buttons 3 and 4 are untouched (Phase 2). **Integrated with the movement set (ADR 0022): Run / Guard / Sidewalk attack, stance keys kept for the command, 16 screenshot sequences** |
 | 2 | Leg moves (`3`, `4`, lows, crush flags, homing, leg strings) | **Built 2026-12-23 (ADR 0023), apart from WS+4 (Phase 6):** rows 3 / 4 real, ids 20..32, homing and high-crush data, forced crouch, strings `d+3,3` `d/f+3,3` `f+3~3`; `f+3` is i14, CH launch / crumple are flags only |
 | 3 | Hand + foot strings, branch priority | **Built 2026-12-23 (ADR 0024):** rows 33..47 (15 strings incl. the stress chains), up to 3 branches per row (specificity, `prio`, slot), `branch_gap` fuzzy-guard / delay data, category `p3` (25 tests), `make framedata` 0 FAIL, `make transitions` clean, golden hashes unchanged. Deviations: `1,2,3` / `1,2,4` / `d/b+2,2,3` hit numbers are placeholders (reference hits launch, Phase 10), `d/b+2,3` +7a airborne not modelled |
-| 4 | Chords (`1+2`, `3+4`, chord window 1-2 f) | No |
+| 4 | Chords (`1+2`, `3+4`, chord window 1-2 f) | **Built 2026-12-23 (ADR 0028):** `CHORD_WINDOW_FRAMES` 2, rows 48..53 (`1+2`, `f+1+2`, `d/f+1+2` Placeholder, `b+1+2`, `3+4` Placeholder, `d+3+4` launcher with a High_Crush window), chord replaces the single in startup without a dead frame, chord wins over a string link, reserved pairs `1+3` `2+4` `1+4` `2+3` and stance chords inert, category `p4` (25 tests), `GOLDEN_COMBAT_HASH` moved with per-frame proof. Deferred: `d/b+1+2` Power Stance (Phase 7), the `b+1+2` sabaki window (Phase 8), the launches (Phase 10, flag only), second hit of `f+1+2` / `d+3+4` |
 | 5 | Attack verification gate (framedata tool, trans audit, tests) | Tools exist for movement; attacks to add |
 | 6 | Movement-to-attack hybrids (FC / WS attacks, crouch dash, dash, run, sidestep, jump, back-turned kit) | Movement itself is built (ADR 0012-0015); the attacks off those states are not |
 | 7 | Stances and cancel graphs | No |
@@ -79,14 +79,16 @@
 ### Phase 4: chords
 
 - `CHORD_WINDOW_FRAMES` 1-2 f: `1` on frame N and `2` on N+1 resolves to `1+2` (cancels the frame-0 startup of `1`).
-- Hand chords: `1+2`, `f+1+2`, `d/f+1+2`, `d/b+1+2`. Leg chords: `3+4`, `d+3+4` (i15 launcher, low crush). `1+3` / `2+4` reserved for throws (Phase 9); `1+4` / `2+3` for Heat Burst (Phase 13). Chords override single-limb normals inside strings and cancels.
+- **Built (ADR 0028).** Hand chords: `1+2`, `f+1+2`, `d/f+1+2`, `d/b+1+2` (Power Stance, deferred to Phase 7, inert now). Leg chords: `3+4`, `d+3+4` (i15 launcher, low crush). `1+3` / `2+4` reserved for throws (Phase 9); `1+4` / `2+3` for Heat Burst (Phase 13). Chords override single-limb normals inside strings and cancels.
 
 ### Phase 5: core attack verification gate
+
+- **Input-spacing rule to document in the gate tests (Phase 4 decision):** two presses 1 or 2 frames apart form a chord (`CHORD_WINDOW_FRAMES` = 2); string links meant as two presses need at least 3 frames between them. The 1-2 tick Attack flash of a single before a reserved chord partner arrives is accepted (delaying singles would break the i10 baseline and the goldens); revisit only if it distracts in play.
 
 - **Cross-phase gate row (ADR 0026, 2026-12-23): done for Phases 1 to 3.** The combination fuzz now has all 60 families (movement, hands, legs, the 15 strings); category `xphase` proves every command from every movement state, 60 seeds of random mixed chains, determinism / mirror / rollback, the hit-level matrix of every row, the frame-advantage table and hand > string > kick crossings; 7 `seq_xphase_*` sheets. The open item "crouched-looking moves without crush data" is closed by ADR 0027 (lows crush for the frames their squat shows, the other down moves are shallow and stay hittable); Phase 6 still owns real crouch-stance hurtboxes and the stance memory the sim lacks.
 
 - `tools/framedata` emits startup, active, block, hit, CH and crush frames. `trans` audit across Attack to Neutral / Guard / Crouch / Back-turned. **Covered 2026-12-23 (ADR 0022): `make transitions` attack audit (attack-in, attack-out, stun-out, string links; Back-turned has no normals until Phase 6), 15 `trans2` tests, combination fuzz.**
-- Tests: 1 f chord forgiveness, multi-frame active dedup, same-frame trade, rollback inside hitstop / hitstun / string cancel, P1 / P2 mirror hash. **Covered (ADR 0022): rollback inside hitstun / blockstun / string link, P1 / P2 mirror, same-frame trade (p0). Not covered: 1 f chord forgiveness (Phase 4), hitstop (not built).**
+- Tests: 1 f chord forgiveness, multi-frame active dedup, same-frame trade, rollback inside hitstop / hitstun / string cancel, P1 / P2 mirror hash. **Covered (ADR 0022): rollback inside hitstun / blockstun / string link, P1 / P2 mirror, same-frame trade (p0). Phase 4 adds 1 f / 2 f chord forgiveness, chord in a link window, rollback inside the chord window and move (p4). Not covered: hitstop (not built).**
 
 ### Phase 6: movement-to-attack hybrids
 
@@ -110,6 +112,7 @@
 - Power crush: absorbs `h` / `m`, armor from frame 7 (T8) or 8 (T7), damage taken is recoverable HP, loses to lows, throws, unblockables and reversal break.
 - Rage armor: from frame 8, absorbs everything, 25% damage reduction, no CH before armor frames.
 - Parries and reversals: evading parry (deflects `h` / `m`), sabaki, attack reversal (recoverable HP in T8), universal low parry (`df` tap on a low).
+- **Open item from Phase 4 (user decision 2026-12-23):** make homing tracking explicitly symmetric for mirrored play (button `4` tracks the attacker's left only today, so the x-mirror test in `trans2` stops comparing at the first live Homing frame at a lateral offset). Keep the sim as is until this phase; the relaxed mirror test stays until then.
 - Homing: `is_homing` bool plus per-move `left_track_frames` / `right_track_frames`. Reversal break bypasses parry, sabaki, reversal and power crush, not rage art armor.
 
 ### Phase 9: throws, breaks, side switching

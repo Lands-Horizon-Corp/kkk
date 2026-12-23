@@ -15,31 +15,38 @@ ACls :: struct {
 	pad:  Input,
 	btn:  sim.Button,
 	dir:  sim.Cmd_Dir,
+	chord: sim.Chord, // Phase 4: both buttons of the pad are pressed on one frame
 }
 
 ACLASSES := [?]ACls {
-	{"1", B1, .B1, .Neutral},
-	{"2", B2, .B2, .Neutral},
-	{"f+2", F | B2, .B2, .F},
-	{"f+1", F | B1, .B1, .F}, // no f+1 row: the neutral jab with f held (a running / walking jab)
-	{"b+1", B | B1, .B1, .B},
-	{"b+2", B | B2, .B2, .B},
-	{"d+1", D | B1, .B1, .D},
-	{"d/f+1", D | F | B1, .B1, .DF},
-	{"d/f+2", D | F | B2, .B2, .DF},
-	{"d/b+2", D | B | B2, .B2, .DB},
-	{"3", B3, .B3, .Neutral},
-	{"4", B4, .B4, .Neutral},
-	{"f+3", F | B3, .B3, .F}, // Phase 2 leg moves (ADR 0023)
-	{"f+4", F | B4, .B4, .F},
-	{"b+3", B | B3, .B3, .B},
-	{"b+4", B | B4, .B4, .B},
-	{"d+3", D | B3, .B3, .D},
-	{"d+4", D | B4, .B4, .D},
-	{"d/f+3", D | F | B3, .B3, .DF},
-	{"d/f+4", D | F | B4, .B4, .DF},
-	{"d/b+4", D | B | B4, .B4, .DB},
-	{"d/b+3", D | B | B3, .B3, .DB}, // the graybox Absolute (row 20)
+	{"1", B1, .B1, .Neutral, .None},
+	{"2", B2, .B2, .Neutral, .None},
+	{"f+2", F | B2, .B2, .F, .None},
+	{"f+1", F | B1, .B1, .F, .None}, // no f+1 row: the neutral jab with f held (a running / walking jab)
+	{"b+1", B | B1, .B1, .B, .None},
+	{"b+2", B | B2, .B2, .B, .None},
+	{"d+1", D | B1, .B1, .D, .None},
+	{"d/f+1", D | F | B1, .B1, .DF, .None},
+	{"d/f+2", D | F | B2, .B2, .DF, .None},
+	{"d/b+2", D | B | B2, .B2, .DB, .None},
+	{"3", B3, .B3, .Neutral, .None},
+	{"4", B4, .B4, .Neutral, .None},
+	{"f+3", F | B3, .B3, .F, .None}, // Phase 2 leg moves (ADR 0023)
+	{"f+4", F | B4, .B4, .F, .None},
+	{"b+3", B | B3, .B3, .B, .None},
+	{"b+4", B | B4, .B4, .B, .None},
+	{"d+3", D | B3, .B3, .D, .None},
+	{"d+4", D | B4, .B4, .D, .None},
+	{"d/f+3", D | F | B3, .B3, .DF, .None},
+	{"d/f+4", D | F | B4, .B4, .DF, .None},
+	{"d/b+4", D | B | B4, .B4, .DB, .None},
+	{"d/b+3", D | B | B3, .B3, .DB, .None}, // the graybox Absolute (row 20)
+	{"1+2", B1 | B2, .B1, .Neutral, .Hands}, // Phase 4 chords (ADR 0028)
+	{"f+1+2", F | B1 | B2, .B1, .F, .Hands},
+	{"d/f+1+2", D | F | B1 | B2, .B1, .DF, .Hands},
+	{"b+1+2", B | B1 | B2, .B1, .B, .Hands},
+	{"3+4", B3 | B4, .B3, .Neutral, .Legs},
+	{"d+3+4", D | B3 | B4, .B3, .D, .Legs},
 }
 
 // Number of attack entries of a trace from step `from` (an entry = state Attack at state_frame 0, or a new row), the first one.
@@ -71,7 +78,7 @@ in_ok: [State]bool
 
 pad_of :: proc(id: i32) -> Input {
 	row := sim.attack_row(id)
-	p := Input{row.button}
+	p := sim.attack_press(id)
 	switch row.dir {
 	case .Neutral:
 	case .F: p += F
@@ -117,7 +124,7 @@ probe_attack_in :: proc(st: State) {
 	for c, ci in ACLASSES {
 		cell := &in_cells[st][ci]
 		cell.e = -1
-		want := sim.move_for_command(c.btn, c.dir)
+		want := c.chord != .None ? sim.chord_for_command(c.chord, c.dir) : sim.move_for_command(c.btn, c.dir)
 		pr: [2]^Trace
 		for who in 0 ..< 2 {
 			pr[who] = new(Trace)
@@ -197,6 +204,9 @@ build_row :: proc(id: i32, who: int, sf: int) -> (g: Game, ok: bool) {
 		for k := n - 1; k >= 0; k -= 1 {
 			target := chain[k]
 			pad := link_pad_of(sim.link_parent(target), target)
+			for _ in 0 ..< sim.CHORD_WINDOW_FRAMES + 1 {
+				step_with(&s, who, {}, {}) // a follow-up press must be more than a chord window after the previous press (ADR 0028)
+			}
 			for _ in 0 ..< 40 {
 				if me.state == .Attack && me.atk == target {break}
 				step_with(&s, who, pad, {})

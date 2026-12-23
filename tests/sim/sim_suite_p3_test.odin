@@ -433,19 +433,19 @@ test_p3_happy_priority_breaks_ties_and_beats_recency_but_specificity_beats_prior
 		want:   i32, // the one follow-up row that must start
 	}
 	cases := [?]Case {
-		{1, {{0, "2+3"}}, 16}, // 1,2 (prio 0) beats 1,3 (prio 1)
-		{1, {{-2, "3"}, {0, "2"}}, 16}, // priority, not recency: the older 3 loses to the newer 2
-		{1, {{-2, "2"}, {0, "3"}}, 16},
+		// two single presses are 3 steps apart: a closer pair (1,2 / 1,3 / ...) is a chord or a reserved pair (p4, ADR 0028)
+		{1, {{-3, "3"}, {0, "2"}}, 16}, // priority, not recency: the older 3 loses to the newer 2 (1,2 prio 0 beats 1,3 prio 1)
+		{1, {{-3, "2"}, {0, "3"}}, 16},
 		{1, {{0, "d+3"}}, 34}, // specific beats neutral
 		{1, {{0, "2"}}, 16},
 		{1, {{0, "3"}}, 33},
-		{2, {{0, "1+4"}}, 17}, // 2,1 beats 2,4
+		{2, {{-3, "4"}, {0, "1"}}, 17}, // 2,1 beats 2,4
 		{2, {{0, "4"}}, 41},
-		{15, {{0, "2+3"}}, 18}, // d/b+2,2 beats d/b+2,3
+		{15, {{-3, "3"}, {0, "2"}}, 18}, // d/b+2,2 beats d/b+2,3
 		{15, {{0, "3"}}, 44},
-		{16, {{0, "3+4"}}, 39}, // 1,2,3 beats 1,2,4
+		{16, {{-3, "4"}, {0, "3"}}, 39}, // 1,2,3 beats 1,2,4
 		{16, {{0, "4"}}, 40},
-		{33, {{0, "2+4"}}, 35}, // 1,3,4 beats 1,3,2
+		{33, {{-3, "2"}, {0, "4"}}, 35}, // 1,3,4 beats 1,3,2
 		{33, {{0, "2"}}, 36},
 	}
 	for c in cases {
@@ -732,7 +732,7 @@ test_p3_poison_corrupted_link_ids_and_hostile_pads_never_double_fire_or_break_in
 				p := i == 2 ? move_input(root) : (i % 2 == 0 && i >= 8 && i <= 100 ? transmute(Input)u16(pad | 0xAB00) : Input{})
 				step(&s, {p, {}})
 				f := &s.fighters[0]
-				if f.state == .Attack && f.atk != prev_atk && f.atk >= P3_FIRST {
+				if f.state == .Attack && f.atk != prev_atk && f.atk >= P3_FIRST && attack_row(f.atk).chord == .None {
 					testing.expectf(t, prev_st == .Attack && link_parent(f.atk) == prev_atk, "row %d entered from row %d (state %v) with pad %x", f.atk, prev_atk, prev_st, pad)
 				}
 				prev_atk, prev_st = f.atk, f.state
@@ -865,7 +865,7 @@ test_p3_chaos_random_string_presses_keep_the_invariants_and_only_enter_links_fro
 				f := &s.fighters[k]
 				if f.state == .Attack && (f.atk != prev_atk[k] || prev_st[k] != .Attack) {
 					seen[f.atk] = true
-					if f.atk >= P3_FIRST {
+					if f.atk >= P3_FIRST && attack_row(f.atk).chord == .None {
 						// a link row is entered only from its own parent, never from a press out of a free state
 						ok := prev_st[k] == .Attack && link_parent(f.atk) == prev_atk[k]
 						testing.expectf(t, ok, "seed %d step %d: row %d entered from row %d (%v)", seed, i, f.atk, prev_atk[k], prev_st[k])

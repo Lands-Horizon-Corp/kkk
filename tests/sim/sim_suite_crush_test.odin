@@ -60,7 +60,7 @@ crush_rows :: proc() -> (ids: [16]i32, n: int) {
 @(test)
 test_p3_crush_a_high_whiffs_inside_the_window_and_hits_just_outside_for_p1_and_p2 :: proc(t: ^testing.T) {
 	ids, cnt := crush_rows()
-	testing.expect_value(t, cnt, 9) // 23 24 25 30 33 34 35 36 47
+	testing.expect_value(t, cnt, 10) // 23 24 25 30 33 34 35 36 47 and the chord 53 (ADR 0028)
 	for k in 0 ..< cnt {
 		row := attack_row(ids[k])
 		total := attack_total(row)
@@ -113,7 +113,7 @@ test_p3_crush_mids_and_lows_hit_a_crushing_attacker_on_every_frame_of_its_window
 
 // ---------------------------------------------------------------- SAD: the shallow moves are never crushers
 
-SHALLOW_ROWS :: [?]i32{14, 15, 28, 29, 9, 10, 20, 18, 31, 43, 44, 45} // d+1 d/b+2 d/f+3 d/f+4 d/f+1 d/f+2 d/b+3(graybox) and the strings after them
+SHALLOW_ROWS :: [?]i32{14, 15, 28, 29, 9, 10, 20, 18, 31, 43, 44, 45, 48, 49, 50, 51, 52} // d+1 d/b+2 d/f+3 d/f+4 d/f+1 d/f+2 d/b+3(graybox), the strings after them and the standing chords (Phase 4)
 
 @(test)
 test_p3_crush_a_high_still_hits_the_shallow_down_moves_on_every_frame :: proc(t: ^testing.T) {
@@ -135,12 +135,12 @@ test_p3_crush_a_high_still_hits_the_shallow_down_moves_on_every_frame :: proc(t:
 test_p3_crush_every_low_row_crushes_and_only_the_listed_rows_do :: proc(t: ^testing.T) {
 	for r in ATTACKS {
 		if !is_move_row(r.id) {continue} // the wake rows 5..8 belong to their own states
-		listed := r.id == 23 || r.id == 24 || r.id == 25 || r.id == 30 || r.id == 33 || r.id == 34 || r.id == 35 || r.id == 36 || r.id == 47
+		listed := r.id == 23 || r.id == 24 || r.id == 25 || r.id == 30 || r.id == 33 || r.id == 34 || r.id == 35 || r.id == 36 || r.id == 47 || r.id == 53
 		testing.expectf(t, (.High_Crush in r.flags) == listed, "%s: High_Crush %v", r.name, .High_Crush in r.flags)
 		if r.level == .Low {testing.expectf(t, .High_Crush in r.flags, "%s: a Low without a window", r.name)}
 	}
 	// the numbers measured from the pose (squat_test.odin)
-	want := [?][3]i32{{23, 1, 44}, {24, 1, 46}, {25, 1, 49}, {30, 1, 1}, {33, 6, 26}, {34, 6, 29}, {35, 1, 29}, {36, 1, 1}, {47, 6, 29}}
+	want := [?][3]i32{{23, 1, 44}, {24, 1, 46}, {25, 1, 49}, {30, 1, 1}, {33, 6, 26}, {34, 6, 29}, {35, 1, 29}, {36, 1, 1}, {47, 6, 29}, {53, 1, 53}}
 	for w in want {
 		r := attack_row(w[0])
 		testing.expectf(t, r.crush_from == w[1] && r.crush_until == w[2], "%s: window %d..%d, want %d..%d", r.name, r.crush_from, r.crush_until, w[1], w[2])
