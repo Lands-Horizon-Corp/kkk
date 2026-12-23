@@ -1,7 +1,7 @@
 # System: tests
 
 - **Rule: tests live in `/tests`, never in `src`** (user request 2026-12-23: "separate the logic from the tests"). `src/` contains game code only, plus one small test-support file per package where a test needs a private internal.
-- **Status:** built. 467 tests: 434 sim + 3 pace + 30 anim (ADR 0014 added 60 sim tests in the categories bt, land, rise, wall, cdchain, ease; ADR 0015 added 21 in the category trans). Counts per category and what each covers: [movement.md](movement.md) section 11.
+- **Status:** built. 484 tests: 434 sim + 3 pace + 30 anim + 17 replay (ADR 0014 added 60 sim tests in the categories bt, land, rise, wall, cdchain, ease; ADR 0015 added 21 in the category trans). Counts per category and what each covers: [movement.md](movement.md) section 11.
 
 ## Layout
 
@@ -40,3 +40,6 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 ## Golden hashes
 
 `GOLDEN_HASH_900` (`sim_test.odin`) `0xa63d89b1e7e53c36`, `GOLDEN_KBD_HASH` (`sim_suite_smoke_test.odin`) `0x6626591fe40ec77`, `GOLDEN_COMBAT_HASH` (`sim_suite_block_test.odin`) `0xad52c211375a9899` (all three changed by ADR 0014 with a per-frame differential proof, see the comments at the constants and the ADR). They changed only with deliberate sim changes (history: [sim.md](sim.md)); moving the tests changed none.
+
+## tests/replay (package replay_tests)
+17 tests: notation round trip for all 256 pads x 2 players, recorder/player identity, overflow, text parse errors (14 cases), disk round trip, and `state_hash` equality between a live run and its replay (3600 frames). Run: `python3 scripts/build.py test tests/replay`, included in `make test`.

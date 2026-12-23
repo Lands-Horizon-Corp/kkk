@@ -468,7 +468,22 @@ Wake_Read :: struct {
 }
 
 // F1 debug overlay data. Owned by main; filled each sim tick; render only reads it.
+Rec_Mode :: enum u8 {
+	Off,
+	Recording,
+	Playing,
+}
+
+// Record / replay status line (main fills it every render frame; ADR 0016).
+Rec_Status :: struct {
+	mode:   Rec_Mode,
+	frames: u32, // frames recorded so far / frame being played
+	total:  u32, // recording length
+	cmds:   int,
+}
+
 Debug :: struct {
+	rec:    Rec_Status,
 	show:   bool,
 	capsules: bool, // F3: draw the old capsule bodies instead of the procedural rig
 	trail: bool, // F4: foot trail (last 60 sim ticks of each foot)
@@ -808,6 +823,15 @@ draw_hud :: proc(state: ^sim.Game_State, sep: f32, dbg: ^Debug) {
 	sdtx.origin(1, 10)
 	sdtx.home()
 
+	switch dbg.rec.mode {
+	case .Off:
+	case .Recording:
+		sdtx.color3b(255, 90, 90)
+		sdtx.printf("REC  frame %d  commands %d   (F6 stop + save)\n", dbg.rec.frames, dbg.rec.cmds)
+	case .Playing:
+		sdtx.color3b(120, 200, 255)
+		sdtx.printf("PLAY frame %d / %d   (F7 stop)\n", dbg.rec.frames, dbg.rec.total)
+	}
 	sdtx.color3b(255, 255, 255)
 	sdtx.printf("frame %d   hash %016x   fps %.0f\n", state.frame, sim.state_hash(state), fps_smooth)
 	sdtx.printf("distance %.2f\n\n", sep)
@@ -829,7 +853,7 @@ draw_hud :: proc(state: ^sim.Game_State, sep: f32, dbg: ^Debug) {
 	sdtx.puts("\nP1: WASD move, U I J K = 1 2 3 4   P2: arrows, numpad 7 8 4 5 = 1 2 3 4   Esc quits\n")
 	sdtx.puts("1 = HIGH jab, 2 = MID, 3 = LOW, 4 = ABSOLUTE (unblockable, slow). Block: hold BACK (stand) / DOWN+BACK (low)\n")
 	sdtx.puts("Up = jump (+fwd/back = u/f u/b), Down = crouch, 2x fwd/back = dash/backdash\n")
-	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk   F1 debug  F2 view mode  F3 capsules/rig  F4 foot trail  F5 state labels\n")
+	sdtx.puts("2x Up/Down = sidestep, hold after = sidewalk   F1 debug  F2 view mode  F3 capsules/rig  F4 foot trail  F5 state labels  F6 record  F7 replay\n")
 	sdtx.puts("TEST KEYS (number row): 1 reset  2 fall FDFA  3 fall FUFT  4 fall FUFA  5 fall FDFT   target P1, hold Shift = P2\n")
 	sdtx.puts("GETTING UP (lying): u stand  u,u side roll  d crouch-rise  f / b hold roll  1 side roll  d+1 / d,d other side  b,b backdash\n")
 	sdtx.puts("                    3 low kick  4 mid kick  d+3/d+4 toe kick  b/f+3+4 spring kick   TECH (landing): 1 2 / 3 4 / b\n")

@@ -50,7 +50,7 @@ First playable match: **José Rizal vs. Emilio Aguinaldo**, stage: Luneta.
 | `b, b` | **Backdash** (cancel from frame 8 into `d/b` or `u,u`/`d,d`; KBD) |
 | `u/f`, `u`, `u/b` | Jump forward / up / back (26f air, evades LOW) |
 
-Full rules, frame data and the play-test checklist: [docs/systems/movement.md](docs/systems/movement.md). In game: `F1` debug overlay, `F2` render mode (LOW LATENCY / SMOOTH), `F3` capsule bodies instead of the humanoid rig, `F4` foot trail, `F5` on-screen state label above each fighter (default ON).
+Full rules, frame data and the play-test checklist: [docs/systems/movement.md](docs/systems/movement.md). In game: `F1` debug overlay, `F2` render mode (LOW LATENCY / SMOOTH), `F3` capsule bodies instead of the humanoid rig, `F4` foot trail, `F5` on-screen state label above each fighter (default ON), `F6` record inputs (stop + save to `recordings/last.kkkrec`), `F7` replay them ([replay.md](docs/systems/replay.md)).
 
 ### Attacks & keybindings
 | Button | Role | P1 Keyboard | P2 Keyboard | Gamepad (Xbox / PS) |
@@ -101,7 +101,7 @@ src/                  # game code (code only, no tests)
   anim/               # procedural humanoid rig (pose from sim state)
   pace/               # frame pacing stats
   render/             # sokol presentation: scene, rig drawing, HUD
-tests/                # ALL tests: sim/ (package sim_tests), anim/, pace/ (docs/systems/tests.md)
+tests/                # ALL tests: sim/ (package sim_tests), anim/, pace/, replay/ (docs/systems/tests.md)
 assets/
   models/  moves/  shaders/
 docs/                 # knowledge base: GDD, architecture, ADRs, journal

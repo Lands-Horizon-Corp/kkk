@@ -15,7 +15,8 @@ Keep this current. One line per doc. Agents read this first.
 ## Systems
 - [movement](systems/movement.md) — THE single source of truth for all non-attack movement and the ground game (47 states; section 21 smooth transitions + the 47-state compatibility checklist, section 19 crouch movement, 20 getting up / rolls / tech rolls with the full input table, 22 back-turned / landing / full crouch + rise window / wall slide / sidewalk ease-out / crouch-dash chain): rules, generated frame data (`make framedata`), test catalogue, play-test checklist, tunable constants (value + file:line), decision log, history; section 21 points to the last queued item (smooth, fast, compatible transitions)
 - [transitions](systems/transitions.md) — GENERATED matrix of every state x every input class (P1 / P2): target, kind (cancel / buffer / ignore), latency, flags (`make transitions`; the rules and the checklist are movement.md section 21)
-- [tests](systems/tests.md) — test layout (467 tests): ALL tests live in `/tests` (never in `src`), helpers, `testing.odin` support files, how to run categories
+- [replay](systems/replay.md) — command pattern for input: recorder, replay, `.kkkrec` text file in Tekken notation, F6 record / F7 replay (ADR 0016)
+- [tests](systems/tests.md) — test layout (484 tests): ALL tests live in `/tests` (never in `src`), helpers, `testing.odin` support files, how to run categories
 - [combat](systems/combat.md) — hit levels (High/Mid/Low/Absolute), blocking matrix, attack table, hit/hurt volumes, stun, pushback, tests, blocking play-test checklist (no health/damage/KO)
 - [moveset](systems/moveset.md) — universal moves, combat rules, wake-up, archetype tuning (design only)
 - [sim](systems/sim.md) — deterministic fixed-point 3D movement sim (walk, sidestep, dash, pushbox, arena); state pattern, step order, rule priority tables, file map, how to add a state / attack; camera/input convention
@@ -36,6 +37,7 @@ Keep this current. One line per doc. Agents read this first.
 - [0012 Rolling on the ground (tap = one roll, double tap = two), crouch movement, quickstand](decisions/0012-roll-chaining-and-crouch-movement.md) — accepted (tap = one roll, double tap = two via `kd_stay` + `hold_age`, hold never chains, supersedes the 0010 pending buffer, `d/f` crouch walk, crouch dash, goldens changed with differential proof)
 - [0013 Tests live in /tests](decisions/0013-tests-live-in-tests-folder.md) — accepted (`game:` collection, `testing.odin` wrappers, `prelude.odin` aliases, no gameplay change)
 - [0014 Back-turned stance, landing, rise window, wall slide, sidewalk ease-out, crouch-dash chain](decisions/0014-back-turned-landing-rise-wall-slide.md) — accepted (5 new states, hysteresis, reverses the "no behind-the-back rules" decision, crouch-posture counter in `hold_age`, 3 goldens changed with per-frame proof)
+- [0016 Command pattern: recorder, replay, notation](decisions/0016-command-pattern-replay.md) — accepted (`src/replay`, commands = pad changes, text format, sim untouched)
 - [0015 Smooth, fast, compatible transitions](decisions/0015-smooth-transitions.md) — accepted (one recovery helper, 18 buffered `(buf)` rows, Guard cancel from frame 4, held-Up Landing cancel, audit tool, `trans` tests, golden hashes moved with a per-frame proof)
 - [0002 Deterministic sim & entity model](decisions/0002-deterministic-sim-entity-model.md) — accepted
 - [0003 Memory strategy](decisions/0003-memory-strategy.md) — accepted

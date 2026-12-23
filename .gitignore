@@ -105,6 +105,7 @@ CLAUDE.local.md
 
 # --- Local save data and game runtime output ---
 saves/
+recordings/
 *.sav
 screenshots/
 captures/

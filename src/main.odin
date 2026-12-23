@@ -12,6 +12,7 @@ import stm "sokol:time"
 
 import "pace"
 import "render"
+import "replay"
 import "sim"
 
 SIM_DT :: 1.0 / 60.0
@@ -25,6 +26,9 @@ App :: struct {
 	keys:        [512]bool, // current down state, indexed by sapp.Keycode
 	latch:       [512]bool, // pressed since the last sim tick (so quick taps are not lost)
 	dbg:         render.Debug,
+	rec:         replay.Recording, // F6 records into it, F7 plays it back (ADR 0016)
+	rec_player:  replay.Player,
+	rec_mode:    render.Rec_Mode,
 	max_frames:  int, // 0 = run until quit
 	frames:      int,
 	quit_called: bool,
@@ -84,6 +88,7 @@ frame_cb :: proc "c" () {
 	for app.acc >= SIM_DT {
 		inputs := [2]sim.Input{sample_input(P1_KEYS), sample_input(P2_KEYS)}
 		app.latch = {}
+		inputs = record_or_play(inputs)
 		app.prev = app.game
 		sim.step(&app.game, inputs)
 		render.debug_record(&app.dbg, &app.prev, &app.game, inputs)
@@ -91,6 +96,12 @@ frame_cb :: proc "c" () {
 		ticks += 1
 	}
 	pace.record(&app.dbg.pace, dt, ticks, was_clamped)
+	app.dbg.rec = {
+		mode   = app.rec_mode,
+		frames = app.rec_mode == .Playing ? app.rec_player.frame : app.rec.length,
+		total  = app.rec.length,
+		cmds   = app.rec.count,
+	}
 
 	render.draw(&app.game, &app.prev, f32(app.acc / SIM_DT), &app.dbg)
 
@@ -100,6 +111,85 @@ frame_cb :: proc "c" () {
 	if app.max_frames > 0 && app.frames >= app.max_frames && !app.quit_called {
 		app.quit_called = true
 		sapp.request_quit()
+	}
+}
+
+// ADR 0016. While PLAYING the keyboard is ignored and the recorded commands drive both pads; while
+// RECORDING the pads are the live ones and every change is appended as a Command.
+record_or_play :: proc(live: [2]sim.Input) -> [2]sim.Input {
+	switch app.rec_mode {
+	case .Off:
+		return live
+	case .Recording:
+		if !replay.record_frame(&app.rec, live) {
+			stop_recording() // buffer full: keep what was captured
+		}
+		return live
+	case .Playing:
+		inp, ok := replay.player_next(&app.rec_player)
+		if !ok {
+			app.rec_mode = .Off
+			return {}
+		}
+		return inp
+	}
+	return live
+}
+
+RECORDING_PATH :: "recordings/last.kkkrec"
+
+fresh_start :: proc() {
+	sim.reset_match(&app.game)
+	reset_interp()
+	render.reset_effects(&app.dbg)
+}
+
+start_recording :: proc() {
+	replay.recording_reset(&app.rec)
+	fresh_start() // a replay always begins from the reset state
+	app.rec_mode = .Recording
+}
+
+stop_recording :: proc() {
+	app.rec_mode = .Off
+	if !replay.save(&app.rec, RECORDING_PATH) {
+		fmt.eprintln("could not write", RECORDING_PATH)
+	}
+}
+
+start_playback :: proc() {
+	if app.rec.length == 0 { // nothing recorded this run: try the last saved one
+		if replay.load(RECORDING_PATH, &app.rec) != .None {
+			return
+		}
+	}
+	fresh_start()
+	app.rec_player = replay.player_start(&app.rec)
+	app.rec_mode = .Playing
+}
+
+// F6 = record / stop+save, F7 = play the recording / stop playing (recordings/last.kkkrec).
+rec_key :: proc(code: sapp.Keycode) {
+	#partial switch code {
+	case .F6:
+		switch app.rec_mode {
+		case .Off:
+			start_recording()
+		case .Recording:
+			stop_recording()
+		case .Playing:
+			app.rec_mode = .Off
+		}
+	case .F7:
+		switch app.rec_mode {
+		case .Off:
+			start_playback()
+		case .Playing:
+			app.rec_mode = .Off
+		case .Recording:
+			stop_recording()
+			start_playback()
+		}
 	}
 }
 
@@ -128,6 +218,7 @@ event_cb :: proc "c" (e: ^sapp.Event) {
 		}
 		if !e.key_repeat {
 			debug_key(e.key_code, e.modifiers & sapp.MODIFIER_SHIFT != 0)
+			rec_key(e.key_code)
 		}
 		app.dbg.shift = e.modifiers & sapp.MODIFIER_SHIFT != 0
 		// Gameplay keys: the latch keeps one-frame taps alive until the next sim tick. The debug keys

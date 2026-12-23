@@ -1,5 +1,10 @@
 # Journal (newest first)
 
+## 2026-12-23 (command pattern)
+- User asked for state + command pattern to record movesets. State pattern already existed (ADR 0007). Added `src/replay` (ADR 0016): `Command`/`Recording`/`Player`, Tekken notation parser/formatter, `.kkkrec` text file, F6 record / F7 replay in the game, REC/PLAY HUD line, 17 tests in `tests/replay`. Sim untouched (434 sim tests, golden hashes unchanged).
+- Tried canonicalizing L+R/U+D in `sim.step`: it changed the golden hash and broke 6 tests, reverted; recordings keep the raw pad and write opposing directions as `0xNN`.
+- Next: on-screen check of F6/F7 by the user; add a sim-version field before sharing replays; Phase 2 reuses the notation for move data.
+
 ## 2026-12-23 (smooth, fast, compatible transitions; ADR 0015; the non-attack movement set is complete)
 - Audit tool `tools/transitions` (`make transitions`, `scripts/transitions.py`) drives the real sim: every one of the 47 states x 22 input classes x P1 / P2, target, kind, latency, flags. Output: [transitions.md](../docs/systems/transitions.md) (generated) and a marker block in movement.md section 21.6. First run found ONE flag (DEAD FRAME `Run > Neutral > Attack`), no STUCK / FLICKER / ASYMMETRY, plus matrix gaps (Landing, Guard, Backdash, Dash_F, Rising dropped taps; held Up cost a 33 f hop cycle).
 - Fixes: one `recover_free` helper (`recover_held` removed), 18 buffered `(buf)` rows, Guard cancellable from frame 4 (`GUARD_CANCEL_FRAME`), held Up cancels Landing from frame 1 (hop cycle 30 f), Run release runs the Neutral rules the same step. Kept as lockouts with reasons: knockdown / wake chain (ADR 0010), Bt_Turn, attacks and stuns, Pre_Jump / Jump.

@@ -1,7 +1,7 @@
 # System: Universal moveset & combat rules ("Tekken-light")
 
 - **Package:** `src/sim` (`combat.odin`, `moves.odin`) + data in `assets/moves/*.json`
-- **Status:** design only (no code). All numbers are **tuning placeholders**.
+- **Status:** design only (no code). Input notation (`d/f+2`, `1+2`) already exists as code in `src/replay` ([replay.md](replay.md), ADR 0016); the move matcher reads moves in that notation. All numbers are **tuning placeholders**.
 - **Source:** user design spec, 2026-12-22. Frames at 60 FPS (1f = 16.67 ms). Every fighter inherits this template; archetypes only retune values/animations/reach.
 - Notation: `f b u d` directions, `1 2 3 4` = LP RP LK RK, `FC` fully crouched, `ws` while-standing (rising from crouch), `SS` sidestep, `wr` while running, `KND` knockdown. "On block / on hit" are frame advantage.
 
