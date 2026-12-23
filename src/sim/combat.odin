@@ -36,7 +36,7 @@ Hit_Kind :: enum i32 {
 }
 
 // Declared flags of a move (roadmap Phase 0). Read today (Phase 2, ADR 0023): `Homing` (tracking windows `track_left` /
-// `track_right`), `High_Crush` (window `crush_from` .. `crush_until`), `Forced_Crouch`, and `String_Link` (a link row is a string
+// `track_right`), `High_Crush` (window `crush_from` .. `crush_until`; every Low, ADR 0027: the frames its squat pose is visible), `Forced_Crouch`, and `String_Link` (a link row is a string
 // follow-up, never started from a press). Declared only: `Low_Crush` and `Armor` (Phase 6 / 8), `Launches_On_CH` and
 // `Crumple_On_CH` (Phase 10 juggles).
 Move_Flag :: enum u8 {
@@ -177,12 +177,12 @@ ATTACKS :: [?]Move_Def {
 	{id = 21, name = "21 f+3 Left sidekick", button = .B3, dir = .F, level = .Mid, startup = 14, active = 2, recovery = 28, blockstun = 15, hitstun = 26, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 115 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, link_to = 32, cancel_from_frame = 16, cancel_until_frame = 19, source = .Jin_TK8},
 	// 22 f+4 front thrust kick: i16 Mid, -8 / +4 (Jin_TK8 i16-17; CH launch +42a is Phase 10, flag only)
 	{id = 22, name = "22 f+4 Front thrust kick", button = .B4, dir = .F, level = .Mid, startup = 16, active = 2, recovery = 24, blockstun = 19, hitstun = 31, pushback = FIXED_ONE * 40 / 100, reach = FIXED_ONE * 120 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Launches_On_CH}, source = .Jin_TK8},
-	// 23 d+3 crouching left low kick: i15 Low, -14 / -3 (Jin_TK8), high crush frames 4..18 (placeholder window); string d+3,3
-	{id = 23, name = "23 d+3 Crouching low kick", button = .B3, dir = .D, level = .Low, startup = 15, active = 2, recovery = 27, blockstun = 16, hitstun = 27, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush}, link_to = 30, cancel_from_frame = 18, cancel_until_frame = 30, crush_from = 4, crush_until = 18, source = .Jin_TK8},
-	// 24 d+4 right sweep: i16 Low, -12 / -1 (Jin_TK8 i16-17), high crush frames 4..19 (placeholder window)
-	{id = 24, name = "24 d+4 Right sweep", button = .B4, dir = .D, level = .Low, startup = 16, active = 2, recovery = 28, blockstun = 19, hitstun = 30, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush}, crush_from = 4, crush_until = 19, source = .Jin_TK8},
-	// 25 d/b+4 right low roundhouse: i20 Low, -13 / +3 / CH +13 (Jin_TK8 i20-21)
-	{id = 25, name = "25 d/b+4 Right low roundhouse", button = .B4, dir = .DB, level = .Low, startup = 20, active = 2, recovery = 27, blockstun = 17, hitstun = 33, ch_hitstun = 43, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Jin_TK8},
+	// 23 d+3 crouching left low kick: i15 Low, -14 / -3 (Jin_TK8), high crush frames 1..44 (ADR 0027, measured from the squat pose, placeholder); string d+3,3
+	{id = 23, name = "23 d+3 Crouching low kick", button = .B3, dir = .D, level = .Low, startup = 15, active = 2, recovery = 27, blockstun = 16, hitstun = 27, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush}, link_to = 30, cancel_from_frame = 18, cancel_until_frame = 30, crush_from = 1, crush_until = 44, source = .Jin_TK8},
+	// 24 d+4 right sweep: i16 Low, -12 / -1 (Jin_TK8 i16-17), high crush frames 1..46 (ADR 0027, placeholder window)
+	{id = 24, name = "24 d+4 Right sweep", button = .B4, dir = .D, level = .Low, startup = 16, active = 2, recovery = 28, blockstun = 19, hitstun = 30, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush}, crush_from = 1, crush_until = 46, source = .Jin_TK8},
+	// 25 d/b+4 right low roundhouse: i20 Low, -13 / +3 / CH +13 (Jin_TK8 i20-21), high crush frames 1..49 (ADR 0027, placeholder window)
+	{id = 25, name = "25 d/b+4 Right low roundhouse", button = .B4, dir = .DB, level = .Low, startup = 20, active = 2, recovery = 27, blockstun = 17, hitstun = 33, ch_hitstun = 43, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush}, crush_from = 1, crush_until = 49, source = .Jin_TK8},
 	// 26 b+3 left knee: i16 Mid, -6 / +5 (Jin_TK8); CH crumple is Phase 10, flag only
 	{id = 26, name = "26 b+3 Left knee", button = .B3, dir = .B, level = .Mid, startup = 16, active = 2, recovery = 24, blockstun = 21, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Crumple_On_CH}, source = .Jin_TK8},
 	// 27 b+4 spinning sidekick: i17 Mid, -7 (Jin_TK8 i17-18); hit +5 is ours (reference +15a launches, Phase 10); CH crumple flag only
@@ -193,20 +193,20 @@ ATTACKS :: [?]Move_Def {
 	{id = 29, name = "29 d/f+4 Right spinning axe kick", button = .B4, dir = .DF, level = .Mid, startup = 20, active = 2, recovery = 24, blockstun = 27, hitstun = 35, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Forced_Crouch}, source = .Jin_TK8},
 	// ---- Phase 2 string links: startup counts from the link step; advantage is measured from the link ----
 	// 30 d+3,3 (Low, Mid): -9 / +2 (placeholder: the reference has d+3,4 only)
-	{id = 30, name = "30 d+3,3 Left (Mid)", button = .B3, level = .Mid, startup = 8, active = 2, recovery = 24, blockstun = 18, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	{id = 30, name = "30 d+3,3 Left (Mid)", button = .B3, level = .Mid, startup = 8, active = 2, recovery = 24, blockstun = 18, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush, .String_Link}, crush_from = 1, crush_until = 1, source = .Placeholder},
 	// 31 d/f+3,3 (Mid, High): -8 / +4 (placeholder: no reference row)
 	{id = 31, name = "31 d/f+3,3 Left (High)", button = .B3, level = .High, startup = 8, active = 2, recovery = 22, blockstun = 17, hitstun = 29, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
 	// 32 f+3~3 Stinger (Mid, High): -8 / +8 (Jin_TK8 "Left Sidekick > Stinger"; startup from the link is ours)
 	{id = 32, name = "32 f+3~3 Stinger (High)", button = .B3, level = .High, startup = 8, active = 2, recovery = 22, blockstun = 17, hitstun = 33, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, source = .Jin_TK8},
 	// ---- Phase 3 string links (ADR 0024): startup counts from the link step; advantage is measured from the link ----
 	// 33 1,3 Single Low (Low): Jin -12 / -1; startup from the link is ours
-	{id = 33, name = "33 1,3 Left (Low)", button = .B3, level = .Low, startup = 9, active = 2, recovery = 24, blockstun = 15, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 35, cancel_from_frame = 11, cancel_until_frame = 24, source = .Jin_TK8, extra = {{to = 36, from = 11, until = 24, prio = 1}, {}}},
+	{id = 33, name = "33 1,3 Left (Low)", button = .B3, level = .Low, startup = 9, active = 2, recovery = 24, blockstun = 15, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush, .String_Link}, link_to = 35, cancel_from_frame = 11, cancel_until_frame = 24, crush_from = 6, crush_until = 26, source = .Jin_TK8, extra = {{to = 36, from = 11, until = 24, prio = 1}, {}}},
 	// 34 1,d+3 (High, Low): the directional branch of 1,3, placeholder -14 / -3 (slower than 1,3 so the two are told apart by data)
-	{id = 34, name = "34 1,d+3 Left (Low)", button = .B3, level = .Low, startup = 11, active = 2, recovery = 25, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, source = .Placeholder},
+	{id = 34, name = "34 1,d+3 Left (Low)", button = .B3, level = .Low, startup = 11, active = 2, recovery = 25, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush, .String_Link}, crush_from = 6, crush_until = 29, source = .Placeholder},
 	// 35 1,3,4 Double Low (Low): Jin -13 / +3, CH launch is Phase 10 (flag only)
-	{id = 35, name = "35 1,3,4 Right (Low)", button = .B4, level = .Low, startup = 10, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link, .Launches_On_CH}, source = .Jin_TK8},
+	{id = 35, name = "35 1,3,4 Right (Low)", button = .B4, level = .Low, startup = 10, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush, .String_Link, .Launches_On_CH}, crush_from = 1, crush_until = 29, source = .Jin_TK8},
 	// 36 1,3,2 stress chain (High): placeholder -9 / +2
-	{id = 36, name = "36 1,3,2 Right (High)", button = .B2, level = .High, startup = 8, active = 2, recovery = 20, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 37, cancel_from_frame = 10, cancel_until_frame = 22, source = .Placeholder},
+	{id = 36, name = "36 1,3,2 Right (High)", button = .B2, level = .High, startup = 8, active = 2, recovery = 20, blockstun = 14, hitstun = 25, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.High_Crush, .String_Link}, link_to = 37, cancel_from_frame = 10, cancel_until_frame = 22, crush_from = 1, crush_until = 1, source = .Placeholder},
 	// 37 1,3,2,1 stress chain (Mid): placeholder -10 / +2
 	{id = 37, name = "37 1,3,2,1 Left (Mid)", button = .B1, level = .Mid, startup = 7, active = 2, recovery = 21, blockstun = 14, hitstun = 26, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 38, cancel_from_frame = 9, cancel_until_frame = 22, source = .Placeholder},
 	// 38 1,3,2,1,4 stress chain end (Mid): placeholder -13 / +5
@@ -228,7 +228,7 @@ ATTACKS :: [?]Move_Def {
 	// 46 3,1 Follow-up Punch (High): Jin -1 / +7
 	{id = 46, name = "46 3,1 Follow-up punch (High)", button = .B1, level = .High, startup = 8, active = 2, recovery = 14, blockstun = 16, hitstun = 24, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 100 / 100, radius = FIXED_ONE * 35 / 100, orient = .Neutral, flags = {.String_Link}, link_to = 47, cancel_from_frame = 10, cancel_until_frame = 18, source = .Jin_TK8},
 	// 47 3,1,4 Kishin Rekko (Low): Jin -13 / +3, CH launch is Phase 10 (flag only)
-	{id = 47, name = "47 3,1,4 Kishin Rekko (Low)", button = .B4, level = .Low, startup = 10, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.String_Link, .Launches_On_CH}, source = .Jin_TK8},
+	{id = 47, name = "47 3,1,4 Kishin Rekko (Low)", button = .B4, level = .Low, startup = 10, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush, .String_Link, .Launches_On_CH}, crush_from = 6, crush_until = 29, source = .Jin_TK8},
 }
 WAKE_ATTACK_FIRST :: 5 // attack id of Wake_Low_Kick; ids 5..8 follow the state order
 WAKE_ATTACK_LAST :: 8

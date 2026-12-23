@@ -1,5 +1,13 @@
 # Journal (newest first)
 
+## 2026-12-23 (crush windows vs shallow poses; ADR 0027)
+
+- Closed the ADR 0026 open item. User decision: lows crush, mids stay vulnerable. Every Low now has a `High_Crush` window measured from the squat pose (head top under the 1.2 m High band): `d+3` 1..44, `d+4` 1..46, `d/b+4` 1..49, `1,3` 6..26, `1,d+3` 6..29, `1,3,4` 1..29, `3,1,4` 6..29, one carry-over frame on `d+3,3` and `1,3,2` (all `Placeholder`, the reference has no crush frames). Link rows needed no new mechanism: `in_high_crush` already reads the link row's own window.
+- `d+1`, `d/b+2`, `d/f+1..4` and the graybox `d/b+3` are not crushers and now show a shallow half-squat (`SHALLOW_DUCK` 0.15, head top 1.57 .. 1.72 m); string lows from a stand rise again over their last 10 frames.
+- Tests: `tests/anim/squat_test.odin` (5) ties pose == window == sim cylinder on every tick; `tests/sim/sim_suite_crush_test.odin` (7) proves Highs whiff inside and hit outside, mids / lows hit, P1 / P2, real strings, rollback, determinism. Edited tests that encoded the old data are listed in ADR 0027. Goldens unchanged.
+- Consequence to confirm in play: a High jab can no longer punish a blocked `d+3` / `d+4` / `d/b+4` (the crushing recovery); the p0 recovery test punishes with `d/f+3` now.
+- Next: play-test the long crushing recoveries and the shallow squat; Phase 4 chords.
+
 ## 2026-12-23 (cross-phase recheck of Phases 1 to 3; ADR 0026)
 
 - Gap: the combination fuzz had no Phase 3 string. Added 15 families (60 total) to `tests/combo`; trans2 pairs 3 600 x 3 gaps x 2 players, anim pairs 7 200, all pass. New category `xphase` (11 tests): every command from every movement state, 60 seeds x 600 frames of random mixed chains, determinism / mirror / rollback, hit-level matrix of every row, frame-advantage table (doc vs data vs real sim), crossings and mixups. No `src/sim` change, no bug found in the sim (two test-side mistakes fixed along the way: a repeated row is an entry too; a Low-startup move needs the wall pin). Goldens unchanged.

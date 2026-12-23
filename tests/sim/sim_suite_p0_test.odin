@@ -73,16 +73,22 @@ test_p0_happy_data_only_fields_are_inert_and_never_applied :: proc(t: ^testing.T
 			want_flags = {.Homing}
 		case 10, 22:
 			want_flags = {.Launches_On_CH}
-		case 23, 24:
-			want_flags = {.High_Crush}
+		case 23, 24, 25:
+			want_flags = {.High_Crush} // ADR 0027: every Low crushes highs for the frames its squat is visible
+		case 30, 36:
+			want_flags = {.String_Link, .High_Crush} // the last squat frame carried over from the crushing parent (d+3 / 1,3)
+		case 33, 34:
+			want_flags = {.String_Link, .High_Crush}
 		case 26, 27:
 			want_flags = {.Crumple_On_CH}
 		case 28, 29:
 			want_flags = {.Forced_Crouch}
-		case 16 ..= 19, 30 ..< 32 + 1, 33, 34, 36 ..= 41, 44 ..= 46:
+		case 16 ..= 19, 31, 32, 37 ..= 41, 44 ..= 46:
 			want_flags = {.String_Link}
-		case 35, 42, 43, 47:
+		case 42, 43:
 			want_flags = {.String_Link, .Launches_On_CH} // Phase 3: Jin counter-hit launchers, flag only (Phase 10)
+		case 35, 47:
+			want_flags = {.String_Link, .Launches_On_CH, .High_Crush}
 		}
 		testing.expectf(t, r.flags == want_flags, "%s: flags %v", r.name, r.flags)
 	}
@@ -262,11 +268,12 @@ test_p0_sad_no_counter_hit_on_a_block :: proc(t: ^testing.T) {
 }
 
 // Hit during the RECOVERY of the defender's own attack is a normal hit: P2 blocks into the jab-vs-low exchange, then P1
-// punishes the long recovery of P2's low (which is blocked by P1's d/b first).
+// punishes the long recovery of P2's low (which is blocked by P1's d/b first) with a Mid: d/b+4 crushes highs while its squat is
+// visible (ADR 0027: the whole move), so the old jab punish now whiffs by geometry.
 @(test)
 test_p0_sad_no_counter_hit_during_recovery :: proc(t: ^testing.T) {
 	// P2 swings the low at step 2 (active 17..19), P1 crouch-blocks it, then jabs while P2 is still recovering.
-	sc, ok := note_make("0 P1 d/b\n34 P1 n\n36 P1 1\n37 P1 n", "2 P2 d/b+4\n3 P2 n", 80)
+	sc, ok := note_make("0 P1 d/b\n34 P1 n\n36 P1 d/f+3\n37 P1 n", "2 P2 d/b+4\n3 P2 n", 80)
 	testing.expect(t, ok)
 	defer note_free(&sc)
 	s: Game_State

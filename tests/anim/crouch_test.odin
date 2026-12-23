@@ -22,8 +22,6 @@ Cmove :: struct {
 
 @(private = "file")
 CROUCH_MOVES := [?]Cmove {
-	{"d+1", sim.Input{.Down, .B1}, 14, false, .L},
-	{"d/b+2", sim.Input{.Down, .Left, .B2}, 15, false, .L},
 	{"d+3", sim.Input{.Down, .B3}, 23, true, .R},
 	{"d+4", sim.Input{.Down, .B4}, 24, true, .L},
 	{"d/b+4", sim.Input{.Down, .Left, .B4}, 25, true, .L},
@@ -105,7 +103,7 @@ test_crouch_entry_and_rise_stay_within_the_pose_change_limits :: proc(t: ^testin
 	}
 }
 
-// Every d+ move, every tick of the move: the feet stay on the floor (the striking foot of a kick excepted), the support foot does not
+// Every crushing d+ low, every tick of the move (d+1 / d/b+2 are shallow half-squats since ADR 0027: see DF_MOVES): the feet stay on the floor (the striking foot of a kick excepted), the support foot does not
 // move in the world, no knee touches the floor, the hips stay in the crouch range, the pelvis changes slowly.
 @(test)
 test_crouch_attacks_keep_the_feet_planted_the_knees_up_and_the_hips_low :: proc(t: ^testing.T) {
@@ -241,10 +239,12 @@ torso_lean_f :: proc(r: ^Rec) -> f32 {
 	return f
 }
 
-// ---- d/f+ moves (half ducked, ADR 0025): the same squat guarantees as the d+ moves, with the hips only part way down ----
+// ---- shallow down moves (d+1, d/b+2, d/f+ x4; ADR 0025 / 0027): the same squat guarantees, with the hips only part way down ----
 
 @(private = "file")
 DF_MOVES := [?]Cmove {
+	{"d+1", sim.Input{.Down, .B1}, 14, false, .L},
+	{"d/b+2", sim.Input{.Down, .Left, .B2}, 15, false, .L},
 	{"d/f+1", sim.Input{.Down, .Right, .B1}, 9, false, .L},
 	{"d/f+2", sim.Input{.Down, .Right, .B2}, 10, false, .L},
 	{"d/f+3", sim.Input{.Down, .Right, .B3}, 28, true, .R},
@@ -296,8 +296,9 @@ test_df_attacks_blend_into_a_half_squat_and_keep_the_support_foot_and_knees_up :
 		testing.expectf(t, lowest > pel_squat + 0.02, "%s: the hips went to the full squat (%v vs %v m)", mv.name, lowest, pel_squat)
 		d := max_step(recs[:], 29, a1 + 40)
 		// the striking limb whips out faster than any other joint (a standing 1 / 4 measures 0.57 / 0.72 m): the move as a whole is
-		// held to the fuzz limit, the blend out after the strike to the 0.30 m limit
-		testing.expectf(t, d.joint_d < 0.45, "%s: joint %s moved %v m in one tick at %d", mv.name, names[d.joint], d.joint_d, d.frame)
+		// held to the fuzz limit, the blend out after the strike to the 0.30 m limit. The shallow squat (ADR 0027) leaves the limb a
+		// longer path than the old half squat did: 0.48 m measured (d/f+2 hand, d/f+3 foot), was under 0.45.
+		testing.expectf(t, d.joint_d < 0.50, "%s: joint %s moved %v m in one tick at %d", mv.name, names[d.joint], d.joint_d, d.frame)
 		out := max_step(recs[:], a1 + 1, a1 + 40)
 		testing.expectf(t, out.joint_d < 0.30, "%s: joint %s moved %v m in one tick at %d on the way out", mv.name, names[out.joint], out.joint_d, out.frame)
 		testing.expectf(t, d.pelvis_d < 0.15, "%s: pelvis moved %v m in one tick at %d", mv.name, d.pelvis_d, d.frame)
@@ -357,7 +358,8 @@ test_df_strings_rise_from_the_half_squat_without_a_pop :: proc(t: ^testing.T) {
 		testing.expectf(t, l0 > 0, "%s never linked", s.name)
 		if l0 <= 0 {continue}
 		d := max_step(recs[:], 29, l0 + 30)
-		testing.expectf(t, d.joint_d < 0.45, "%s: joint %s moved %v m in one tick at %d", s.name, names[d.joint], d.joint_d, d.frame)
+		// 0.48 m measured (d/f+3 kick foot): the shallow squat gives the limb a longer path than the old half squat
+		testing.expectf(t, d.joint_d < 0.50, "%s: joint %s moved %v m in one tick at %d", s.name, names[d.joint], d.joint_d, d.frame)
 		_, last := state_span(recs[:], .Attack)
 		out := max_step(recs[:], last + 1, last + 40)
 		testing.expectf(t, out.joint_d < 0.30, "%s: joint %s moved %v m in one tick at %d on the way out", s.name, names[out.joint], out.joint_d, out.frame)

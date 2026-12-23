@@ -23,5 +23,5 @@ The Phase 1 (hand), 2 (leg) and 3 (string) tests each proved their own phase. Th
 ## Consequences
 
 - No gameplay change, no golden moved.
-- Known gap, not a bug: `d+1`, `d/b+2`, `d/b+4`, `d/f+3`, `d/f+4`, `1,3` and `3,1,4` look crouched (ADR 0025) but have no `High_Crush`; only `d+3` / `d+4` do, and their crush window ends before the squat pose does. Needs a design decision (Phase 6 crouch hurtbox).
+- Known gap, not a bug: `d+1`, `d/b+2`, `d/b+4`, `d/f+3`, `d/f+4`, `1,3` and `3,1,4` look crouched (ADR 0025) but have no `High_Crush`; only `d+3` / `d+4` do, and their crush window ends before the squat pose does. Resolved by [ADR 0027](0027-crush-windows-vs-shallow-poses.md).
 - Not judged: real-time feel (the headless rasterizer shows poses, not 60 Hz motion).

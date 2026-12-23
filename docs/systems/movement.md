@@ -1063,6 +1063,8 @@ ADR [0012](../decisions/0012-roll-chaining-and-crouch-movement.md). User rules: 
 
 **Facing**: Crouch_Walk and Crouch_Dash are forward-moving states, so they realign like Walk_F ([facing.md](facing.md)).
 
+**Attack poses from a crouch** (ADR 0027): a Low (`d+3`, `d+4`, `d/b+4`, the string lows) shows the full squat and crushes highs exactly while the head top is below the High band 1.2 m (windows in combat.md section 2d, tied by `tests/anim/squat_test.odin`); `d+1`, `d/b+2` and `d/f+1..4` show only a shallow half-squat (`SHALLOW_DUCK` 0.15, head top 1.57 .. 1.72 m, inside the standing 1.8 m cylinder) because their hurt cylinder stays standing. A string low that begins from a stand rises over its last 10 frames.
+
 **Rig** (ADR 0025): the crouch is a squat with both feet planted wide and knees over the toes (no kneeling), hips about 0.29 m, torso leaning 0.6 rad; crouch walk = that squat with a low alternating shuffle (no skating), crouch dash = a small slide-step that starts and ends in it; labels `CROUCH WALK (d/f)` / `CROUCH DASH (f,n,d,d/f)`.
 
 **Golden hashes**: `d/f` used to walk standing for 8 f; now it crouch-walks at once, so both fuzz goldens changed. Proof in ADR 0012: per-frame hashes of both golden scripts equal the pre-change tree for all 900 frames when the two new rows are switched off, and the first divergence of the unmodified scripts is the first frame a fighter holds `d/f`.

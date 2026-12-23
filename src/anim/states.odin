@@ -359,12 +359,12 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 		lunge = max(lunge, fx(row.reach) - 0.72)
 	}
 
-	// Crouch moves (ADR 0025): a down input on the press frame (d+1, d/b+2, d+3, d+4, d/b+4 = ducking, d/f+ = half ducked) starts
+	// Crouch moves (ADR 0025): a down input on the press frame (Lows = squat and crush highs; d+1, d/b+2, d/f+ = shallow half-squat, ADR 0027) starts
 	// from the crouch pose and returns to it, the body stays low through the whole move and the strike goes in the lower half of the
 	// Mid band. The feet stay planted (no slide-step): the hips shift over the feet and the striking limb does the reaching.
 	// The sim keeps the standing hurt cylinder during Attack (not changed here).
 	duck := attack_duck(row)
-	vis := duck // how crouched the body looks on this frame
+	vis := attack_vis(row, sf) // how crouched the body looks on this frame
 	base := neutral_spec(sf)
 	if vis > 0 {
 		base = lerp_spec(base, crouch_spec(false), vis)
@@ -392,8 +392,9 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	w_prev, ext_prev := strike_phase(sf, row.startup, row.active, row.recovery, is_link)
 	slide_prev := (lunge * ext_prev - 0.06 * w_prev) * (1 - vis)
 	moved := abs(slide - slide_prev)
+	rising := abs(vis - attack_vis(row, sf - 1)) > 0.002 // the stance narrows while a string low stands up: the feet shuffle
 	for side in Side {
-		s.planted[side] = moved < 0.004 || (kick && vis > 0 && side == support)
+		s.planted[side] = !rising && (moved < 0.004 || (kick && vis > 0 && side == support))
 	}
 	set_hands(&s, HAND_GUARD)
 
@@ -420,18 +421,39 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 	return s
 }
 
-// How crouched the body is during a move, from the direction the move was entered with (Move_Def.dir). A Low move is always
-// fully crouched: a straight standing leg cannot reach the floor 1 m out (the string lows 1,3 / 1,d+3 / 1,3,4 / 3,1,4 start from a stand).
+// How crouched the body is during a move (ADR 0027). A Low (every Low crushes highs, Move_Flag.High_Crush) is the full squat:
+// the sim then gives the attacker the crouch hurt cylinder, so the head is below the High band. Every other down move (d+ / d/b+ /
+// d/f+) is a SHALLOW half-squat that keeps the head inside the standing hurt cylinder (a High still hits it): it reads as ducking
+// the weight, not as crouched.
 @(private)
 attack_duck :: proc "contextless" (row: sim.Move_Def) -> f32 {
-	if row.level == .Low {return 1}
+	if .High_Crush in row.flags && row.level == .Low {return 1}
 	#partial switch row.dir {
-	case .D, .DB:
-		return 1
-	case .DF:
-		return 0.55
+	case .D, .DB, .DF:
+		return SHALLOW_DUCK
 	}
 	return 0
+}
+
+// The share of the squat a non-crushing down move shows (0 = standing, 1 = the full crouch). Measured: head top 1.6 m at 0.15.
+@(private)
+SHALLOW_DUCK :: 0.15
+
+// Frames before the end of a crushing string low (one that starts from a stand) over which the body rises again; the rise is
+// finished at the last frame, so the standing hurt cylinder after the move never meets a squatting pose.
+@(private)
+SQUAT_RISE_FRAMES :: 10
+
+// How crouched the body looks on state frame `sf` of a move: `attack_duck`, except that a crushing string low rises again over its
+// last SQUAT_RISE_FRAMES frames. A d+ crusher keeps the squat to the end (the move returns to the crouch).
+@(private)
+attack_vis :: proc "contextless" (row: sim.Move_Def, sf: i32) -> f32 {
+	duck := attack_duck(row)
+	if .High_Crush in row.flags && row.level == .Low && row.dir != .D && row.dir != .DB {
+		fade := clamp(f32(sf + 1 - (sim.attack_total(row) - SQUAT_RISE_FRAMES)) / SQUAT_RISE_FRAMES, 0, 1)
+		return duck * (1 - smooth(fade))
+	}
+	return duck
 }
 
 // ---- Knockdown loop (sim states_knockdown.odin). LOCAL coords: +x = toward the opponent. ----

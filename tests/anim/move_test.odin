@@ -471,38 +471,26 @@ test_move_attack_entry_and_exit_are_continuous_from_stand_and_crouch :: proc(t: 
 	}
 }
 
-// Crouch punches (d+1, d/b+2 = ducked; d/f+1, d/f+2 = half ducked): the body stays low through the whole move once the
-// ease-in is over, and the strike lands in the LOWER half of the Mid band. The sim keeps its standing hurt cylinder during
-// Attack (not changed here), so this is a pose property only.
+// Shallow punches (d+1, d/b+2, d/f+1, d/f+2; ADR 0027): the hips dip only a little, the head top stays within HEAD_TOL of the standing
+// hurt cylinder (a High still hits them) once the ease-in is over, and the strike lands inside the Mid band. The sim keeps its
+// standing hurt cylinder during Attack for these moves.
 @(test)
-test_move_crouch_punches_keep_a_low_posture_and_strike_inside_the_mid_band :: proc(t: ^testing.T) {
-	Row :: struct {
-		press:     Press,
-		head_max:  f32, // head centre height limit after the ease-in (m)
-		pelvis_max: f32,
-	}
-	rows := [?]Row{{PRESSES[9], 1.15, 0.50}, {PRESSES[10], 1.15, 0.50}, {PRESSES[7], 1.50, 0.70}, {PRESSES[8], 1.50, 0.70}}
-	for rw in rows {
-		pr := rw.press
-		script := []Seg{{D, 14}, {pr.inp, 1}, {pr.inp - BTN_MASK, 2}, {N, 70}}
+test_move_shallow_punches_keep_the_head_up_and_strike_inside_the_mid_band :: proc(t: ^testing.T) {
+	rows := [?]Press{PRESSES[9], PRESSES[10], PRESSES[7], PRESSES[8]}
+	for pr in rows {
+		script := []Seg{{N, 14}, {pr.inp, 1}, {pr.inp - BTN_MASK, 2}, {N, 70}}
 		recs := run_script(script, {p1 = {-3, 0}, p2 = {3, 0}}, true)
 		defer delete(recs)
 		a0, a1 := state_span(recs[:], .Attack)
 		testing.expectf(t, a0 > 0 && recs[a0].atk == pr.row, "%s: expected row %d, got %v", pr.name, pr.row, recs[max(a0, 0)].atk)
 		limb := limb_of(sim.attack_row(pr.row).button)
 		for r in recs[a0:a1 + 1] {
-			ground := r.y
-			head := r.pose.head.y - ground
-			pelvis := r.pose.pelvis.y - ground
-			if r.sf >= 5 {
-				testing.expectf(t, head <= rw.head_max, "%s sf %d: head %v m above the limit %v", pr.name, r.sf, head, rw.head_max)
-				testing.expectf(t, pelvis <= rw.pelvis_max, "%s sf %d: pelvis %v m above the limit %v", pr.name, r.sf, pelvis, rw.pelvis_max)
-			}
+			top := r.pose.head.y - r.y + HEAD_RADIUS
+			testing.expectf(t, top >= STAND_HURT_H - HEAD_TOL, "%s sf %d: head top %v m left the standing hurt cylinder", pr.name, r.sf, top)
 			if r.vol_ok {
 				p := r.pose
 				tip := limb_tip(&p, limb)
-				mid := (r.vol_y[0] + r.vol_y[1]) * 0.5
-				testing.expectf(t, tip.y < mid - 0.05, "%s sf %d: strike height %v is not in the lower half of the band %v", pr.name, r.sf, tip.y, r.vol_y)
+				testing.expectf(t, tip.y > r.vol_y[0] && tip.y < r.vol_y[1], "%s sf %d: strike height %v is outside the band %v", pr.name, r.sf, tip.y, r.vol_y)
 			}
 		}
 	}
