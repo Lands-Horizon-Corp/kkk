@@ -196,6 +196,8 @@ Two players at the keyboard (or one controlling both). `1` jab High, `2` right j
 18. [ ] F1: green cylinders = hurt volumes (light blue while guarding), red cylinder only during active frames, stats line shows last HIT / BLOCKED / WHIFF, level.
 19. [ ] Pushed against the wall: no fighter leaves the arena.
 
+18b. [ ] (ADR 0022) Hold `b` out of a block: press `1` or `d/b+2` at once, the counter comes out (Guard is no longer an attack lockout). `f+2` and `1` from a run with `f` held start on the press. `b+1` / `d+1` out of a backdash or sidestep come out, not a guard.
+
 ### 8b. Knockdown loop (play-test, `make run`, F1 on)
 
 1. [ ] Press `3` (P1 = default target): P1 is thrown away from P2 in a short arc (~0.4 m high, ~0.6 m back, 23 f), bounces for ~0.1 s, lies flat on its back with the feet toward P2 and the head away, and stays down 10 s after a debug key (600 f), ~1 s after a real Absolute (60 f), then rises (16 f) to standing. P2 does not move.
@@ -238,6 +240,7 @@ Buttons: P1 `U` = 1, `I` = 2 (see main.odin); the direction is read on the frame
 | 10 | Whiff = move ran out without contact; an interrupted move records nothing | tool detail |
 | 11 | Absolute row: 40 f startup; it now knocks down instead of a 40 f hitstun (ADR 0009, user decision 7) | user decision |
 | 13 | Phase 0 (ADR 0017): counter-hit = hit during the defender's attack startup, flag in `block_stance` of Hit_Stun; `damage` / `chip_on_block` / `hitstop` are data only; buffers stay 4 / 6; stun exit through `recover_free` (held b = Guard; decided 2026-12-23, switch removed) | user decision |
+| 15 | Phase 0 + 1 integration (ADR 0022): Run, Guard and Sidewalk can start attacks; the stance key of an attack command is never spent by a cancel row; no cancel out of Attack (only string links); movement taps during attack / stun recovery are not buffered until Phase 6; goldens `GOLDEN_HASH_900` and `GOLDEN_COMBAT_HASH` moved with a per-frame proof | user decision + **confirm** in play |
 | 14 | Phase 1 (ADR 0019): the move table is the command table (button + direction on the press-edge frame, else the neutral row); strings are link rows with a data window; a whiffed starter still links; `d/f+2` declares `Launches_On_CH` (no launch before Phase 10); numbers are archetype defaults tagged by `source` | user decision (roadmap lock-in) + **confirm** the link windows and the mid-punch rig motion |
 | 12 | Knockdown loop states are lockouts: hits are recorded, no reaction, no juggle; `Air_Hit` = standing volume lifted by `y`, `Kd_Bounce` = 0.3 m, `Wake_Stand` = standing | **confirm** |
 

@@ -288,14 +288,18 @@ test_trans_happy_buffered_rows_have_the_cancel_look_back :: proc(t: ^testing.T) 
 }
 
 // The Run dead frame: a buffered attack is not lost one step when the run key is released (the Neutral rules run the same step).
+// Since ADR 0022 Run also starts the attack on the press step itself (a held f no longer blocks it).
 @(test)
 test_trans_happy_run_release_starts_a_buffered_attack_the_same_step :: proc(t: ^testing.T) {
 	for who in 0 ..< 2 {
 		s := tt_place(.Run, who)
 		tt_step(&s, who, FWD, 3)
-		tt_step(&s, who, FWD | Input{.B1}, 1) // 1 pressed while running: Run has no attack rule
-		testing.expect_value(t, s.fighters[who].state, Fighter_State.Run)
-		tt_step(&s, who, {}, 1) // f released: Run ends and the buffered attack starts on this very step
+		tt_step(&s, who, FWD | Input{.B1}, 1) // 1 pressed while running with f held: the attack starts on this step (ADR 0022)
+		testing.expect_value(t, s.fighters[who].state, Fighter_State.Attack)
+		s = tt_place(.Run, who)
+		tt_step(&s, who, FWD, 3)
+		tt_step(&s, who, {}, 1) // f released first: Run ends and Neutral runs the ground rules the same step
+		tt_step(&s, who, Input{.B1}, 1)
 		testing.expect_value(t, s.fighters[who].state, Fighter_State.Attack)
 	}
 }

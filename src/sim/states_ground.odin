@@ -66,7 +66,7 @@ crouch_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 		full := f.hold_age - 1 >= FULL_CROUCH_FRAMES
 		switch {
 		case c.dirs.back:
-			enter_state(f, .Guard)
+			enter_guard(f, c) // b+1 / b+2 while releasing the crouch: the attack press still wins this step (ADR 0022)
 		case full:
 			enter_state(f, .Rising)
 		case:
@@ -92,7 +92,7 @@ recover_free :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx, jump: bool, landi
 	case c.dirs.down && c.dirs.back:
 		enter_state(f, .Crouch_Block)
 	case c.dirs.back:
-		enter_state(f, .Guard)
+		enter_guard(f, c)
 	case c.dirs.down && (landing || SMOOTH_RECOVER):
 		enter_state(f, .Crouch)
 	case c.dirs.fwd && landing && !SMOOTH_RECOVER:
@@ -126,8 +126,11 @@ rising_update :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
 
 // Guard is a locked stance for GUARD_FRAMES (blocks High/Mid); only the cancel table can interrupt it.
 @(private)
-guard_update :: proc "contextless" (f: ^Fighter, _: ^Step_Ctx) {
+guard_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	expire_to_neutral(f, GUARD_FRAMES)
+	if f.state == .Guard { // still guarding: a buffered attack press starts its move at once (ADR 0022); Neutral runs the ground rules
+		guard_attack(f, c)
+	}
 }
 
 @(private)
@@ -162,7 +165,29 @@ rule_keep_state :: proc "contextless" (_: ^Fighter, _: ^Step_Ctx) {}
 
 @(private)
 rule_attack_applies :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) -> bool {
-	return (is_walking(f) || is_crouching(f)) && attack_buffered(f, c.idx) != 0
+	return can_start_attack(f) && attack_buffered(f, c.idx) != 0
+}
+
+// States a buffered attack press may start a move from: the walking and crouching ground states, Run (a held `f` no longer
+// blocks it) and Guard (a stance, not a lockout for attacks: blocked, then punish at once). ADR 0022.
+@(private)
+can_start_attack :: proc "contextless" (f: ^Fighter) -> bool {
+	return is_walking(f) || is_crouching(f) || f.state == .Run || f.state == .Guard
+}
+
+// Enters Guard and gives a buffered attack press its chance on the SAME step (Guard has no control pass: it is a timed state).
+@(private)
+enter_guard :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
+	enter_state(f, .Guard)
+	guard_attack(f, c)
+}
+
+// Guard: only the attack rule of the ground list (movement stays the cancel table's business).
+@(private)
+guard_attack :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
+	if rule_attack_applies(f, c) {
+		rule_attack_run(f, c)
+	}
 }
 
 @(private)

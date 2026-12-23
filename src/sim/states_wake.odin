@@ -482,7 +482,11 @@ tech_roll_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 @(private)
 quick_back_roll_update :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	if f.state_frame < QUICK_BACK_ROLL_FRAMES {return}
-	enter_state(f, c.dirs.down && c.dirs.back ? Fighter_State.Crouch_Block : Fighter_State.Guard)
+	if c.dirs.down && c.dirs.back {
+		enter_state(f, .Crouch_Block) // its control pass runs this step (a buffered attack starts)
+	} else {
+		enter_guard(f, c)
+	}
 }
 
 @(private)

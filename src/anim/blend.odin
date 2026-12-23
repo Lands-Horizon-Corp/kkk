@@ -21,6 +21,8 @@ Blender :: struct {
 	st:      sim.Fighter_State,
 	atk:     i32,
 	sf:      i32,
+	side:    i32, // sim side_dir of the cached pose (a reversal inside Sidewalk is a pose change, ADR 0022)
+	base:    i32, // state_frame at which the current ease began (0 for a state change; the flip frame for a Sidewalk reversal)
 	pos:     [2]f32,
 	travel:  f32, // measured gait travel since the state began (< 0 = unknown: nominal speed x state_frame)
 	from:    Spec, // the last drawn spec before the state change
@@ -34,6 +36,15 @@ Blender :: struct {
 blend_exempt :: proc "contextless" (st: sim.Fighter_State) -> bool {
 	#partial switch st {
 	case .Hit_Stun, .Air_Hit, .Kd_Bounce, .FUFA, .FDFT, .FUFT, .FDFA, .Wake_Stand, .Wake_Crouch, .Roll_F, .Roll_B, .Roll_FL, .Roll_FR, .Side_Roll_L, .Side_Roll_R, .Wake_Backdash, .Tech_Roll_L, .Tech_Roll_R, .Quick_Back_Roll, .Wake_Low_Kick, .Wake_Mid_Kick, .Toe_Kick, .Spring_Kick, .Quick_Stand:
+		return true
+	}
+	return false
+}
+
+@(private)
+is_crouch_pose :: proc "contextless" (st: sim.Fighter_State) -> bool {
+	#partial switch st {
+	case .Crouch, .Crouch_Block, .Crouch_Walk, .Crouch_Dash, .Bt_Crouch:
 		return true
 	}
 	return false
@@ -62,9 +73,9 @@ blend_len :: proc "contextless" (from: sim.Fighter_State, f: ^sim.Fighter) -> i3
 	case .Rising:
 		return from == .Crouch || from == .Crouch_Walk || from == .Crouch_Dash || from == .Bt_Crouch ? 0 : 2 // Rising already starts from the crouch pose
 	case .Crouch, .Crouch_Block, .Bt_Crouch, .Crouch_Walk, .Crouch_Dash:
-		return 4
+		return 5 // 4 before ADR 0022: backdash > crouch block dropped the pelvis 0.152 m in one tick
 	case .Pre_Jump, .Jump:
-		return 3
+		return 4 // 3 before ADR 0022: guard > jump moved a hand 0.302 m in one tick
 	}
 	return 4
 }
@@ -77,7 +88,10 @@ blend_pose :: proc "contextless" (b: ^Blender, f: ^sim.Fighter, who: int, frame:
 	sf := clamp(f.state_frame, 0, sim.STATE_FRAME_CAP)
 	pos := [2]f32{fx(f.pos.x), fx(f.pos.z)}
 	fresh := !b.started || frame < b.frame || frame - b.frame > BLEND_MAX_GAP
-	changed := fresh || f.state != b.st || f.atk != b.atk || sf < b.sf
+	state_change := fresh || f.state != b.st || f.atk != b.atk || sf < b.sf
+	// a Sidewalk reversal (u -> d or back) keeps the state and the state_frame but mirrors the gait: ease it like a change
+	side_flip := !state_change && f.state == .Sidewalk && f.side_dir != b.side
+	changed := state_change || side_flip
 
 	if fresh {
 		b^ = {}
@@ -88,6 +102,7 @@ blend_pose :: proc "contextless" (b: ^Blender, f: ^sim.Fighter, who: int, frame:
 		b.travel = carry ? b.travel : 0
 		b.n = blend_len(b.st, f)
 		b.from = b.out
+		b.base = side_flip ? sf : 0
 	} else if b.travel >= 0 {
 		// Only the part of the motion ALONG the gait axis moves the feet (a wall slide or a push sideways must not
 		// turn the legs): the facing for walk / dash / run, the left axis for the sidestep and the sidewalk.
@@ -100,9 +115,22 @@ blend_pose :: proc "contextless" (b: ^Blender, f: ^sim.Fighter, who: int, frame:
 
 	travel := is_gait_state(f.state) ? b.travel : -1
 	target := build_spec(f, who, travel)
+	if changed && !fresh {
+		// Data-driven ease length (ADR 0022): the pelvis may move about 0.10 m and a foot about 0.18 m per tick (the ease curve peaks at
+		// 1.25 x its mean slope), so a big gap between the last drawn pose and the target (a rise out of a crouch punch that was only
+		// half eased, a crouch dash lunge into a sidestep) takes more ticks than the state's own default. Capped at 8.
+		// RISING only: the drop into a crouch must stay quick (the sim hurt cylinder shrinks at once, move_test pins it)
+		gap := max(target.pelvis.z - b.from.pelvis.z, 0)
+		need := i32(gap * 14)
+		for side in Side {
+			need = max(need, i32(linalg.length(b.from.foot[side] - target.foot[side]) * 7))
+		}
+		b.n = max(b.n, min(need, 8))
+	}
 	out := target
-	if b.n > 0 && sf + 1 <= b.n {
-		x := f32(sf + 1) / f32(b.n + 1)
+	since := sf - b.base
+	if b.n > 0 && since + 1 <= b.n {
+		x := f32(since + 1) / f32(b.n + 1)
 		e := 0.5 * (x + smooth(x)) // half linear, half smoothstep: no slow start (the sim already changed state) and a soft landing
 		out = lerp_spec(b.from, target, e)
 		for side in Side {
@@ -111,7 +139,7 @@ blend_pose :: proc "contextless" (b: ^Blender, f: ^sim.Fighter, who: int, frame:
 		}
 	}
 
-	b.started, b.frame, b.st, b.atk, b.sf, b.pos = true, frame, f.state, f.atk, sf, pos
+	b.started, b.frame, b.st, b.atk, b.sf, b.pos, b.side = true, frame, f.state, f.atk, sf, pos, f.side_dir
 	b.out = out
 	b.pose = solve(&out, frame_of(f))
 	return b.pose

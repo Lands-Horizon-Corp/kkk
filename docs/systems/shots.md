@@ -29,7 +29,7 @@ Top left: frame number, then `P1` / `P2` state, state_frame (and `A<row>` during
 
 ## Presets (`shots --list`)
 
-`walk_f walk_b dash backdash run sidestep sidewalk crouch crouch_walk crouch_dash jump jump_f guard crouch_guard duck_high bt hit1 hit2 df1 d1 db2 string12`. Each is a script plus default `every` / `count` / `dist` / `volumes` in `src/shots/preset.odin`. `bt` has P2 sidewalking round P1 (P1 goes back-turned). `guard` / `crouch_guard` / `duck_high` have P2 attack P1 at 1 m.
+`walk_f walk_b dash backdash run sidestep sidewalk crouch crouch_walk crouch_dash jump jump_f guard crouch_guard duck_high bt hit1 hit2 df1 d1 db2 string12`. Each is a script plus default `every` / `count` / `dist` / `volumes` in `src/shots/preset.odin`. **Sequences (ADR 0022, `make sequences`):** `seq_walk_jab_walkb seq_dash_df1 seq_backdash_f2 seq_sidestep_2 seq_crouch_d1_stand seq_crouchwalk_df1 seq_run_jab seq_jump_land_jab seq_guard_punish_db2 seq_string12_block seq_string12_hit seq_string_b21 seq_hit_exit_guard seq_hit_exit_walkf seq_attack_backdash seq_hit_interrupts_attack`; `scripts/shots_sequences.py` renders them (side view, volumes on) to `build/shots/` and writes `build/shots/SEQUENCES.txt` (sheet, command, state sequence of both fighters). `bt` has P2 sidewalking round P1 (P1 goes back-turned). `guard` / `crouch_guard` / `duck_high` have P2 attack P1 at 1 m.
 
 ## Files
 

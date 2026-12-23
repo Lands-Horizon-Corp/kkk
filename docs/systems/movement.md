@@ -847,6 +847,7 @@ All dated 2026-12-22 (one working day), ordered by session.
 | 27 | Ease out when a held Sidewalk is released (user 2026-12-23: "when I release just make it slower not faster"): 6 f linear ramp to zero, never a lockout; the double-tap Sidestep and the Sidewalk start speed are unchanged | stop dead on release |
 
 | 28 | Smooth, fast, compatible transitions (ADR 0015, user 2026-12-23: "smooth, fast, compatible transitions", the last non-attack item): one end-of-recovery helper `recover_free` (the old `recover_held` is gone), 18 buffered recovery rows (look-back shared with the 6 f cancel buffer), Guard cancellable from frame 4, held Up cancels Landing from frame 1 (hop cycle 30 f), Run release runs the Neutral rules the same step; the wake / knockdown chain and Bt_Turn stay lockouts (ADR 0010; the face must finish turning); audit tool `tools/transitions` | 33 f hop cycle, Landing / Guard / Backdash / Dash_F / Rising dropped taps |
+| 30 | Attack <-> movement integration (ADR 0022, user 2026-12-23: "merge phase 0 and phase 1", "test all combinations"): Run, Guard and Sidewalk attack on the press step, stance keys with an attack button are not eaten by the guard / crouch cancels, `enter_guard` gives a buffered press a same-step start; two golden hashes moved with a per-frame proof | Run and Guard blocked attacks; swallowed `b+x` / `d+x` |
 | 29 | Stun exit through `recover_free` (ADR 0017, user 2026-12-23: "finish phase 0"): Hit_Stun / Block_Stun end in the same helper as every other timed state, so a held `b` after a stun is Guard (8 f lockout) instead of Walk_B; `d/b` Crouch_Block, `d` Crouch, `f` Walk_F as before; no other movement changes | Walk_B after a stun with `b` held |
 | 30 | Opposite cardinals are Neutral (ADR 0018, roadmap Decision 7, user 2026-12-23): `f+b` and `u+d` cancel to neutral on the latched input before the 16-frame ring; stateless, directions only, button chords untouched; replaces the raw-bit ring (hold `f`, tap `b`, release `b` is now `f, n, f`, a real double tap; `f+b` in Run is Neutral, not Guard); recordings store the canonical pad (`kkk-rec 2`) | raw L+R / U+D in the ring and edges |
 
@@ -1191,14 +1192,14 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Sidestep | 18 f | Neutral | 5 f | 0 | 15 | n/a |
 | Sidewalk | - | - | 0 f | 0 | 0 | Neutral (L5) |
 | Dash_F | 14 f | Neutral | 4 f | 1 | 13 | n/a |
-| Run | 12 f | Walk_F | 0 f | 0 | 1 | Neutral (L0) |
+| Run | 12 f | Walk_F | 0 f | 0 | 0 | Neutral (L0) |
 | Backdash | 18 f | Neutral | 7 f | 1 | 19 | n/a |
 | Crouch | - | - | 0 f | 0 | 0 | Neutral (L0) |
 | Pre_Jump | 8 f | Jump | 1 f | 1 | 20 | n/a |
 | Jump | 26 f | Landing | 0 f | 0 | 19 | n/a |
 | Crouch_Block | - | - | 0 f | 0 | 0 | Neutral (L0) |
 | Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
-| Guard | 8 f | Neutral | 3 f | 0 | 13 | n/a |
+| Guard | 8 f | Neutral | 0 f | 0 | 5 | n/a |
 | Attack | 27 f | Neutral | 26 f | 8 | 21 | n/a |
 | Hit_Stun | 26 f | Neutral | 25 f | 6 | 21 | n/a |
 | Block_Stun | 19 f | Guard | 18 f | 1 | 2 | Neutral (L18) |
@@ -1236,11 +1237,87 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 ## Findings (flags)
 
 No DEAD FRAME, FLICKER, STUCK, ASYMMETRY or RECIPE flags.
+
+## Attack-in: every state x every hand-move class
+
+Cell = the first press step that starts the move with latency 0 (`1` = the step right after entry, i.e. a free state), then `/bK` = the deepest buffer proven (a press up to K steps before that step still starts the move at it; the sim buffer is 4). `!` = a LOST PRESS (a press inside the 4 f buffer that never fires), `?` = PHANTOM / wrong row, `-` = never accepted within 80 steps. P1 and P2 are probed separately and compared (ASYMMETRY). The press is a 2 f tap of the class pad (direction + button) from step 1 on, replacing the state's baseline key.
+
+| State | 1 | 2 | f+2 | f+1 | b+1 | b+2 | d+1 | d/f+1 | d/f+2 | d/b+2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Neutral | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Walk_F | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Walk_B | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Sidestep | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 |
+| Sidewalk | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Dash_F | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 |
+| Run | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Backdash | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 | 18/b4 |
+| Crouch | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Pre_Jump | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
+| Jump | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 |
+| Crouch_Block | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Rising | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 |
+| Guard | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Attack | see attack-out | | | | | | | | | | | |
+| Hit_Stun | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 |
+| Block_Stun | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 | 19/b4 |
+| Air_Hit | - | - | - | - | - | - | - | - | - | - | - | - |
+| Kd_Bounce | - | - | - | - | - | - | - | - | - | - | - | - |
+| FUFA | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
+| FDFT | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
+| FUFT | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
+| FDFA | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 | 76/b4 |
+| Wake_Stand | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 |
+| Wake_Crouch | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 | 16/b4 |
+| Roll_F | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
+| Roll_B | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
+| Side_Roll_L | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
+| Side_Roll_R | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
+| Wake_Backdash | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 |
+| Tech_Roll_L | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
+| Tech_Roll_R | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
+| Quick_Back_Roll | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 | 17/b4 |
+| Wake_Low_Kick | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 | 39/b4 |
+| Wake_Mid_Kick | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 | 41/b4 |
+| Toe_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
+| Spring_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
+| Crouch_Walk | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Crouch_Dash | 21/b4 | 21/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 21/b4 | 21/b4 |
+| Quick_Stand | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 |
+| Roll_FL | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
+| Roll_FR | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
+| Bt_Neutral | - | - | - | - | - | - | - | - | - | - | - | - |
+| Bt_Walk_Away | - | - | - | - | - | - | - | - | - | - | - | - |
+| Bt_Turn | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 | 11/b4 |
+| Bt_Crouch | - | - | - | - | - | - | - | - | - | - | - | - |
+| Landing | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 | 4/b3 |
+
+## Attack findings (flags)
+
+No LOST PRESS, PHANTOM, BLOCKS ATTACK, DEAD FRAME, FLICKER, STUCK, ASYMMETRY or RECIPE flags in the attack probes.
 <!-- transitions:end -->
+
+### 21.9 Attack <-> movement transitions (BUILT, ADR 0022)
+
+Audit: `make transitions` also writes [transitions-attacks.md](transitions-attacks.md) (attack-in for every state x 12 input classes, attack-out per row and phase, stun exits, string link windows) and the attack-in table of 21.6. Flags added: LOST PRESS (a press inside the 4 f buffer that never fires), PHANTOM (an attack from a press consumed by something else), BLOCKS ATTACK, CANCELS.
+
+| Finding (before) | Fix (after) |
+| --- | --- |
+| Run: `f+2` / `1` with `f` held never started (E = 12) | Run starts the attack on the press step (E = 1) |
+| Guard: 8 f attack lockout; `b` held after a stun or block = no counter | Guard attacks at once (E = 1); Hit_Stun, Block_Stun and Quick_Back_Roll exits enter Guard through `enter_guard`, so a buffered press fires on the exit step |
+| `b+1`, `b+2`, `d+1`, `d/f+x`, `d/b+2` swallowed by the guard / crouch / `d,d` cancels out of Sidestep, Dash_F, Backdash, Run, Rising, Crouch_Dash, wake exits | While an attack press is buffered the stance-key cancel rows are skipped (the stance key is part of the command) |
+| Sidewalk: `d+1` / `d/f+x` reversed the walk and never attacked | Sidewalk checks the attack press first |
+| Crouch `->` `b+attack` went to Guard without attacking | `crouch_control` enters Guard through `enter_guard` |
+
+Rules now: attack buffering (4 f) beats movement buffering (6 f); the attack starts on the press step from Neutral, every walk, Run, Sidewalk, Crouch, Crouch_Walk, Crouch_Block, Crouch_Dash, Guard; Sidestep, Dash_F, Backdash, Landing, Rising, Pre_Jump, Jump, stuns and the wake chain accept it (buffer 4, Landing 3) at their end; Air_Hit, Kd_Bounce, Bt_* never. Nothing cancels an attack except the string links (window only); at the end of a move or stun the held keys decide the state in the same step (no dead frame; a lone `d` waits the 8 f crouch window by design). Known gaps (deliberate): movement taps pressed during an attack or stun recovery are lost (Phase 6 48-tick ring), no early attack cancels out of Sidestep / Dash_F (Phase 6), `u` held at a move end gives Neutral (no jump), no normals back-turned.
+
+Smoothness (render side): `tests/anim/combo_test.odin` runs every ordered pair of 32 action families plus random triples and quadruples through `blend_pose`; worst measured per tick: joint 0.255 m (kneeR in Crouch_Dash), pelvis 0.132 m, lean 0.183 rad (pairs) / 0.211 (random), planted-foot slide 0.0196 m (last frames of the row 4 kick). Fixes: Sidewalk reversal ease, rise / foot-gap-driven ease length, crouch dash knee pole (`Spec.leg_fix`).
 
 ### 21.7 Tests
 
 Category `trans` (21 tests, `tests/sim/sim_suite_trans_test.odin`): finite exit for every state, no dead frame / flicker over the whole matrix, the shared recovery helper, held-Up hop, fresh-Up buffered hop, `u,u` in Landing, Guard cancel once, Dash / Backdash buffers, the 6 f look-back, Run release attack, Rising Guard / Backdash, Bt_Turn lockout, P1 / P2 mirror and rollback inside every transition (sync), poison (corrupt buffers), zero (same spot), chaos fuzz reaches every state, fuzz invariants at scale, one helper in the source, and the generated matrix covers every state with no flags. Ablation switches `SMOOTH_ROWS` / `SMOOTH_REJUMP` / `SMOOTH_RUN` / `SMOOTH_RECOVER` (`-define:SMOOTH_X=false`) restore the old behaviour for the differential hash proofs.
+
+Category `trans2` (15 tests, ADR 0022): see 21.9 and [tests.md](tests.md).
 
 ### 21.8 Open numbers
 

@@ -37,7 +37,25 @@ PRESETS := [?]Preset {
 	{name = "d1", p1 = "4 d+1;5 n", every = 2, count = 12, dist = 1.3, volumes = true, note = "d+1 crouch mid punch"},
 	{name = "db2", p1 = "4 d/b+2;5 n", every = 2, count = 12, dist = 1.3, volumes = true, note = "d/b+2"},
 	{name = "string12", p1 = "4 1;5 n;12 2;13 n", every = 3, count = 12, dist = 1.3, volumes = true, note = "the 1,2 string"},
+	// ---- ADR 0022: real gameplay sequences (movement <-> attack), `make sequences` renders every seq_* preset ----
+	{name = "seq_walk_jab_walkb", p1 = "0 f;14 1;15 n;44 b;70 n", every = 4, count = 20, dist = 2.0, volumes = true, note = "walk forward, jab, walk back"},
+	{name = "seq_dash_df1", p1 = "0 f;2 n;4 f;6 n;19 d/f+1;20 n", every = 3, count = 20, dist = 3.2, volumes = true, note = "dash forward, d/f+1 out of the dash (buffered)"},
+	{name = "seq_backdash_f2", p1 = "0 b;2 n;4 b;6 n;24 f+2;25 n", every = 3, count = 20, dist = 1.2, volumes = true, note = "backdash, f+2 whiff at range"},
+	{name = "seq_sidestep_2", p1 = "0 u;2 n;4 u;6 n;21 2;22 n", every = 3, count = 20, dist = 1.6, volumes = true, note = "sidestep, 2 pressed in the last frames (attack out of the sidestep)"},
+	{name = "seq_crouch_d1_stand", p1 = "0 d;14 d+1;15 d;40 n", every = 4, count = 20, dist = 1.4, volumes = true, note = "crouch, d+1, hold d, stand up"},
+	{name = "seq_crouchwalk_df1", p1 = "0 d/f;16 d/f+1;17 d/f;34 n", every = 4, count = 20, dist = 2.2, volumes = true, note = "crouch walk, d/f+1 (the crouch walk is kept), release"},
+	{name = "seq_run_jab", p1 = "0 f;2 n;4 f;24 f+1;25 f;40 n", every = 4, count = 20, dist = 5.0, volumes = true, note = "run, jab with f still held (run cancel into attack)"},
+	{name = "seq_jump_land_jab", p1 = "0 u;1 n;34 1;35 n", every = 4, count = 20, dist = 1.8, volumes = true, note = "jump, land, jab (buffered into the landing)"},
+	{name = "seq_guard_punish_db2", p1 = "0 b;30 d/b+2;31 d/b;62 n", p2 = "4 1;5 n", every = 4, count = 20, dist = 1.1, volumes = true, note = "stand guard P2's jab (Block_Stun), then counter with d/b+2"},
+	{name = "seq_string12_block", p1 = "4 1;5 n;12 2;13 n", p2 = "8 b;50 n", every = 3, count = 20, dist = 1.0, volumes = true, note = "1,2 against a standing block (P2 holds back from frame 8)"},
+	{name = "seq_string12_hit", p1 = "4 1;5 n;12 2;13 n", every = 3, count = 20, dist = 1.3, volumes = true, note = "1,2 on hit"},
+	{name = "seq_string_b21", p1 = "4 b+2;5 n;20 1;21 n", every = 3, count = 20, dist = 1.3, volumes = true, note = "b+2,1 string"},
+	{name = "seq_hit_exit_guard", p1 = "20 b", p2 = "4 1;5 n", every = 4, count = 20, dist = 1.0, volumes = true, note = "hit by a jab, hold back: Hit_Stun ends in Guard (no dead frame)"},
+	{name = "seq_hit_exit_walkf", p1 = "20 f", p2 = "4 1;5 n", every = 4, count = 20, dist = 1.0, volumes = true, note = "hit by a jab, hold forward: Hit_Stun ends in Walk_F"},
+	{name = "seq_attack_backdash", p1 = "4 1;5 n;32 b;33 n;34 b;35 n", every = 3, count = 20, dist = 2.5, volumes = true, note = "jab, then b,b the moment the move is over: backdash"},
+	{name = "seq_hit_interrupts_attack", p1 = "4 d/b+2;5 n", p2 = "8 1;9 n", every = 2, count = 20, dist = 1.0, volumes = true, note = "a slow d/b+2 is interrupted by the faster jab (counter-hit)"},
 }
+
 
 find_preset :: proc(name: string) -> (p: Preset, ok: bool) {
 	for pr in PRESETS {

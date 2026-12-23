@@ -229,6 +229,7 @@ Kind :: enum {
 	Tap, // class sequence from t0, the last step held TAP_HOLD steps, then released
 	Release, // baseline input until t0, nothing after
 	Const, // one constant input from step 1 (stuck test)
+	Pad, // `hold` until t0, then `pad` for 2 steps (a tap with its direction), then nothing (attack probes)
 }
 
 Plan :: struct {
@@ -237,6 +238,8 @@ Plan :: struct {
 	t0:   int,
 	hold: Input,
 	cin:  Input,
+	pad:  Input,
+	padn: int, // steps the pad is held (0 = 2)
 }
 
 plan_input :: proc(p: ^Plan, n: int) -> Input {
@@ -244,6 +247,7 @@ plan_input :: proc(p: ^Plan, n: int) -> Input {
 	case .Hold: return p.hold
 	case .Const: return p.cin
 	case .Release: return n < p.t0 ? p.hold : {}
+	case .Pad: return n < p.t0 ? p.hold : (n < p.t0 + (p.padn > 0 ? p.padn : 2) ? p.pad : {})
 	case .Press, .Tap:
 		if n < p.t0 {return p.hold}
 		c := &CLASSES[p.cls]
@@ -263,17 +267,18 @@ Trace :: struct {
 	inp:  [LONG_STEPS + 1]Input, // relative input of the step that produced entry n
 	pos:  [LONG_STEPS + 1]Vec2,
 	face: [LONG_STEPS + 1]Vec2,
+	atk:  [LONG_STEPS + 1]i32,
 }
 
 run :: proc(tr: ^Trace, snap: Game, who: int, p: ^Plan, steps: int) {
 	s := snap
 	tr.n = steps
 	f := &s.fighters[who]
-	tr.st[0], tr.sf[0], tr.pos[0], tr.face[0] = f.state, f.state_frame, f.pos, f.face
+	tr.st[0], tr.sf[0], tr.pos[0], tr.face[0], tr.atk[0] = f.state, f.state_frame, f.pos, f.face, f.atk
 	for n in 1 ..= steps {
 		in_ := plan_input(p, n)
 		step_with(&s, who, in_, {})
-		tr.st[n], tr.sf[n], tr.pos[n], tr.face[n], tr.inp[n] = f.state, f.state_frame, f.pos, f.face, in_
+		tr.st[n], tr.sf[n], tr.pos[n], tr.face[n], tr.inp[n], tr.atk[n] = f.state, f.state_frame, f.pos, f.face, in_, f.atk
 	}
 }
 
@@ -553,7 +558,12 @@ tap_text :: proc(c: Cell) -> string {
 }
 
 main :: proc() {
-	summary := len(os.args) > 1 && os.args[1] == "summary"
+	mode := len(os.args) > 1 ? os.args[1] : "full"
+	if mode == "attacks" || mode == "attacks-summary" {
+		attack_main(mode == "attacks-summary")
+		return
+	}
+	summary := mode == "summary"
 	for st in State {
 		probe_state(st)
 	}

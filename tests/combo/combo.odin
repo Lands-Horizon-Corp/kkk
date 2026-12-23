@@ -1,0 +1,172 @@
+package combo
+
+// Shared by tests/sim (trans2: combination fuzz) and tests/anim (smoothness of the same sequences): the ACTION FAMILIES a
+// player can chain (movement and hand moves) as short relative pad scripts (P1 convention: Right = forward; P2 mirrors them),
+// the enumeration helpers and a tiny deterministic Rng. Test support only, no gameplay data (ADR 0022).
+import "game:sim"
+
+Input :: sim.Input
+
+Seg :: struct {
+	inp: Input,
+	n:   int,
+}
+
+Family :: struct {
+	name: string,
+	segs: []Seg,
+	atk:  bool, // contains an attack button press
+}
+
+F :: Input{.Right}
+B :: Input{.Left}
+U :: Input{.Up}
+D :: Input{.Down}
+DF :: Input{.Down, .Right}
+DB :: Input{.Down, .Left}
+UF :: Input{.Up, .Right}
+UB :: Input{.Up, .Left}
+N :: Input{}
+P1 :: Input{.B1}
+P2 :: Input{.B2}
+
+@(private)
+S_IDLE := [?]Seg{{N, 4}}
+@(private)
+S_WALK_F := [?]Seg{{F, 10}}
+@(private)
+S_WALK_B := [?]Seg{{B, 10}}
+@(private)
+S_DASH := [?]Seg{{F, 1}, {N, 1}, {F, 1}, {N, 12}}
+@(private)
+S_BACKDASH := [?]Seg{{B, 1}, {N, 1}, {B, 1}, {N, 12}}
+@(private)
+S_RUN := [?]Seg{{F, 1}, {N, 1}, {F, 24}}
+@(private)
+S_SS_U := [?]Seg{{U, 1}, {N, 1}, {U, 1}, {N, 8}}
+@(private)
+S_SS_D := [?]Seg{{D, 1}, {N, 1}, {D, 1}, {N, 8}}
+@(private)
+S_SW_U := [?]Seg{{U, 1}, {N, 1}, {U, 18}}
+@(private)
+S_CROUCH := [?]Seg{{D, 14}}
+@(private)
+S_CROUCH_WALK := [?]Seg{{DF, 12}}
+@(private)
+S_CROUCH_BLOCK := [?]Seg{{DB, 12}}
+@(private)
+S_CROUCH_DASH := [?]Seg{{F, 1}, {N, 1}, {D, 1}, {DF, 2}, {N, 1}}
+@(private)
+S_GUARD := [?]Seg{{B, 3}, {N, 4}}
+@(private)
+S_JUMP := [?]Seg{{U, 1}, {N, 1}}
+@(private)
+S_JUMP_F := [?]Seg{{UF, 2}, {F, 1}}
+@(private)
+S_JUMP_B := [?]Seg{{UB, 2}}
+@(private)
+S_JAB := [?]Seg{{P1, 2}, {N, 1}}
+@(private)
+S_RIGHT := [?]Seg{{P2, 2}, {N, 1}}
+@(private)
+S_F2 := [?]Seg{{F | P2, 2}}
+@(private)
+S_B1 := [?]Seg{{B | P1, 2}}
+@(private)
+S_B2 := [?]Seg{{B | P2, 2}}
+@(private)
+S_D1 := [?]Seg{{D | P1, 2}}
+@(private)
+S_DF1 := [?]Seg{{DF | P1, 2}}
+@(private)
+S_DF2 := [?]Seg{{DF | P2, 2}}
+@(private)
+S_DB2 := [?]Seg{{DB | P2, 2}}
+@(private)
+S_S12 := [?]Seg{{P1, 2}, {N, 9}, {P2, 2}}
+@(private)
+S_S21 := [?]Seg{{P2, 2}, {N, 9}, {P1, 2}}
+@(private)
+S_SB21 := [?]Seg{{B | P2, 2}, {N, 13}, {P1, 2}}
+@(private)
+S_SDB22 := [?]Seg{{DB | P2, 2}, {N, 14}, {P2, 2}}
+@(private)
+S_K3 := [?]Seg{{Input{.B3}, 2}}
+@(private)
+S_K4 := [?]Seg{{Input{.B4}, 2}}
+
+FAMILIES := [?]Family {
+	{"idle", S_IDLE[:], false},
+	{"walk_f", S_WALK_F[:], false},
+	{"walk_b", S_WALK_B[:], false},
+	{"dash_f", S_DASH[:], false},
+	{"backdash", S_BACKDASH[:], false},
+	{"run", S_RUN[:], false},
+	{"sidestep_u", S_SS_U[:], false},
+	{"sidestep_d", S_SS_D[:], false},
+	{"sidewalk_u", S_SW_U[:], false},
+	{"crouch", S_CROUCH[:], false},
+	{"crouch_walk", S_CROUCH_WALK[:], false},
+	{"crouch_block", S_CROUCH_BLOCK[:], false},
+	{"crouch_dash", S_CROUCH_DASH[:], false},
+	{"guard", S_GUARD[:], false},
+	{"jump", S_JUMP[:], false},
+	{"jump_f", S_JUMP_F[:], false},
+	{"jump_b", S_JUMP_B[:], false},
+	{"1", S_JAB[:], true},
+	{"2", S_RIGHT[:], true},
+	{"f+2", S_F2[:], true},
+	{"b+1", S_B1[:], true},
+	{"b+2", S_B2[:], true},
+	{"d+1", S_D1[:], true},
+	{"d/f+1", S_DF1[:], true},
+	{"d/f+2", S_DF2[:], true},
+	{"d/b+2", S_DB2[:], true},
+	{"1,2", S_S12[:], true},
+	{"2,1", S_S21[:], true},
+	{"b+2,1", S_SB21[:], true},
+	{"d/b+2,2", S_SDB22[:], true},
+	{"3", S_K3[:], true},
+	{"4", S_K4[:], true},
+}
+
+FAMILY_COUNT :: len(FAMILIES)
+
+// Indices of the defensive / evasive families used against an attacker in the 2-player interaction tests.
+DEFENCES := [?]int{0, 2, 3, 4, 5, 6, 7, 9, 11, 14, 17} // idle walk_b dash backdash run ss_u ss_d crouch crouch_block jump jab (trade)
+
+// The relative pad stream of a chain of families, `gap` neutral frames between them, `tail` neutral frames at the end.
+build :: proc(chain: []int, gaps: []int, tail: int) -> (pads: [dynamic]Input) {
+	for fi, k in chain {
+		for sg in FAMILIES[fi].segs {
+			for _ in 0 ..< sg.n {append(&pads, sg.inp)}
+		}
+		g := k < len(gaps) ? gaps[k] : 0
+		for _ in 0 ..< g {append(&pads, N)}
+	}
+	for _ in 0 ..< tail {append(&pads, N)}
+	return
+}
+
+// The P2 view of a relative pad (Left / Right swapped).
+mirror :: proc(i: Input) -> Input {
+	o := i - {.Left, .Right}
+	if .Left in i {o += {.Right}}
+	if .Right in i {o += {.Left}}
+	return o
+}
+
+Rng :: struct {
+	s: u64,
+}
+
+rng_next :: proc(r: ^Rng) -> u64 {
+	r.s ~= r.s << 13
+	r.s ~= r.s >> 7
+	r.s ~= r.s << 17
+	return r.s
+}
+
+rng_below :: proc(r: ^Rng, n: int) -> int {
+	return int((rng_next(r) >> 11) % u64(n))
+}

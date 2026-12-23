@@ -61,6 +61,7 @@ Spec :: struct {
 	striking:               [Limb]bool,
 	phase:                  f32,
 	gait:                   bool,
+	leg_fix:                f32, // 0..1: stabilise the knee pole when the leg points nearly along it (crouch dash lunge); blended like any field
 }
 
 @(private)
@@ -89,6 +90,7 @@ lerp_spec :: proc "contextless" (a, b: Spec, t_in: f32) -> Spec {
 	s.twist = lerp(a.twist, b.twist, t)
 	s.tilt = lerp(a.tilt, b.tilt, t)
 	s.roll = lerp(a.roll, b.roll, t)
+	s.leg_fix = lerp(a.leg_fix, b.leg_fix, t)
 	for side in Side {
 		s.foot[side] = lerp(a.foot[side], b.foot[side], t)
 		s.hand[side] = lerp(a.hand[side], b.hand[side], t)
@@ -128,7 +130,7 @@ torso_pts :: proc "contextless" (s: ^Spec) -> (chest, neck, head: V3) {
 // Two-bone IK. Returns the middle joint (elbow / knee) and the end effector. If the target is
 // out of reach it is clamped to the reachable shell, so bone lengths NEVER change.
 @(private)
-ik2 :: proc "contextless" (a, t, pole: V3, l1, l2: f32) -> (mid, end: V3) {
+ik2 :: proc "contextless" (a, t, pole: V3, l1, l2: f32, fix: f32 = 0) -> (mid, end: V3) {
 	d := t - a
 	dist := linalg.length(d)
 	dir := dist > 1e-5 ? d / dist : V3{0, 0, -1}
@@ -138,6 +140,20 @@ ik2 :: proc "contextless" (a, t, pole: V3, l1, l2: f32) -> (mid, end: V3) {
 	h := math.sqrt(max(l1 * l1 - aa * aa, 0))
 	p := pole - dir * linalg.dot(pole, dir)
 	pl := linalg.length(p)
+	// The pole nearly parallel to the limb direction (a back foot of a lunge: crouch dash, deep crouch) leaves a tiny, jumpy
+	// projection and the knee flips from one tick to the next. Below half the pole's length a sagittal perpendicular (forward,
+	// away from the lateral axis) is mixed in, continuously, so the knee keeps bending forward (ADR 0022).
+	plen := linalg.length(pole)
+	w := clamp((-dir.z - 0.1) / 0.3, 0, 1) * fix // Spec.leg_fix: only the crouch dash lunge (and its blends) uses it; arms and every other pose keep the authored pole
+	if pl < 0.5 * plen && w > 0 {
+		q := linalg.cross(V3{0, 1, 0}, dir)
+		if q.x < 0 {q = -q}
+		ql := linalg.length(q)
+		if ql > 1e-4 {
+			p += q / ql * ((0.5 * plen - pl) * w)
+			pl = linalg.length(p)
+		}
+	}
 	if pl < 1e-4 {
 		p = linalg.cross(dir, V3{0, 0, 1})
 		pl = linalg.length(p)
@@ -173,7 +189,7 @@ solve :: proc "contextless" (s: ^Spec, fr: Frame) -> (p: Pose) {
 		sh := chest + shoulder_axis * sg
 		hp := s.pelvis + rot_roll(V3{0, HIP_HALF * sg, 0}, s.roll)
 		el, hd := ik2(sh, s.hand[side], V3{-0.3, 0.6 * sg, -1}, UPPER_ARM, FOREARM)
-		kn, ft := ik2(hp, s.foot[side], V3{0.8, 0.1 * sg, 0.4}, THIGH, SHIN)
+		kn, ft := ik2(hp, s.foot[side], V3{0.8, 0.1 * sg, 0.4}, THIGH, SHIN, s.leg_fix)
 		p.shoulder[side] = to_world(fr, sh)
 		p.elbow[side] = to_world(fr, el)
 		p.hand[side] = to_world(fr, hd)

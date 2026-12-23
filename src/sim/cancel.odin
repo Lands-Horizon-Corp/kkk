@@ -124,6 +124,15 @@ cancel_input_ok :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps, c: Can
 	return false
 }
 
+@(private)
+is_stance_input :: proc "contextless" (c: Cancel_Input) -> bool {
+	#partial switch c {
+	case .Back_Press, .Down_Back, .Press_D, .Press_D_F, .Tap_D, .Back_Hold, .Back_Raw:
+		return true
+	}
+	return false
+}
+
 // Pipeline stage 4: takes the first eligible cancel row, starting the target fresh (own duration/lockout).
 @(private)
 try_cancel :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps) -> bool {
@@ -132,6 +141,9 @@ try_cancel :: proc "contextless" (f: ^Fighter, idx: int, taps: Taps) -> bool {
 		if !SMOOTH_ROWS && i >= LEGACY_ROWS {break}
 		if f.state != row.from || f.state_frame < row.from_frame {continue}
 		if !cancel_input_ok(f, idx, taps, row.input) {continue}
+		// roadmap input priority 5 over 7: a stance key (b, d/b, d) pressed together with an attack button is part of the
+		// command (b+1, d/b+2 ...), it must not be eaten by the guard / crouch cancel (ADR 0022)
+		if is_stance_input(row.input) && attack_buffered(f, idx) != 0 {continue}
 		if !is_crouch_posture(f.state) {
 			f.hold_age = 0 // Sidestep / Dash_F re-arm it in their enter hooks; the crouch-posture counter rides through posture -> posture cancels
 		}

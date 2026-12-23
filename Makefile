@@ -17,7 +17,7 @@ setup: ## install/build pinned third-party deps (once per machine)
 version: ## show pinned vs installed Odin
 	@echo "pinned:    $$(cat .odin-version)"; echo "installed: $$(odin version)"
 
-check: ## type-check + vet src/sim, src/pace, src/anim, src/replay, src/shots, tests/*, tools/framedata, tools/transitions, tools/shots and src
+check: ## type-check + vet src/sim, src/pace, src/anim, src/replay, src/shots, tests/* (incl. tests/combo), tools/framedata, tools/transitions, tools/shots and src
 	$(PY) scripts/build.py check src/sim -no-entry-point
 	$(PY) scripts/build.py check src/pace -no-entry-point
 	$(PY) scripts/build.py check src/anim -no-entry-point
@@ -28,6 +28,7 @@ check: ## type-check + vet src/sim, src/pace, src/anim, src/replay, src/shots, t
 	$(PY) scripts/build.py check tests/anim -no-entry-point
 	$(PY) scripts/build.py check tests/replay -no-entry-point
 	$(PY) scripts/build.py check tests/shots -no-entry-point
+	$(PY) scripts/build.py check tests/combo -no-entry-point
 	$(PY) scripts/build.py check tools/framedata
 	$(PY) scripts/build.py check tools/transitions
 	$(PY) scripts/build.py check tools/shots
@@ -43,7 +44,7 @@ test: ## run the tests in tests/{sim,pace,anim,replay,shots}
 fuzz: ## heavy sim fuzz (FUZZ_ITERS=2000000; categories chaos/poison/sync/integ scale with it)
 	$(PY) scripts/build.py test tests/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
 
-test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch|bt|land|rise|wall|cdchain|ease|trans|p0|socd|p1
+test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch|bt|land|rise|wall|cdchain|ease|trans|p0|socd|p1|trans2
 	$(PY) scripts/test_cat.py $(CAT)
 
 build: ## build the game into bin/
@@ -64,11 +65,14 @@ framedata: ## regenerate the frame-data section of docs/systems/movement.md from
 shots: ## headless screenshots of the rig to build/shots/*.png (ARGS="--preset walk_f --every 4 --count 12 --view side"; shots --list)
 	$(PY) scripts/build.py run tools/shots -- $(ARGS)
 
+sequences: ## render every seq_* preset (real movement / attack sequences) to build/shots/ and write build/shots/SEQUENCES.txt
+	$(PY) scripts/shots_sequences.py
+
 lint: ## check all markdown with markdownlint (config: .markdownlint-cli2.jsonc; needs node)
 	npx --yes markdownlint-cli2
 
 lint-fix: ## auto-fix markdown lint problems (blank lines around lists, headings, fences ...), then report what is left
 	npx --yes markdownlint-cli2 --fix
 
-transitions: ## regenerate docs/systems/transitions.md (full matrix) and the transition summary in movement.md from the real sim
+transitions: ## regenerate docs/systems/transitions.md + transitions-attacks.md (full matrices) and the transition summary in movement.md from the real sim
 	$(PY) scripts/transitions.py

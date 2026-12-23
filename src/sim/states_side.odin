@@ -68,8 +68,11 @@ sidewalk_leave :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 @(private)
 sidewalk_control :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	easing := f.hold_age > 0
-	other := c.dirs.fwd || c.dirs.back || attack_buffered(f, c.idx) != 0
+	atk := attack_buffered(f, c.idx) != 0
+	other := c.dirs.fwd || c.dirs.back
 	switch {
+	case atk: // an attack press beats every movement key (d+1 / d/f+1 from a sidewalk are not a reversal; ADR 0022)
+		sidewalk_leave(f, c)
 	case easing && (c.edges.up || c.edges.down):
 		sidewalk_leave(f, c)
 	case c.dirs.up:

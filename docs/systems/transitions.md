@@ -16,14 +16,14 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Sidestep | 18 f | Neutral | 5 f | 0 | 15 | n/a |
 | Sidewalk | - | - | 0 f | 0 | 0 | Neutral (L5) |
 | Dash_F | 14 f | Neutral | 4 f | 1 | 13 | n/a |
-| Run | 12 f | Walk_F | 0 f | 0 | 1 | Neutral (L0) |
+| Run | 12 f | Walk_F | 0 f | 0 | 0 | Neutral (L0) |
 | Backdash | 18 f | Neutral | 7 f | 1 | 19 | n/a |
 | Crouch | - | - | 0 f | 0 | 0 | Neutral (L0) |
 | Pre_Jump | 8 f | Jump | 1 f | 1 | 20 | n/a |
 | Jump | 26 f | Landing | 0 f | 0 | 19 | n/a |
 | Crouch_Block | - | - | 0 f | 0 | 0 | Neutral (L0) |
 | Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
-| Guard | 8 f | Neutral | 3 f | 0 | 13 | n/a |
+| Guard | 8 f | Neutral | 0 f | 0 | 5 | n/a |
 | Attack | 27 f | Neutral | 26 f | 8 | 21 | n/a |
 | Hit_Stun | 26 f | Neutral | 25 f | 6 | 21 | n/a |
 | Block_Stun | 19 f | Guard | 18 f | 1 | 2 | Neutral (L18) |
@@ -208,7 +208,7 @@ Duration: no timed exit under its baseline input. Lockout: 0 f.
 | 4 | **cancel** Attack | Attack (L0) |
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
-| d+1 | - | Attack (L2) |
+| d+1 | **cancel** Attack | Attack (L0) |
 | f+3+4 | **cancel** Attack | Attack (L0) |
 
 #### Dash_F
@@ -266,8 +266,8 @@ Duration: 12 f then Walk_F. Lockout: 0 f.
 | 4 | **cancel** Attack | Attack (L0) |
 | 1+2 | **cancel** Attack | Attack (L0) |
 | 3+4 | **cancel** Attack | Attack (L0) |
-| d+1 | **cancel** Sidestep | Sidestep (L0) |
-| f+3+4 | ignore (from f12: Attack, look-back 2) | Attack (L2) |
+| d+1 | **cancel** Attack | Attack (L0) |
+| f+3+4 | **cancel** Attack | Attack (L0) |
 
 #### Backdash
 
@@ -440,12 +440,12 @@ Duration: 7 f then Neutral. Lockout: 0 f.
 | 4 | ignore (from f7: Attack, look-back 4) | - |
 | 1+2 | ignore (from f7: Attack, look-back 4) | - |
 | 3+4 | ignore (from f7: Attack, look-back 4) | - |
-| d+1 | **cancel** Crouch | Crouch (L0) |
+| d+1 | buffer Crouch (L5, look-back 4) | Crouch (L5) |
 | f+3+4 | held-only Walk_F (L6) | - |
 
 #### Guard
 
-Duration: 8 f then Neutral. Lockout: 3 f.
+Duration: 8 f then Neutral. Lockout: 0 f.
 
 | Input | Press (held) | Tap (2 f) |
 | --- | --- | --- |
@@ -463,14 +463,14 @@ Duration: 8 f then Neutral. Lockout: 3 f.
 | f,f | **cancel** Dash_F | Dash_F (L0) |
 | b,b | **cancel** Backdash | Backdash (L0) |
 | f,n,d,d/f | **cancel** Crouch_Dash | Crouch_Dash (L0) |
-| 1 | ignore (from f8: Attack, look-back 4) | - |
-| 2 | ignore (from f8: Attack, look-back 4) | - |
-| 3 | ignore (from f8: Attack, look-back 4) | - |
-| 4 | ignore (from f8: Attack, look-back 4) | - |
-| 1+2 | ignore (from f8: Attack, look-back 4) | - |
-| 3+4 | ignore (from f8: Attack, look-back 4) | - |
-| d+1 | held-only Crouch (L7) | - |
-| f+3+4 | held-only Walk_F (L7) | - |
+| 1 | **cancel** Attack | Attack (L0) |
+| 2 | **cancel** Attack | Attack (L0) |
+| 3 | **cancel** Attack | Attack (L0) |
+| 4 | **cancel** Attack | Attack (L0) |
+| 1+2 | **cancel** Attack | Attack (L0) |
+| 3+4 | **cancel** Attack | Attack (L0) |
+| d+1 | **cancel** Attack | Attack (L0) |
+| f+3+4 | **cancel** Attack | Attack (L0) |
 
 #### Attack
 
@@ -1014,12 +1014,12 @@ Duration: 17 f then Guard. Lockout: 16 f.
 | f,f | held-only Walk_F (L21) | - |
 | b,b | held-only Walk_B (L21) | - |
 | f,n,d,d/f | held-only Crouch_Walk (L20) | - |
-| 1 | ignore (from f25: Attack, look-back 4) | - |
-| 2 | ignore (from f25: Attack, look-back 4) | - |
-| 3 | ignore (from f25: Attack, look-back 4) | - |
-| 4 | ignore (from f25: Attack, look-back 4) | - |
-| 1+2 | ignore (from f25: Attack, look-back 4) | - |
-| 3+4 | ignore (from f25: Attack, look-back 4) | - |
+| 1 | ignore (from f17: Attack, look-back 4) | - |
+| 2 | ignore (from f17: Attack, look-back 4) | - |
+| 3 | ignore (from f17: Attack, look-back 4) | - |
+| 4 | ignore (from f17: Attack, look-back 4) | - |
+| 1+2 | ignore (from f17: Attack, look-back 4) | - |
+| 3+4 | ignore (from f17: Attack, look-back 4) | - |
 | d+1 | held-only Crouch (L24) | - |
 | f+3+4 | held-only Walk_F (L24) | - |
 

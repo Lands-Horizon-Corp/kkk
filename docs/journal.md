@@ -1,5 +1,14 @@
 # Journal (newest first)
 
+## 2026-12-23 (Phase 0 + 1 integration with movement; ADR 0022)
+
+- `tools/transitions` now audits attacks (attack-in per state x 12 classes, attack-out per row / phase, stun exits, string links): flags LOST PRESS / PHANTOM / BLOCKS ATTACK added; output split into `docs/systems/transitions-attacks.md`.
+- Fixed: Run and Guard now start attacks on the press step, stance keys of an attack command are not eaten by guard / crouch cancels, Sidewalk attacks first, `enter_guard` for same-step punish out of a block. `GOLDEN_HASH_900` -> 0x1ca0f1345e2e5078 and `GOLDEN_COMBAT_HASH` -> 0xe9706f5d4a65bb71 with per-frame proof (first diff 207 / 560, ablation identical); KBD golden unchanged.
+- Tests: category `trans2` (15, includes combination fuzz: 1024 ordered pairs x 3 gaps x P1/P2, 3000 random triples / quads, 495 attacker x defender sequences, chaos pads), `tests/combo`, anim `combo_test` (2). 601 tests total. Three old tests edited (Guard / Run / Sidewalk no longer attack lockouts).
+- Render: Sidewalk reversal ease, rise / foot-gap driven ease length, crouch-dash knee pole (`Spec.leg_fix`). Worst per-tick: joint 0.255 m, pelvis 0.132 m, planted slide 0.0196 m.
+- 16 `seq_*` presets, `make sequences` -> `build/shots/` + `SEQUENCES.txt`. NOT seen by a person yet: judge the sheets.
+- Next: Phase 2 (kicks). Phase 6: movement tap buffering across attack / stun recovery, early attack cancels from Sidestep / Dash.
+
 ## 2026-12-23 (headless screenshots; ADR 0021)
 
 - New `src/shots` (software rasterizer, PNG writer, camera, scene, capture, presets), CLI `tools/shots`, `make shots ARGS=...`, 10 tests in `tests/shots` (in `make check` / `make test`). Script (.kkkrec, inline `--p1` / `--p2`, or one of 22 presets) in, contact sheet PNG + text sidecar out, so the rig can be reviewed without a window. Nothing in sim / anim / render / replay was touched.

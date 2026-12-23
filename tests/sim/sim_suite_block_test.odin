@@ -9,7 +9,7 @@ package sim_tests
 import "core:fmt"
 import "core:testing"
 
-GOLDEN_COMBAT_HASH: u64 : 0x9ae02a599996d9b2 // ADR 0019 (Phase 1 hand moves): per-frame dumps (every Fighter field of both fighters, 900 frames, old tree = HEAD vs new) are IDENTICAL until frame index 314 (sim frame 315): the first B1 press edge (index 34, P2 f+1) lands in a Jump and starts nothing, and the next one at index 314 is P2 d/f+1 from Neutral, which now selects row 9 (d/f+1, atk 9) instead of row 1; 586 of 900 frames differ afterwards. With the hand moves ablated (rows 1 and 2 back to the old data, direction selection off, string links off) the new tree is IDENTICAL to the old one for all 900 frames. Old 0x170b284d4673cebe. Before that: ADR 0018 (opposite cardinals = neutral at the input boundary): per-frame dumps (every Fighter field, both fighters, 900 frames) old vs new first differ at step 124 (P2 holds U+D: prev_input 3 -> 0 as the canonical pad is neutral) and 776 of 900 frames differ after it; with L+R / U+D stripped from the script input the old and new trees are IDENTICAL for all 900 frames; the script has 47 opposite-cardinal ticks. Old 0xa35a5d944d497e4f. ADR 0015 (smooth transitions): per-frame dumps are IDENTICAL to the pre-ADR-0015 tree for every frame with the four SMOOTH_* switches off; Run pass / one-helper recovery never trigger here; buffered recovery rows alone first diverge at frame 25, held-Up Landing cancel alone at frame 399. Old 0xad52c211375a9899. ADR 0014 (back-turned, landing, rise window, wall slide, sidewalk ease, crouch-dash chain): per-frame dumps (all Fighter fields, hold_age zeroed in crouch posture / Sidewalk states) are IDENTICAL to the pre-ADR-0014 tree for every frame with all six features ablated; each feature switched on alone: back-turned / wall slide / chain never trigger in this script, landing first diverges at frame 42, rise window at frame 31, sidewalk ease at frame 494. Old 0xf4c310e980b95c36. ADR 0012: crouch walk (d/f is instant now) moved the old script (seed 424242, 0xfb19d89ac78af639, identical to the pre-ADR-0012 tree until the first d/f at frame 0 and with the new rules off) out of combat, so the script seed is 424245. Earlier: ADR 0011 facing change (was 0xa05c0f29626e73ec). atk_golden_run(): two fuzzed fighters with attacks, 900 frames. Layout change only (Fighter 156 -> 164 B, kd_orient + kd_stay); this script never lands an Absolute so no knockdown occurs. Old 0xd4fcf391b2e8b9cc
+GOLDEN_COMBAT_HASH: u64 : 0xe9706f5d4a65bb71 // ADR 0022 (attack / movement integration): per-frame dumps (every field, 900 frames, old tree = HEAD b4ba26e vs new) are IDENTICAL until frame index 559 and differ first at index 560: P2 is in Sidestep (frame 17) with a B3 press and a back press inside the buffer; old tree: the Sidestep > Guard cancel (b press) fires and swallows the 3, new tree: the cancel is skipped while an attack press is buffered (roadmap input priority 5 over 7), so P2 starts the 3 on the step the Sidestep ends (index 561); 340 of 900 frames differ afterwards. Ablation: with the stance-key gating AND the Guard attack rule off the new tree is IDENTICAL to the old one for all 900 frames; with only the Guard rule off the first divergence is still index 560 (the gating); the Run / Sidewalk attack rules never trigger here. Old 0x9ae02a599996d9b2. Before that: ADR 0019 (Phase 1 hand moves): per-frame dumps (every Fighter field of both fighters, 900 frames, old tree = HEAD vs new) are IDENTICAL until frame index 314 (sim frame 315): the first B1 press edge (index 34, P2 f+1) lands in a Jump and starts nothing, and the next one at index 314 is P2 d/f+1 from Neutral, which now selects row 9 (d/f+1, atk 9) instead of row 1; 586 of 900 frames differ afterwards. With the hand moves ablated (rows 1 and 2 back to the old data, direction selection off, string links off) the new tree is IDENTICAL to the old one for all 900 frames. Old 0x170b284d4673cebe. Before that: ADR 0018 (opposite cardinals = neutral at the input boundary): per-frame dumps (every Fighter field, both fighters, 900 frames) old vs new first differ at step 124 (P2 holds U+D: prev_input 3 -> 0 as the canonical pad is neutral) and 776 of 900 frames differ after it; with L+R / U+D stripped from the script input the old and new trees are IDENTICAL for all 900 frames; the script has 47 opposite-cardinal ticks. Old 0xa35a5d944d497e4f. ADR 0015 (smooth transitions): per-frame dumps are IDENTICAL to the pre-ADR-0015 tree for every frame with the four SMOOTH_* switches off; Run pass / one-helper recovery never trigger here; buffered recovery rows alone first diverge at frame 25, held-Up Landing cancel alone at frame 399. Old 0xad52c211375a9899. ADR 0014 (back-turned, landing, rise window, wall slide, sidewalk ease, crouch-dash chain): per-frame dumps (all Fighter fields, hold_age zeroed in crouch posture / Sidewalk states) are IDENTICAL to the pre-ADR-0014 tree for every frame with all six features ablated; each feature switched on alone: back-turned / wall slide / chain never trigger in this script, landing first diverges at frame 42, rise window at frame 31, sidewalk ease at frame 494. Old 0xf4c310e980b95c36. ADR 0012: crouch walk (d/f is instant now) moved the old script (seed 424242, 0xfb19d89ac78af639, identical to the pre-ADR-0012 tree until the first d/f at frame 0 and with the new rules off) out of combat, so the script seed is 424245. Earlier: ADR 0011 facing change (was 0xa05c0f29626e73ec). atk_golden_run(): two fuzzed fighters with attacks, 900 frames. Layout change only (Fighter 156 -> 164 B, kd_orient + kd_stay); this script never lands an Absolute so no knockdown occurs. Old 0xd4fcf391b2e8b9cc
 
 duel_init :: proc(s: ^Game_State) {
 	init(s)
@@ -653,16 +653,16 @@ test_happy_atk_buffered_through_lockout :: proc(t: ^testing.T) {
 		init(&s)
 		s.fighters[0].pos = {fixed_neg(FIXED_ONE * 5), 0}
 		update_facing(&s)
-		s.fighters[0].state = .Guard // free again on the step where state_frame reaches GUARD_FRAMES
+		s.fighters[0].state = .Rising // a lockout with no attack rule (Guard attacks since ADR 0022): free again at state_frame RISING_FRAMES
 		started := -1
-		for i in 0 ..< GUARD_FRAMES + 2 {
+		for i in 0 ..< RISING_FRAMES + 2 {
 			p: Input
-			if i == GUARD_FRAMES - 1 - early {p = {.B1}}
+			if i == RISING_FRAMES - 1 - early {p = {.B1}}
 			step(&s, {p, {}})
 			if started < 0 && s.fighters[0].state == .Attack {started = i}
 		}
 		if early <= ATTACK_BUFFER_FRAMES {
-			testing.expectf(t, started == GUARD_FRAMES - 1, "early=%d started at %d", early, started)
+			testing.expectf(t, started == RISING_FRAMES - 1, "early=%d started at %d", early, started)
 		} else {
 			testing.expectf(t, started < 0, "early=%d should be lost (started %d)", early, started)
 		}
@@ -672,7 +672,7 @@ test_happy_atk_buffered_through_lockout :: proc(t: ^testing.T) {
 // ---- SAD: attacks that must not start ----
 @(test)
 test_sad_atk_ignored_in_committed_states :: proc(t: ^testing.T) {
-	for st in ([?]Fighter_State{.Sidestep, .Sidewalk, .Dash_F, .Run, .Backdash, .Pre_Jump, .Jump, .Rising, .Hit_Stun, .Block_Stun, .Guard}) {
+	for st in ([?]Fighter_State{.Sidestep, .Dash_F, .Backdash, .Pre_Jump, .Jump, .Rising, .Hit_Stun, .Block_Stun}) { // Sidewalk, Run and Guard start attacks since ADR 0022 (trans2 tests)
 		s: Game_State
 		init(&s)
 		s.fighters[0].pos = {fixed_neg(FIXED_ONE * 5), 0}
@@ -683,7 +683,7 @@ test_sad_atk_ignored_in_committed_states :: proc(t: ^testing.T) {
 		f.stun_len = 60
 		if st == .Jump {f.y = FIXED_ONE / 4; f.vy = JUMP_VY / 2}
 		if st == .Pre_Jump {f.prejump_len = PREJUMP_FRAMES}
-		step(&s, {{.B1, .Up}, {}}) // Up keeps a Sidewalk going (releasing it would free the fighter)
+		step(&s, {{.B1, .Up}, {}})
 		testing.expectf(t, f.state != .Attack, "%v started an attack", st)
 	}
 }

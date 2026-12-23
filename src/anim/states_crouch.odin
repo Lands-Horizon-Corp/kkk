@@ -33,6 +33,7 @@ crouch_dash_spec :: proc "contextless" (sf: i32) -> Spec {
 	s.lean_f = base.lean_f + 0.20 * k
 	s.foot[.L] = base.foot[.L] + V3{0.38 * k, 0, 0}
 	s.foot[.R] = base.foot[.R] + V3{-0.30 * k, 0, 0.03 * k}
+	s.leg_fix = 1 // the trailing foot is behind the hip: keep its knee bending forward (ik2, ADR 0022)
 	for side in Side {
 		s.planted[side] = k < 0.05
 	}
