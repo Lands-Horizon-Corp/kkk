@@ -16,6 +16,11 @@ import sys
 
 from common import *  # noqa
 
+
+def _tidy(text):
+    """Collapse runs of blank lines and end with one newline, so generated pages pass markdownlint (MD012) as written."""
+    return re.sub(r"\n{3,}", "\n\n", text).rstrip("\n") + "\n"
+
 REF = ROOT / "assets" / "moves" / "reference" / "jin_tk8.json"
 ALLOW = ROOT / "assets" / "moves" / "reference" / "deviations.json"
 DOC = ROOT / "docs" / "systems" / "framedata.md"
@@ -237,7 +242,7 @@ def main():
         if cur != text:
             problems.append(f"{DOC.relative_to(ROOT)} is stale: run `make framedata`")
     else:
-        DOC.write_text(text)
+        DOC.write_text(_tidy(text))
         print(f"updated {DOC.relative_to(ROOT)}")
     print(f"framedata attacks: {len(rows)} rows, {len(devs)} deviations ({len(explained)} explained, {len(unexplained)} unexplained, {len(stale)} stale entries), {len(problems)} allow-list problems")
     for d in unexplained:

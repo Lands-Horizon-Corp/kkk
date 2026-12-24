@@ -8,9 +8,15 @@ Every Fighter_State x every input class -> target state, kind (cancel / buffer /
 per-state duration and lockout, and the flags DEAD FRAME / FLICKER / STUCK / ASYMMETRY. Needs only src/sim (no sokol).
 """
 import subprocess
+import re
 import sys
 
 from common import *  # noqa
+
+
+def _tidy(text):
+    """Collapse runs of blank lines and end with one newline, so generated pages pass markdownlint (MD012) as written."""
+    return re.sub(r"\n{3,}", "\n\n", text).rstrip("\n") + "\n"
 
 MATRIX = ROOT / "docs" / "systems" / "transitions.md"
 ATTACKS = ROOT / "docs" / "systems" / "transitions-attacks.md"
@@ -61,14 +67,14 @@ def main():
     if "--stdout" in sys.argv:
         print(full)
         return
-    MATRIX.write_text(HEAD + full)
-    ATTACKS.write_text(ATTACK_HEAD + att)
+    MATRIX.write_text(_tidy(HEAD + full))
+    ATTACKS.write_text(_tidy(ATTACK_HEAD + att))
     summary = tool(exe, "summary") + "\n\n" + tool(exe, "attacks-summary")
     text = DOC.read_text()
     a, b = text.find(START), text.find(END)
     if a < 0 or b < a:
         sys.exit(f"{DOC} is missing the {START} / {END} markers")
-    DOC.write_text(text[: a + len(START)] + "\n" + NOTE + summary + text[b:])
+    DOC.write_text(_tidy(text[: a + len(START)] + "\n" + NOTE + summary + text[b:]))
     flagged = "No DEAD FRAME" not in full or "No LOST PRESS" not in att
     print(f"updated {MATRIX.relative_to(ROOT)} and the summary in {DOC.relative_to(ROOT)}" + ("  (FLAGS OPEN, see Findings)" if flagged else ""))
 

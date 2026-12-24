@@ -9,9 +9,15 @@ re-derives every cell independently and pins the page, one row per value of Figh
 the page is regenerated). The prose below is the rule set the numbers are checked against.
 """
 import subprocess
+import re
 import sys
 
 from common import *  # noqa
+
+
+def _tidy(text):
+    """Collapse runs of blank lines and end with one newline, so generated pages pass markdownlint (MD012) as written."""
+    return re.sub(r"\n{3,}", "\n\n", text).rstrip("\n") + "\n"
 
 DOC = ROOT / "docs" / "systems" / "input-latency.md"
 
@@ -118,7 +124,7 @@ def main():
             sys.exit(f"{DOC.relative_to(ROOT)} is stale: run `make latency`")
         print("input-latency.md is current")
         return
-    DOC.write_text(text)
+    DOC.write_text(_tidy(text))
     print(f"updated {DOC.relative_to(ROOT)}")
 
 
