@@ -1,5 +1,11 @@
 # Journal (newest first)
 
+## 2026-12-24 (Phase 5 attack verification gate; ADR 0033)
+
+- `make gate` (check, test, framedata, transitions, latency, smooth, realloop, lint, smoke; `FUZZ=1` adds fuzz): one PASS / FAIL table. Generated `framedata.md` (all 53 rows, Jin comparison, punish floor) and `input-latency.md` (per state, pinned to the whole `Fighter_State` enum). New category `p5` (18 tests). No sim change, goldens unchanged.
+- Found: the high-crush windows of `d+3` / `d+4` / `d/b+4` / `d+3+4` cover their whole recovery so the i10 jab does not punish them; worse than -14 on block: `f+3` (-16), `d+3+4` (-19). Both listed for Phase 6 tuning. No sim bug found by the trade, dedup, mirror, CH or rollback tests.
+- Hitstop stays unbuilt; recommendation: own pass before Phase 8 (ADR 0033). Next: Phase 6 (movement-to-attack hybrids), the 48-tick ring, and a play-test of the 4 / 8 f buffers.
+
 ## 2026-12-23 (render polish, ADR 0032)
 
 - Rolls rebuilt as continuous log roll / tumble with per-class limits; shuffle step for shoved stances (skid 0.054 to 0.012); Wake_Stand slide fixed; Hit_Stun 2-tick ease; reserved-chord flash hidden by a 3-tick provisional hold. `make smooth`: 0 hard exceedances.

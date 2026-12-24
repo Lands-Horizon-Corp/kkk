@@ -6,7 +6,7 @@ ARGS ?=
 .DEFAULT_GOAL := help
 FUZZ_ITERS ?= 2000000
 CAT ?= happy
-.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata transitions shots realloop smooth lint lint-fix
+.PHONY: help setup version check test fuzz test-cat build run smoke shaders framedata latency gate transitions shots realloop smooth lint lint-fix
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-9s %s\n", $$1, $$2}'
@@ -47,7 +47,7 @@ test: ## run the tests in tests/{sim,pace,anim,replay,shots}
 fuzz: ## heavy sim fuzz (FUZZ_ITERS=2000000; categories chaos/poison/sync/integ scale with it)
 	$(PY) scripts/build.py test tests/sim -define:FUZZ_ITERS=$(FUZZ_ITERS)
 
-test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch|bt|land|rise|wall|cdchain|ease|trans|p0|socd|p1|trans2|p2|p3|p4|xphase|ctrl
+test-cat: ## one sim test category: CAT=happy|sad|poison|chaos|integ|smoke|sync|zero|ladder|upwin|block|atk|state|kd|wake|face|roll|crouch|bt|land|rise|wall|cdchain|ease|trans|p0|socd|p1|trans2|p2|p3|p4|p5|xphase|ctrl
 	$(PY) scripts/test_cat.py $(CAT)
 
 build: ## build the game into bin/
@@ -69,8 +69,15 @@ smoke: ## verify the whole third-party stack links and runs
 shaders: ## compile assets/shaders/*.glsl
 	$(PY) scripts/shaders.py
 
-framedata: ## regenerate the frame-data section of docs/systems/movement.md from the real sim
+framedata: ## regenerate movement.md section 10 and docs/systems/framedata.md (every attack row, Jin deviations vs assets/moves/reference/deviations.json, punish floor); exit 1 on an unexplained deviation
 	$(PY) scripts/framedata.py
+	$(PY) scripts/framedata_attacks.py
+
+latency: ## regenerate docs/systems/input-latency.md (per state: attack / jump / dash E, buffer, lost press steps) from the real sim
+	$(PY) scripts/input_latency.py
+
+gate: ## ONE command: check, test, framedata, transitions, latency, smooth, realloop, lint, smoke -> one PASS / FAIL table, non-zero exit on any failure (FUZZ=1 adds make fuzz, 6+ min; needs a visible window for realloop)
+	$(PY) scripts/gate.py $(if $(FUZZ),--fuzz,) $(ARGS)
 
 shots: ## headless screenshots of the rig to build/shots/*.png (ARGS="--preset walk_f --every 4 --count 12 --view side"; shots --list)
 	$(PY) scripts/build.py run tools/shots -- $(ARGS)

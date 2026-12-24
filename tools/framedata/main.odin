@@ -5,6 +5,7 @@ package framedata
 
 import "core:fmt"
 import "core:math"
+import "core:os"
 import sim "../../src/sim"
 
 Fixed :: sim.Fixed
@@ -244,6 +245,10 @@ min_from :: proc(st: State) -> i32 {
 }
 
 main :: proc() {
+	if len(os.args) > 1 && os.args[1] == "rows" {
+		rows_main()
+		return
+	}
 	tr: Trace
 	sc: Script
 

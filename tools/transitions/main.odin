@@ -559,6 +559,10 @@ tap_text :: proc(c: Cell) -> string {
 
 main :: proc() {
 	mode := len(os.args) > 1 ? os.args[1] : "full"
+	if mode == "latency" {
+		latency_main()
+		return
+	}
 	if mode == "attacks" || mode == "attacks-summary" {
 		attack_main(mode == "attacks-summary")
 		return

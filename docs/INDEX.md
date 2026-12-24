@@ -17,11 +17,13 @@ Keep this current. One line per doc. Agents read this first.
 - [movement](systems/movement.md) — THE single source of truth for all non-attack movement and the ground game (47 states; section 21 smooth transitions + the 47-state compatibility checklist, section 19 crouch movement, 20 getting up / rolls / tech rolls with the full input table, 22 back-turned / landing / full crouch + rise window / wall slide / sidewalk ease-out / crouch-dash chain): rules, generated frame data (`make framedata`), test catalogue, play-test checklist, tunable constants (value + file:line), decision log, history; section 21 points to the last queued item (smooth, fast, compatible transitions)
 - [transitions](systems/transitions.md) — GENERATED matrix of every state x every input class (P1 / P2): target, kind (cancel / buffer / ignore), latency, flags (`make transitions`; the rules and the checklist are movement.md section 21)
 - [phase-workflow](phase-workflow.md) — the loop every phase follows: plan, reuse audit, code, tests, simulate, feel check (iterate until smooth), close
+- [framedata](systems/framedata.md) — GENERATED attack frame data of every row 1..53 (startup, active, recovery, block / hit / CH, levels, crush, homing, links, source), the Jin deviation table and the punish-floor audit (`make framedata`, ADR 0033)
+- [input-latency](systems/input-latency.md) — GENERATED per state: attack / jump / dash first accepting step, buffer and lost press steps, the 7 lost-press cases, the input-spacing rule; pinned to the sim by the `p5` tests (`make latency`, ADR 0033)
 - [roadmap](roadmap.md) — Phases 0-13 master checklist for attacks, defence, throws, juggles, walls, match loop and comeback systems, with what is built and the decisions needed first
 - [transitions-attacks](systems/transitions-attacks.md) — GENERATED attack <-> movement audit (attack-in per state, attack-out per row and phase, stun exits, string link windows; `make transitions`, ADR 0022)
 - [shots](systems/shots.md) — headless screenshots: `make shots` runs the real sim from a script or preset and writes a contact sheet PNG of the rig poses with a software rasterizer (no window / GPU), plus a text sidecar; not the sokol look (ADR 0021)
 - [replay](systems/replay.md) — command pattern for input: recorder, replay, `.kkkrec` text file in Tekken notation, F6 record / F7 replay (ADR 0016), `-play=` real-loop check (ADR 0029)
-- [tests](systems/tests.md) — test layout (678 tests): ALL tests live in `/tests` (never in `src`), helpers, `testing.odin` support files, how to run categories
+- [tests](systems/tests.md) — test layout (795 tests): ALL tests live in `/tests` (never in `src`), helpers, `testing.odin` support files, how to run categories
 - [combat](systems/combat.md) — hit levels (High/Mid/Low/Absolute), blocking matrix, `Move_Def` attack table = command table (button + direction, Phase 1 hand moves and string links), frame advantage, counter-hit, hit/hurt volumes, stun, pushback, tests, blocking and hand-move play-test checklists (no health/damage/KO)
 - [moveset](systems/moveset.md) — universal moves, combat rules, wake-up, archetype tuning (design spec; Phase 1 hands built, see combat.md)
 - [sim](systems/sim.md) — deterministic fixed-point 3D movement sim (walk, sidestep, dash, pushbox, arena); state pattern, step order, rule priority tables, file map, how to add a state / attack; camera/input convention
@@ -31,6 +33,7 @@ Keep this current. One line per doc. Agents read this first.
 
 ## Decisions
 
+- [0033 Attack verification gate](decisions/0033-attack-verification-gate.md) — accepted (Phase 5: `make gate`, framedata page + Jin deviation allow-list, punish-floor audit, input-latency page pinned to the State enum, category p5, hitstop options left to the user; no sim change, goldens unchanged)
 - [0001 Rendering: raylib](decisions/0001-rendering-raylib.md) — superseded by 0004
 - [0004 Rendering: sokol 3D](decisions/0004-rendering-sokol-3d.md) — accepted
 - [0005 Sim math: fixed-point](decisions/0005-sim-math-float-vs-fixed.md) — accepted
