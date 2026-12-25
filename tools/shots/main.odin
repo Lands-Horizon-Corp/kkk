@@ -15,12 +15,13 @@ USAGE :: `shots - headless screenshots of the rig (software rasterizer, no windo
   shots [script.kkkrec] [--preset NAME] [--p1 "SCRIPT"] [--p2 "SCRIPT"]
         [--frames 0,5,10 | --every N --count M [--start S]]
         [--view side|top|front|three] [--cam mid|follow|fixed] [--scale N] [--cols N]
-        [--volumes] [--raw] [--dist METRES] [--out build/shots/name.png]
+        [--volumes] [--raw] [--corner] [--dist METRES] [--out build/shots/name.png]
         [--from-recording FILE.kkkrec] [--name NAME]   (same as the positional file; --start F --every 1 --count N = a window of a recording, ADR 0030)
   shots --list
 
   SCRIPT lines are separated by ';': "<frame> [P1|P2] <notation>", e.g. --p1 "0 f;2 n;4 f;7 n". A .kkkrec file drives both pads.
   --raw      draw anim.pose_for (the pure pose) instead of anim.blend_pose (what the game draws)
+  --corner   P2 stands against the +x arena wall (needs --dist)
   --volumes  outline hurt (green) and live hit (red) volumes
   --dist     start spacing in metres (default: the game's 4 m)
   --cam      mid = fixed axes, centre follows the fighters (default); follow = axes follow their line; fixed = one centre
@@ -48,6 +49,7 @@ main :: proc() {
 	every, count, start, scale, cols := 0, 0, 0, 1, 0
 	dist: f32 = -1
 	volumes, raw, have_volumes := false, false, false
+	corner, have_corner := false, false
 	i := 0
 	next :: proc(args: []string, i: ^int, flag: string) -> string {
 		i^ += 1
@@ -106,6 +108,8 @@ main :: proc() {
 			volumes, have_volumes = true, true
 		case "--raw":
 			raw = true
+		case "--corner":
+			corner, have_corner = true, true
 		case:
 			if strings.has_prefix(a, "--") {fail(fmt.tprintf("unknown option %s (see --help)", a))}
 			file = a
@@ -123,6 +127,7 @@ main :: proc() {
 		if count == 0 {count = p.count}
 		if dist < 0 {dist = p.dist}
 		if !have_volumes {volumes = p.volumes}
+		if !have_corner {corner = p.corner}
 	}
 	if file == "" && preset_name == "" && p1_s == "" && p2_s == "" {fail("give a .kkkrec file, --preset or --p1/--p2 (see --help)")}
 	if dist < 0 {dist = 0}
@@ -190,7 +195,7 @@ main :: proc() {
 		fail(fmt.tprintf("unknown cam '%s' (mid|follow|fixed)", cam_s))
 	}
 
-	all := shots.capture(rec1, rec2, last, dist, raw)
+	all := shots.capture(rec1, rec2, last, dist, raw, corner)
 	panels := make([dynamic]shots.Snapshot, 0, len(frames))
 	for f in frames {append(&panels, all[f])}
 	canvas, lay := shots.render_sheet(cfg, panels[:])

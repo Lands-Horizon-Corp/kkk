@@ -5,7 +5,17 @@ package sim
 
 // ---- Combat_Tuning: placeholder numbers, all tunable. Distances in metres (16.16), times in frames. ----
 ATTACK_BUFFER_FRAMES :: 4 // an attack press up to this many frames before the fighter is free still starts the move
-PUSH_SPEED :: FIXED_ONE * 5 / 100 // pushback applied per frame (0.05 m) until `push_left` is used up
+PUSH_SPEED :: FIXED_ONE * 5 / 100 // pushback applied per frame (0.05 m) until `push_left` is used up (the old, PUSHBACK_FEEL = false, profile)
+// ADR 0035: pushback feel. Ablation switch (differential proof): `-define:PUSHBACK_FEEL=false` restores the old constant 0.05 m / frame slide of the
+// defender only (the attacker is never pushed, `push_pct` / `block_split` are ignored).
+PUSHBACK_FEEL :: #config(PUSHBACK_FEEL, true)
+PUSH_PCT_DEFAULT :: 150 // a row with `push_pct` 0 slides PUSH_PCT_DEFAULT % of its `pushback` in total ...
+PUSH_PCT_STRING :: 100 // ... a row that is part of a string (a String_Link row, or a starter that links on) keeps its old distance, so a string still connects hit after hit
+BLOCK_SPLIT_DEFAULT :: 60 // a row with `block_split` 0: on block the defender gets 60 %, the attacker the other 40 %
+WALL_SHARE_PCT :: 50 // a defender the wall stops hands this share of what it could not slide to the attacker
+PUSH_DIV :: 3 // ease-out: each frame moves 1 / PUSH_DIV of what is left ...
+PUSH_MAX :: FIXED_ONE * 8 / 100 // ... but at most 0.08 m (4.8 m/s) ...
+PUSH_MIN :: FIXED_ONE * 8 / 1000 // ... and at least 0.008 m (the tail never crawls; the slide always ends)
 STUN_CAP :: 120 // sanitize bound for stun_len
 HURT_STAND_H :: FIXED_ONE * 180 / 100 // hurt cylinder height, standing / airborne (measured from y)
 HURT_CROUCH_H :: FIXED_ONE // hurt cylinder height, Crouch / Crouch_Block / crouch Block_Stun
@@ -150,6 +160,9 @@ Move_Def :: struct {
 	chord:             Chord,
 	// ---- Phase 6a (ADR 0034): stance rows ----
 	stance:            Move_Stance, // the stance the press needs (`Any` for every row before 54); a stance row beats the `Any` row of the same (button, dir)
+	// ---- Pushback feel (ADR 0035): 0 = the class default ----
+	push_pct:          u16, // total slide in percent of `pushback` (0 = PUSH_PCT_DEFAULT 150, PUSH_PCT_STRING 100 for a String_Link row)
+	block_split:       u8, // on block: percent of the total the DEFENDER slides (0 = BLOCK_SPLIT_DEFAULT 60); the attacker slides the rest. On hit the defender takes all
 }
 
 // Old name, kept so existing code and tests read unchanged.
@@ -671,7 +684,7 @@ resolve_combat :: proc "contextless" (s: ^Game_State) {
 		if p.kind == .None {continue}
 		d := &s.fighters[1 - i]
 		if p.kind == .Blocked {
-			enter_stun(d, .Block_Stun, p.row.blockstun, p.guard == .Crouch ? 1 : 0, p.row.pushback)
+			enter_stun(d, .Block_Stun, p.row.blockstun, p.guard == .Crouch ? 1 : 0, push_defender(p.row, .Blocked))
 		} else if is_lockout_state(d.state) {
 			// lockout: Air_Hit / Kd_Bounce / grounded / Wake_Stand / Wake_Crouch take the hit as recorded only (no juggle, no re-knockdown);
 			// rolls, Wake_Backdash and the wake attacks are NOT lockouts: a hit that reaches them interrupts like any state
@@ -680,22 +693,73 @@ resolve_combat :: proc "contextless" (s: ^Game_State) {
 		} else if d.state != .Jump { // an air hit has no reaction: the jump arc continues (juggle is backlog)
 			stance: i32 = p.ch ? STANCE_COUNTER_HIT : 0
 				if .Forced_Crouch in p.row.flags {stance |= STANCE_FORCED_CROUCH}
-				enter_stun(d, .Hit_Stun, hit_stun_length(p.row, p.ch), stance, p.row.pushback)
+				enter_stun(d, .Hit_Stun, hit_stun_length(p.row, p.ch), stance, push_defender(p.row, .Hit))
+		}
+	}
+	// pass C (ADR 0035): on a block the attacker slides back too. After pass B so an attacker that was hit in the same step (a trade) keeps the
+	// stun slide of its own defender role.
+	for i in 0 ..< 2 {
+		p := pend[i]
+		a := &s.fighters[i]
+		if p.kind == .Blocked && PUSHBACK_FEEL && slides_as_attacker(a) {
+			a.push_left = min(a.push_left + push_attacker(p.row), FIXED_ONE)
 		}
 	}
 }
 
-// Pushback this step for fighter i (radial, away from the opponent). `dir` = unit P1 -> P2.
+// Total slide of a move in metres: `pushback` x push_pct.
 @(private)
-pushback_step :: proc "contextless" (f: ^Fighter, i: int, dir: Vec2) -> Vec2 {
-	if f.state != .Hit_Stun && f.state != .Block_Stun {
+push_total :: proc "contextless" (row: Move_Def) -> Fixed {
+	if !PUSHBACK_FEEL {return row.pushback}
+	pct := Fixed(row.push_pct)
+	if pct == 0 {pct = in_string(row) ? PUSH_PCT_STRING : PUSH_PCT_DEFAULT}
+	return min(row.pushback * pct / 100, FIXED_ONE)
+}
+
+@(private)
+in_string :: proc "contextless" (row: Move_Def) -> bool {
+	return .String_Link in row.flags || row.link_to != 0 || row.extra[0].to != 0 || row.extra[1].to != 0
+}
+
+// The part of the slide the defender takes (all of it on a hit, `block_split` % on a block).
+@(private)
+push_defender :: proc "contextless" (row: Move_Def, kind: Hit_Kind) -> Fixed {
+	t := push_total(row)
+	if !PUSHBACK_FEEL || kind != .Blocked {return t}
+	split := row.block_split == 0 ? Fixed(BLOCK_SPLIT_DEFAULT) : Fixed(min(row.block_split, 100))
+	return t * split / 100
+}
+
+// The rest of a blocked slide: the attacker's share.
+@(private)
+push_attacker :: proc "contextless" (row: Move_Def) -> Fixed {
+	return push_total(row) - push_defender(row, .Blocked)
+}
+
+// The attacker keeps sliding while it is in its move (a string link stays in `.Attack`, a wake attack is its own state).
+@(private)
+slides_as_attacker :: proc "contextless" (f: ^Fighter) -> bool {
+	return f.state == .Attack || wake_attack_id(f.state) != 0
+}
+
+// Pushback this step for fighter i (radial, away from the opponent), and how far it was asked to move. `dir` = unit P1 -> P2.
+// ADR 0035: an ease-out (1 / PUSH_DIV of what is left, clamped to PUSH_MIN .. PUSH_MAX) for a stunned defender and for an attacker inside its
+// move; any other state drops the slide.
+@(private)
+pushback_step :: proc "contextless" (f: ^Fighter, i: int, dir: Vec2) -> (Vec2, Fixed) {
+	stunned := f.state == .Hit_Stun || f.state == .Block_Stun
+	if !stunned && !(PUSHBACK_FEEL && slides_as_attacker(f)) {
 		f.push_left = 0
-		return {}
+		return {}, 0
 	}
-	if f.push_left <= 0 {return {}}
-	amt := min(f.push_left, Fixed(PUSH_SPEED))
+	if f.push_left <= 0 {return {}, 0}
+	amt := Fixed(PUSH_SPEED)
+	if PUSHBACK_FEEL {
+		amt = clamp((f.push_left + PUSH_DIV - 1) / PUSH_DIV, Fixed(PUSH_MIN), Fixed(PUSH_MAX))
+	}
+	amt = min(f.push_left, amt)
 	f.push_left -= amt
-	return vec2_scale(i == 0 ? vec2_neg(dir) : dir, amt)
+	return vec2_scale(i == 0 ? vec2_neg(dir) : dir, amt), amt
 }
 
 // Hostile state clamp for the combat fields (called from sanitize; no-op for sim-produced state).

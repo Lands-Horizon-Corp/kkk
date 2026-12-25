@@ -26,7 +26,7 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 | Goal | Command |
 | --- | --- |
 | everything | `make test` (= `scripts/build.py test tests/sim`, `tests/pace`, `tests/anim`) |
-| one category | `make test-cat CAT=<happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans trans2 p0 p1 p2 p3 p4 p5 p6a xphase socd ctrl>`; `scripts/test_cat.py` scans `tests/sim/sim_suite_*_test.odin` for the `test_<cat>_` name prefix and passes `-define:ODIN_TEST_NAMES=sim_tests.<name>,...` |
+| one category | `make test-cat CAT=<happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans trans2 p0 p1 p2 p3 p4 p5 p6a pb xphase socd ctrl>`; `scripts/test_cat.py` scans `tests/sim/sim_suite_*_test.odin` for the `test_<cat>_` name prefix and passes `-define:ODIN_TEST_NAMES=sim_tests.<name>,...` |
 | one test | `python3 scripts/build.py test tests/sim -define:ODIN_TEST_NAMES=sim_tests.test_happy_kbd_loop_4_cycles` (`anim_tests.`, `pace_tests.` for the others) |
 | heavy fuzz | `make fuzz` (`-define:FUZZ_ITERS=2000000`, about 3.5 minutes) |
 | type-check and vet | `make check` (includes `tests/*` with `-vet -strict-style`) |
@@ -55,6 +55,10 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 ## Cross-phase category `xphase` (ADR 0026)
 
 `tests/sim/sim_suite_xphase_test.odin`, 11 tests, `make test-cat CAT=xphase` (about 17 s). Coverage numbers printed by the run: 60 families (43 attack families) reach 43 of 43 move rows; (a) 26 620 presses from the movement states start the right row and 4 840 are buffer-lost lockout presses, each followed by a later accepted press; 1 804 placed state x command cells (wake-up, rolls, stuns, back-turned, landing) plus 220 never-attack cells; (b) 60 seeds x 600 frames x 2 players (2 332 moves, 925 string links, 504 hits); (c) determinism, mirror and rollback on the same 60 streams; (d) 215 row x pose cells; (e) 43 move rows of the movement.md table, 79 advantage cells re-measured in the real sim; (f) 8 crossing chains x 2 defenders and 6 mixup sequences x 2 guards.
+
+## Category `pb` (ADR 0035, pushback feel)
+
+`tests/sim/sim_suite_pb_test.odin`, 19 tests, `make test-cat CAT=pb`. Hit slide = data and the attacker stays, ease-out shape, slide ends inside the stun, block shares add up and the attacker slides back, lows on a crouch block, split as data, corner (defender in the arena, attacker takes part of the remainder, gap growth bounded, no overlap), blocked string in the corner, P1 / P2 mirror, frame advantage and stun lengths equal the data, whiff and trade, attacker slide dropped when it leaves its move, poison (hostile `push_left`), zero rows, total per row bounded, rollback mid-slide, two runs identical, chaos invariants (half the seeds start in the corner). Every test returns at once under `-define:PUSHBACK_FEEL=false`, which also restores the old goldens (`*_NOPB`, `when PUSHBACK_FEEL` pairs in `sim_test.odin`, `sim_suite_block_test.odin`, `tests/replay/realloop_test.odin`). The sim is 733 tests.
 
 ## Category `p6a` (ADR 0034, Phase 6a)
 

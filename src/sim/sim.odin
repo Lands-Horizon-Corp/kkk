@@ -144,6 +144,7 @@ step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 	}
 	tangent := vec2_perp(dir)
 	np: [2]Vec2
+	pushed: [2]Fixed // how far each fighter's pushback asked to move it this step (ADR 0035)
 
 	for i in 0 ..< 2 {
 		f := &s.fighters[i]
@@ -156,7 +157,9 @@ step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 		if owed > 0 { // a cancelled single stood still for `owed` ticks: pay the restored state's motion back (ADR 0031)
 			d = vec2_scale(d, FIXED_ONE * Fixed(1 + owed))
 		}
-		d = vec2_add(d, pushback_step(f, i, dir))
+		pb, amt := pushback_step(f, i, dir)
+		pushed[i] = amt
+		d = vec2_add(d, pb)
 		p := vec2_add(old[i], d)
 		if orbit {
 			p = orbit_project(old[i], old[1 - i], p)
@@ -168,6 +171,20 @@ step :: proc "contextless" (s: ^Game_State, raw_inputs: [2]Input) {
 	}
 
 	resolve_bodies(s, &np)
+	if PUSHBACK_FEEL { // a defender the wall stopped hands what it could not slide to the attacker (it slides back instead of the defender sticking)
+		for i in 0 ..< 2 {
+			f := &s.fighters[i]
+			if pushed[i] <= 0 || (f.state != .Hit_Stun && f.state != .Block_Stun) {continue}
+			away := i == 0 ? vec2_neg(dir) : dir
+			mv := vec2_sub(np[i], old[i])
+			moved := Fixed((i64(mv.x) * i64(away.x) + i64(mv.z) * i64(away.z)) >> FIXED_SHIFT)
+			short := (pushed[i] - clamp(moved, 0, pushed[i])) * WALL_SHARE_PCT / 100
+			o := &s.fighters[1 - i]
+			if short > 0 && slides_as_attacker(o) {
+				o.push_left = min(o.push_left + short, FIXED_ONE)
+			}
+		}
+	}
 	s.fighters[0].pos = np[0]
 	s.fighters[1].pos = np[1]
 	resolve_combat(s) // hits use the final positions of this step; simultaneous and symmetric

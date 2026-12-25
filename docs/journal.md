@@ -1,5 +1,12 @@
 # Journal (newest first)
 
+## 2026-12-25 (pushback feel; ADR 0035)
+
+- Sim: eased slide (`ceil(left/3)`, 0.008 .. 0.08 m per step), `Move_Def.push_pct` / `block_split`, attacker slides back on block (60 / 40), wall remainder (50 %) goes to the attacker, switch `PUSHBACK_FEEL`. No `Fighter` field added. String rows keep their old total (100 %), singles 150 %.
+- Proof: per-tick dumps on / off for the 900-tick, combat and six realloop scripts (first difference = first slide step or block); switch off reproduces every old golden and realloop hash. Goldens and realloop hashes regenerated.
+- Tests: category `pb` (19), exact-distance tests now compare to `push_defender`, xphase driver walks in between moves. Shots: `pb_*` presets, `--corner`.
+- Open: jab hit still only 0.15 m (strings have no forward step), wall share 50 % is a punish-floor compromise, play-test the feel.
+
 ## 2026-12-25 (Phase 6a: 48-tick ring, Unbufferable, WS / FC attacks; ADR 0034)
 
 - Sim: `input_hist48` (+ queries), `Move_Flag.Unbufferable` with `Fighter.free_mark`, `Move_Def.stance`, rows 54..57 (`WS+1`, `WS+2`, `WS+4`, `FC.d/f+4`), Rising attack (`RISING_ATTACK`). Fighter 292 bytes. Goldens: layout proved by `legacy_hash`, combat golden moves from tick 82 (Rising press no longer lost), proved by ablation.

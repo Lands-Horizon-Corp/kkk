@@ -803,8 +803,11 @@ xp_drive :: proc(fams: []string, def_pad: Input) -> (entered: [dynamic]i32, even
 		fi := xp_fam(name)
 		if fi < 0 {return entered, events, false}
 		waited := 0
-		for !(xp_free(p1.state) && xp_free(p2.state) || (p2.state == .Guard && def_pad == BACK)) || p1.state == .Attack {
-			tick(&s, {}, def_pad, &entered, &events, &prev_hit)
+		far := proc(a, b: ^Fighter) -> bool {return vec2_length(vec2_sub(b.pos, a.pos)) > FIXED_ONE * 12 / 10}
+		for !(xp_free(p1.state) && xp_free(p2.state) || (p2.state == .Guard && def_pad == BACK)) || p1.state == .Attack || far(p1, p2) {
+			// ADR 0035: a blocked move slides the attacker back too (more so at the wall), so a real player walks back in between moves
+			gap := vec2_length(vec2_sub(p2.pos, p1.pos))
+			tick(&s, gap > FIXED_ONE * 11 / 10 ? Input{.Right} : Input{}, def_pad, &entered, &events, &prev_hit)
 			waited += 1
 			if waited > 400 {return entered, events, false}
 		}

@@ -11,6 +11,7 @@ Preset :: struct {
 	count:   int, // default number of panels
 	dist:    f32, // fighter spacing (0 = the game's start position, 4 m)
 	volumes: bool, // draw hit / hurt volumes by default
+	corner:  bool, // P2 starts against the +x arena wall (with `dist`)
 	note:    string,
 }
 
@@ -33,6 +34,11 @@ PRESETS := [?]Preset {
 	{name = "bt", p2 = "0 u;2 n;4 u", every = 30, count = 12, dist = 1.4, note = "P2 sidewalks round P1 until P1 is back-turned"},
 	{name = "hit1", p1 = "4 1;5 n", every = 2, count = 12, dist = 1.3, volumes = true, note = "left jab (1) at close range"},
 	{name = "hit2", p1 = "4 2;5 n", every = 2, count = 12, dist = 1.3, volumes = true, note = "right straight (2) at close range"},
+	// ---- ADR 0035: pushback feel (the slide of a hit / block; the corner sheet shows the wall remainder going to the attacker) ----
+	{name = "pb_jab_hit", p1 = "4 1;5 n", every = 2, count = 16, dist = 0.9, volumes = true, note = "jab hit at 0.9 m: the defender eases back about 0.15 m, the attacker stays"},
+	{name = "pb_jab_block", p1 = "4 1;5 n", p2 = "0 b", every = 2, count = 16, dist = 0.9, volumes = true, note = "jab blocked at 0.9 m: the slide is shared, the defender slides back and so does the attacker"},
+	{name = "pb_f4_block", p1 = "4 f+4;5 n", p2 = "0 b", every = 2, count = 20, dist = 1.1, volumes = true, note = "f+4 blocked: the heavy move, a long shared slide"},
+	{name = "pb_corner_block", p1 = "4 f+4;5 n", p2 = "0 b", every = 2, count = 20, dist = 1.1, volumes = true, corner = true, note = "f+4 blocked with P2 against the wall: the wall stops the defender, the attacker slides back"},
 	{name = "df1", p1 = "4 d/f+1;5 n", every = 2, count = 12, dist = 1.3, volumes = true, note = "d/f+1"},
 	{name = "d1", p1 = "4 d+1;5 n", every = 2, count = 12, dist = 1.3, volumes = true, note = "d+1 crouch mid punch"},
 	{name = "db2", p1 = "4 d/b+2;5 n", every = 2, count = 12, dist = 1.3, volumes = true, note = "d/b+2"},

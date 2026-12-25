@@ -429,7 +429,7 @@ test_p1_happy_pushbox_stays_separate_from_the_hit_volume :: proc(t: ^testing.T) 
 		testing.expectf(t, tr.end.fighters[0].pos.x == fixed_neg(GAP_STD / 2), "%s moved the attacker", row.name)
 		d := tr.end.fighters[1].pos.x - tr.end.fighters[0].pos.x
 		testing.expectf(t, d >= PUSHBOX_MIN_DIST, "%s: pushbox distance %d", row.name, d)
-		testing.expect_value(t, tr.end.fighters[1].pos.x - GAP_STD / 2, row.pushback)
+		testing.expect_value(t, tr.end.fighters[1].pos.x - GAP_STD / 2, test_push_defender(row, .Hit)) // ADR 0035
 	}
 }
 

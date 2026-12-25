@@ -193,6 +193,10 @@ reset_match :: sim.reset_match
 rng_next :: sim.rng_next
 state_hash :: sim.state_hash
 RISING_ATTACK :: sim.RISING_ATTACK
+PUSHBACK_FEEL :: sim.PUSHBACK_FEEL
+PUSH_MAX :: sim.PUSH_MAX
+PUSH_MIN :: sim.PUSH_MIN
+WALL_SHARE_PCT :: sim.WALL_SHARE_PCT
 legacy_hash :: sim.test_legacy_hash // ADR 0034: the hash of the pre-0034 layout (golden proofs)
 step :: sim.step
 vec2_add :: sim.vec2_add
@@ -206,6 +210,9 @@ wake_attack_id :: sim.wake_attack_id
 // ---- private internals, re-exported by src/sim/testing.odin ----
 enter_state :: sim.test_enter_state
 enter_stun :: sim.test_enter_stun
+test_push_total :: sim.test_push_total
+test_push_defender :: sim.test_push_defender
+test_push_attacker :: sim.test_push_attacker
 knock_down :: sim.test_knock_down
 transition :: sim.test_transition
 update_facing :: sim.test_update_facing

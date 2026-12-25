@@ -14,6 +14,19 @@ test_enter_stun :: proc "contextless" (d: ^Fighter, st: Fighter_State, length, s
 	enter_stun(d, st, length, stance, push)
 }
 
+// ADR 0035: the slide a move gives (total, the defender's part by kind, the attacker's part on a block).
+test_push_total :: proc "contextless" (row: Move_Def) -> Fixed {
+	return push_total(row)
+}
+
+test_push_defender :: proc "contextless" (row: Move_Def, kind: Hit_Kind) -> Fixed {
+	return push_defender(row, kind)
+}
+
+test_push_attacker :: proc "contextless" (row: Move_Def) -> Fixed {
+	return push_attacker(row)
+}
+
 test_knock_down :: proc "contextless" (d: ^Fighter, attacker: Vec2, orient: Fighter_State, stay: i32, tech := true) {
 	knock_down(d, attacker, orient, stay, tech)
 }

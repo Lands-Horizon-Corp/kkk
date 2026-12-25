@@ -39,12 +39,16 @@ script_recording :: proc(script: string, player: int, length: u32) -> (r: ^repla
 }
 
 // Sim from init, optionally with the fighters `dist` metres apart (0 = the game's start position).
-start_state :: proc(dist: f32) -> sim.Game_State {
+start_state :: proc(dist: f32, corner := false) -> sim.Game_State {
 	g: sim.Game_State
 	sim.init(&g)
 	if dist > 0 {
 		g.fighters[0].pos = {fixed_of(-dist / 2), 0}
 		g.fighters[1].pos = {fixed_of(dist / 2), 0}
+		if corner { // P2 stands against the +x arena wall (ADR 0035 corner sheets)
+			g.fighters[0].pos.x += sim.ARENA_RADIUS - fixed_of(dist / 2)
+			g.fighters[1].pos.x = sim.ARENA_RADIUS
+		}
 	}
 	return g
 }
@@ -52,8 +56,8 @@ start_state :: proc(dist: f32) -> sim.Game_State {
 // Runs the sim for frames 0 ..= last_frame (frame N = the state after N steps; frame 0 = the initial state) and returns one
 // Snapshot per frame. The pose is the one the game draws (anim.blend_pose, fed every frame) unless `raw` (anim.pose_for).
 // p1 supplies P1's pad, p2 supplies P2's pad (a .kkkrec file passes the same Recording twice). Read-only over sim and anim.
-capture :: proc(p1, p2: ^replay.Recording, last_frame: int, dist: f32, raw: bool) -> [dynamic]Snapshot {
-	g := start_state(dist)
+capture :: proc(p1, p2: ^replay.Recording, last_frame: int, dist: f32, raw: bool, corner := false) -> [dynamic]Snapshot {
+	g := start_state(dist, corner)
 	snaps := make([dynamic]Snapshot, 0, last_frame + 1)
 	pl := [2]replay.Player{replay.player_start(p1), replay.player_start(p2)}
 	bl: [2]anim.Blender

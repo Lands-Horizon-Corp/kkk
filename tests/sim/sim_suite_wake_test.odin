@@ -966,7 +966,8 @@ test_wake_happy_wake_kick_hit_gives_stun_and_pushback :: proc(t: ^testing.T) {
 				// pushed away from the attacker by the row's pushback (the attacker never moves back)
 				pushed := s.fighters[d].pos.x - x0
 				if d == 0 {pushed = -pushed}
-				testing.expectf(t, pushed >= row.pushback - 4 && pushed <= row.pushback + FIXED_ONE / 4, "%s: pushback %d row %d", w, pushed, row.pushback)
+				want_push := test_push_defender(row, blocked == 1 ? Hit_Kind.Blocked : Hit_Kind.Hit) // ADR 0035: the defender's part of the slide
+				testing.expectf(t, pushed >= want_push - 4 && pushed <= want_push + FIXED_ONE / 4, "%s: pushback %d want %d", w, pushed, want_push)
 			}
 		}
 	}

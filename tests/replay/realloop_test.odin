@@ -34,13 +34,32 @@ Realloop_Case :: struct {
 // (0 differing ticks of 2400 / 2400 / 3000 / 4314 / 1569), and its final value equals the previous expected hash of each file (0xdffebd79e4d6297b,
 // 0x0e358ffd653df857, 0x749f4c8e2b001267, 0xee269782f2f023ba, 0x3eaa37a3dfc14606). So the Rising attack and the new rows never fire in them; the new
 // hashes below differ by the 100 appended bytes only. `stance_attacks` is NEW (scripts/gen_recordings.py): WS+1 / WS+2 / WS+4 / FC.d/f+4.
-REALLOOP_CASES :: [?]Realloop_Case {
-	{"assets/recordings/p1_offence.kkkrec", 2400, 0x0e8193bc7e07bcfd},
-	{"assets/recordings/p2_offence.kkkrec", 2400, 0xa17595d55876985c},
-	{"assets/recordings/mixed_session.kkkrec", 3000, 0xb4f9f6dba4080292},
-	{"assets/recordings/tour.kkkrec", 4314, 0x4a5f570814dd004e},
-	{"assets/recordings/control_feel.kkkrec", 1569, 0x56e8323ca2bc6ea3},
-	{"assets/recordings/stance_attacks.kkkrec", 2002, 0xc62929e6aca0fa9a},
+// ADR 0035 (pushback feel; no layout change). With `-define:PUSHBACK_FEEL=false` the six final hashes below (the *_NOPB column) are reproduced EXACTLY.
+// PROOF per recording: per-tick dump (state, atk, state_frame, pos, push_left, stun_len, has_hit, out_kind of both fighters) with the switch on vs off; the
+// first differing tick is always the first block or the first slide step after the first hit, and no Hit_Stun / Block_Stun exists before it:
+//   p1_offence    tick 1103 (P1 b+1 row 13 is blocked: the attacker's share is set). 1323 differing lines of 4800.
+//   p2_offence    tick 2346 (the first slide step after P2's row 15 hit P1 on tick 2345: 11142 vs 13108 left). 73 of 4800.
+//   mixed_session tick 768 (first slide step after the hit on tick 767). 3638 of 6000.
+//   control_feel  tick 252 (P1 jab blocked). 2632 of 3138.
+//   tour, stance_attacks: IDENTICAL for every tick (no hit or block happens in them), the hash does not move.
+when sim.PUSHBACK_FEEL {
+	REALLOOP_CASES :: [?]Realloop_Case {
+		{"assets/recordings/p1_offence.kkkrec", 2400, 0xd207bf13ae9793a7},
+		{"assets/recordings/p2_offence.kkkrec", 2400, 0x240daf916b955f07},
+		{"assets/recordings/mixed_session.kkkrec", 3000, 0xfbba4ffb95b12999},
+		{"assets/recordings/tour.kkkrec", 4314, 0x4a5f570814dd004e},
+		{"assets/recordings/control_feel.kkkrec", 1569, 0x0b0a67c777a58664},
+		{"assets/recordings/stance_attacks.kkkrec", 2002, 0xc62929e6aca0fa9a},
+	}
+} else {
+	REALLOOP_CASES :: [?]Realloop_Case {
+		{"assets/recordings/p1_offence.kkkrec", 2400, 0x0e8193bc7e07bcfd},
+		{"assets/recordings/p2_offence.kkkrec", 2400, 0xa17595d55876985c},
+		{"assets/recordings/mixed_session.kkkrec", 3000, 0xb4f9f6dba4080292},
+		{"assets/recordings/tour.kkkrec", 4314, 0x4a5f570814dd004e},
+		{"assets/recordings/control_feel.kkkrec", 1569, 0x56e8323ca2bc6ea3},
+		{"assets/recordings/stance_attacks.kkkrec", 2002, 0xc62929e6aca0fa9a},
+	}
 }
 
 @(test)
