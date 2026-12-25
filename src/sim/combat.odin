@@ -49,6 +49,7 @@ Move_Flag :: enum u8 {
 	Crumple_On_CH, // a counter-hit on this move will crumple the defender (Phase 10); declared, no reader yet
 	Forced_Crouch, // a HIT leaves the defender in a crouching Hit_Stun (hurt cylinder 1.0 m, so Highs whiff); ADR 0023
 	Launches_On_Hit, // a clean HIT launches (Jin's `+12a` / `+21a` / `+32a` on the chords); declared only until Phase 10 (juggles); implies Airborne there (ADR 0028)
+	Unbufferable, // a motion / stance move (ADR 0034): never started from a press made while the fighter was not actionable (recovery, stun); the press must come at or after the step the fighter turned actionable (Fighter.free_mark). Read by move_for_command through scan_press
 }
 
 Move_Flags :: bit_set[Move_Flag;u16]
@@ -74,6 +75,15 @@ Cmd_Dir :: enum u8 {
 	D,
 	DF,
 	DB,
+}
+
+// The stance a command needs on the press (ADR 0034): the move table keeps ONE row per (button, direction, stance). `Any` = the plain
+// standing / crouching row. `Full_Crouch` = FC: the crouch posture has lasted FULL_CROUCH_FRAMES (is_full_crouch), `FC.d/f+4`.
+// `Rising` = WS (while standing): the fighter is in the Rising window after releasing a full crouch, `WS+1`.
+Move_Stance :: enum u8 {
+	Any,
+	Full_Crouch,
+	Rising,
 }
 
 // Where a move's numbers come from (roadmap lock-in 5: Jin numbers are archetype defaults, retuned per fighter).
@@ -138,6 +148,8 @@ Move_Def :: struct {
 	extra:             [MAX_EXTRA_BRANCHES]Branch,
 	// ---- Phase 4 (ADR 0028): chords. A chord row has `chord` set; `button` is its lower button (B1 or B3) ----
 	chord:             Chord,
+	// ---- Phase 6a (ADR 0034): stance rows ----
+	stance:            Move_Stance, // the stance the press needs (`Any` for every row before 54); a stance row beats the `Any` row of the same (button, dir)
 }
 
 // Old name, kept so existing code and tests read unchanged.
@@ -256,6 +268,15 @@ ATTACKS :: [?]Move_Def {
 	{id = 52, name = "52 3+4 Double kick", button = .B3, chord = .Legs, level = .Mid, startup = 16, active = 2, recovery = 26, blockstun = 16, hitstun = 32, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 115 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, source = .Placeholder},
 	// 53 d+3+4 Double Lift Kick: i15 Mid, -19 / +32a (Jin_TK8; two hits, one here; launch flag only); the reference gives no crush data: the high-crush window is a Placeholder measured from the pose (ADR 0027 method)
 	{id = 53, name = "53 d+3+4 Double lift kick", button = .B3, chord = .Legs, dir = .D, level = .Mid, startup = 15, active = 2, recovery = 36, blockstun = 20, hitstun = 71, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.High_Crush, .Launches_On_Hit}, crush_from = 1, crush_until = 53, source = .Jin_TK8},
+	// ---- Phase 6a (ADR 0034): FC / WS attacks off the Crouch / Rising states. `stance` is the stance the press needs; Unbufferable = never from a press made in a recovery ----
+	// 54 WS+1 Solar Plexus Strike: i13 Mid, -6 / +5 (Jin_TK8 ws1 i13~14); the WS strings (ws1,2 ws1,3 ...) are Phase 7
+	{id = 54, name = "54 WS+1 Solar plexus strike", button = .B1, stance = .Rising, level = .Mid, startup = 13, active = 2, recovery = 18, blockstun = 15, hitstun = 26, pushback = FIXED_ONE * 25 / 100, reach = FIXED_ONE, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Unbufferable}, source = .Jin_TK8},
+	// 55 WS+2 Crouching Uppercut: i14 Mid, -12 / +39a (Jin_TK8 ws2 i14~15; the launch is Phase 10, flag only; hit +39 is the reference number)
+	{id = 55, name = "55 WS+2 Crouching uppercut", button = .B2, stance = .Rising, level = .Mid, startup = 14, active = 2, recovery = 22, blockstun = 13, hitstun = 64, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 105 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Unbufferable, .Launches_On_Hit}, source = .Jin_TK8},
+	// 56 WS+4 Rising Mid Kick: i11 Mid, -3 / +8 (Jin_TK8 ws4 i11~12; WS+4 was deferred from Phase 2)
+	{id = 56, name = "56 WS+4 Rising mid kick", button = .B4, stance = .Rising, level = .Mid, startup = 11, active = 2, recovery = 16, blockstun = 16, hitstun = 27, pushback = FIXED_ONE * 30 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Unbufferable}, source = .Jin_TK8},
+	// 57 FC.d/f+4 Right Sweep (2): i21 Low, -26 / +2 (Jin_TK8 FC.df+4 i21~22; CH launch is Phase 10, flag only). Needs the FULL crouch (else d/f+4 is the row 29 axe kick). The high-crush window covers the whole move (ADR 0027 method, Placeholder window)
+	{id = 57, name = "57 FC.d/f+4 Right sweep (2)", button = .B4, dir = .DF, stance = .Full_Crouch, level = .Low, startup = 21, active = 2, recovery = 34, blockstun = 11, hitstun = 39, pushback = FIXED_ONE * 20 / 100, reach = FIXED_ONE * 110 / 100, radius = FIXED_ONE * 40 / 100, orient = .Neutral, flags = {.Unbufferable, .High_Crush, .Launches_On_CH}, crush_from = 1, crush_until = 57, source = .Jin_TK8},
 }
 WAKE_ATTACK_FIRST :: 5 // attack id of Wake_Low_Kick; ids 5..8 follow the state order
 WAKE_ATTACK_LAST :: 8
@@ -332,11 +353,19 @@ chord_for_command :: proc "contextless" (c: Chord, d: Cmd_Dir) -> i32 {
 
 // The command table lookup (roadmap input priority 5 over 6): the row of `button` whose `dir` is exactly `d`, else the
 // neutral row of the button (id 1..4). String links, chords and wake rows are never a single-button command. Pure data scan.
-move_for_command :: proc "contextless" (button: Button, d: Cmd_Dir) -> i32 {
-	if d != .Neutral {
-		rows := ATTACKS
+// Stance rows (ADR 0034): when `st` is not `Any`, the row of this button, direction AND stance wins first (`WS+1`: Rising, Neutral;
+// `FC.d/f+4`: Full_Crouch, DF); a stance row never answers another stance. `buffered` = the press was made before the fighter turned
+// actionable: an `Unbufferable` row is skipped, so the press falls through to the plain row of the same command.
+move_for_command :: proc "contextless" (button: Button, d: Cmd_Dir, st := Move_Stance.Any, buffered := false) -> i32 {
+	rows := ATTACKS
+	if st != .Any {
 		for r in rows {
-			if r.button == button && r.dir == d && r.chord == .None && is_move_row(r.id) && .String_Link not_in r.flags {return r.id}
+			if r.button == button && r.dir == d && r.stance == st && r.chord == .None && is_move_row(r.id) && .String_Link not_in r.flags && !(buffered && .Unbufferable in r.flags) {return r.id}
+		}
+	}
+	if d != .Neutral {
+		for r in rows {
+			if r.button == button && r.dir == d && r.stance == .Any && r.chord == .None && is_move_row(r.id) && .String_Link not_in r.flags {return r.id}
 		}
 	}
 	for b, i in ATTACK_BUTTONS {

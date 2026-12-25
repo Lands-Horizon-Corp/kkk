@@ -95,7 +95,7 @@ test_p4_happy_chord_rows_are_pinned_to_the_reference_and_tagged :: proc(t: ^test
 		{52, .Mid, 16, -13, 3, .Placeholder, .B3, .Neutral, .Legs}, // Jin has no standing 3+4
 		{53, .Mid, 15, -19, 32, .Jin_TK8, .B3, .D, .Legs}, // Double Lift Kick i15 -19 +32a
 	}
-	testing.expect_value(t, len(ATTACKS), 53)
+	testing.expect_value(t, len(ATTACKS), 57) // 53 chords and strings + the four Phase 6a stance rows (ADR 0034)
 	for w in want {
 		r := attack_row(w.id)
 		testing.expectf(t, r.level == w.lvl && r.startup == w.startup && r.source == w.src && r.button == w.btn && r.dir == w.dir && r.chord == w.chord, "row %d: %v", w.id, r)

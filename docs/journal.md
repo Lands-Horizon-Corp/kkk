@@ -1,5 +1,11 @@
 # Journal (newest first)
 
+## 2026-12-25 (Phase 6a: 48-tick ring, Unbufferable, WS / FC attacks; ADR 0034)
+
+- Sim: `input_hist48` (+ queries), `Move_Flag.Unbufferable` with `Fighter.free_mark`, `Move_Def.stance`, rows 54..57 (`WS+1`, `WS+2`, `WS+4`, `FC.d/f+4`), Rising attack (`RISING_ATTACK`). Fighter 292 bytes. Goldens: layout proved by `legacy_hash`, combat golden moves from tick 82 (Rising press no longer lost), proved by ablation.
+- Tests: category `p6a` (29), generic tests made stance-aware. Render: WS uppercut path, FC sweep keeps the squat, presets `p6a_*`.
+- Next: slice 6b (crouch dash, just frames after the user's ADR). Play-test the Unbufferable WS feel.
+
 ## 2026-12-24 (Phase 5 attack verification gate; ADR 0033)
 
 - `make gate` (check, test, framedata, transitions, latency, smooth, realloop, lint, smoke; `FUZZ=1` adds fuzz): one PASS / FAIL table. Generated `framedata.md` (all 53 rows, Jin comparison, punish floor) and `input-latency.md` (per state, pinned to the whole `Fighter_State` enum). New category `p5` (18 tests). No sim change, goldens unchanged.

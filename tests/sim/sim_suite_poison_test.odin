@@ -128,6 +128,9 @@ poison_mutations :: proc() -> [dynamic]Mutation {
 	add(&m, "side_dir=0 Sidewalk", proc(f: ^Fighter) {f.side_dir = 0; f.state = .Sidewalk})
 	add(&m, "prev_input=all ones", proc(f: ^Fighter) {f.prev_input = max(u32)})
 	add(&m, "input_hist=all ones", proc(f: ^Fighter) {f.input_hist = max(u16)})
+	add(&m, "input_hist48=all ones", proc(f: ^Fighter) {f.input_hist48 = max(u16)}) // ADR 0034
+	add(&m, "free_mark=MAX", proc(f: ^Fighter) {f.free_mark = max(i32)})
+	add(&m, "free_mark=MIN", proc(f: ^Fighter) {f.free_mark = min(i32)})
 	add(&m, "state=-1", proc(f: ^Fighter) {f.state = Fighter_State(-1)})
 	add(&m, "state=len", proc(f: ^Fighter) {f.state = Fighter_State(int(max(Fighter_State)) + 1)})
 	add(&m, "state=1000", proc(f: ^Fighter) {f.state = Fighter_State(1000)})
@@ -230,6 +233,8 @@ test_zero_empty_input_forever :: proc(t: ^testing.T) {
 		testing.expect_value(t, f.state, Fighter_State.Neutral)
 		testing.expect_value(t, f.pos, ref.fighters[i].pos)
 		testing.expect_value(t, f.input_hist, [HIST_LEN]u16{})
+		testing.expect_value(t, f.input_hist48, [HIST48_LEN]u16{}) // ADR 0034
+		testing.expect_value(t, f.free_mark, i32(0))
 	}
 }
 
@@ -337,7 +342,7 @@ test_zero_no_pointers_in_game_state :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, no_indirection(type_info_of(Bad6), "Bad6") != "")
 	// and the total size is the documented flat layout
-	testing.expect_value(t, size_of(Game_State), 392)
+	testing.expect_value(t, size_of(Game_State), 592) // ADR 0034: Fighter 192 -> 292 B (input_hist48 + free_mark)
 }
 
 // Snapshot is a value copy: no aliasing between the original, the snapshot and a restore.

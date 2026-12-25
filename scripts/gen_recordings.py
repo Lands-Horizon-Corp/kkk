@@ -179,6 +179,29 @@ def control_feel(name):
     (OUT / f"{name}.kkkrec").write_text("\n".join(lines(*pads, n)) + "\n")
 
 
+def stance_attacks(name):
+    """ADR 0034: the Phase 6a stance rows. A full crouch (d held 30 frames), then WS+1, WS+2, WS+4 (d released with the button) and FC.d/f+4
+    (d/f held), for each fighter in turn, once against a standing guard and once against a neutral defender, with a walk in between so the
+    spacing holds. Deterministic."""
+    pads = [Pad(), Pad()]
+    pads[0].add([("f", 60), ("n", 10)])
+    pads[1].add([("n", 70)])
+    one = [("f", 12), ("n", 4)]
+    for b in ("1", "2", "4"):
+        one += [("d", 30), (b, 3), ("n", 45), ("f", 10)]
+    one += [("d", 30), ("d/f+4", 3), ("n", 60), ("f", 10)]
+    one += [("d", 30), ("n", 2), ("1", 3), ("n", 45)]  # d released first, then the jab inside the Rising window
+    one += [("n", 20)]
+    n_one = sum(h for _, h in one)
+    for who in (0, 1):
+        pads[who].add(one + one)
+        pads[1 - who].add([("b", n_one), ("n", n_one)])  # a standing guard for the first pass, a neutral defender for the second
+    n = max(p.length() for p in pads)
+    for p in pads:
+        p.pad_to(n)
+    (OUT / f"{name}.kkkrec").write_text("\n".join(lines(*pads, n)) + "\n")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     build("p1_offence", 11, 0, 1, 2400)
@@ -186,3 +209,4 @@ if __name__ == "__main__":
     build("mixed_session", 37, 2, None, 3000)
     tour("tour", 0)
     control_feel("control_feel")
+    stance_attacks("stance_attacks")

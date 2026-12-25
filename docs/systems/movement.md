@@ -47,7 +47,7 @@
 | Crouch_Block | while `d/b` held | none; blocks LOW, High whiffs, Mid hits | `d/b`, instant (bypasses the pending window) | ✅ state / ✅ block (`test_block_matrix_levels_by_stance`) |
 | Crouch_Walk | while `d/f` held | 0.030 m/f toward the opponent, crouch hurt volume (1.0 m), plain Crouch for blocking; body-pushes like Walk_F; facing snaps | `d/f` (instant, no pending); also from Walk_F / Crouch / Crouch_Block | ✅ `test_crouch_happy_*`, section 19 |
 | Crouch_Dash | 14 f | 0.090 m/f toward the opponent = 1.26 m, crouch hurt volume; not a lockout (a hit interrupts it); symmetric push; facing snaps | `f, n, d, d/f` (f press to d/f within 12 f) | ✅ `test_crouch_happy_motion_*`, section 19 |
-| Rising | 7 f (`WS_WINDOW_FRAMES`) | none (lockout, cancellable by table rows) | release of a FULL crouch (11+ posture frames) with `b` not held; a partial crouch skips it (section 22.3) | ✅ `test_rise_happy_*` |
+| Rising | 7 f (`WS_WINDOW_FRAMES`) | none (lockout, cancellable by table rows) | release of a FULL crouch (11+ posture frames) with `b` not held; a partial crouch skips it (section 22.3); an attack button pressed in Rising starts a WS move (ADR 0034) | ✅ `test_rise_happy_*` |
 | Landing | 4 f (`LANDING_FRAMES`) | none; held `u` hops from frame 1, buffered taps through `(buf)` rows, last frame reads the held keys (`recover_free`) | every jump touchdown (sections 21, 22.2) | ✅ `test_land_happy_*` |
 | Bt_Neutral | while the opponent is beyond 122 deg of the facing | none; cannot guard | idle / Walk_B / Guard when `dot(face, toward) < cos 122` (section 22.1) | ✅ `test_bt_happy_*` |
 | Bt_Walk_Away | while `f` held | 0.030 m/f along the facing | `f` while back-turned | ✅ `test_bt_happy_walk_away_*` |
@@ -391,6 +391,19 @@ Data from `sim.ATTACKS`; `adv` columns are `sim.frame_advantage` (defender stun 
 | 53 d+3+4 Double lift kick | d+3+4 | Mid | 15 | 2 | 36 | 53 | 20 | 71 | - | -19 | -19 | +32 | +32 | +32 | +32 | Jin_TK8 | yes |
 
 Attack rows that did not verify: 0. Hand rows 9..15 are the singles, 16..19 the hand string links; rows 21..29 are the Phase 2 leg singles (row 20 is the graybox Absolute `d/b+3`, the only knockdown) and 30..32 the leg string links (advantage measured from the link). Rows 48..53 are the Phase 4 chords (ADR 0028: `1+2` `f+1+2` `d/f+1+2` `b+1+2` `3+4` `d+3+4`, one hit each; `d/f+1+2` and `3+4` are Placeholder rows, Jin has neither). Rows 33..47 are the Phase 3 hand + foot string links (ADR 0024: `1,3` `1,d+3` `1,3,4` `1,3,2` `1,3,2,1` `1,3,2,1,4` `1,2,3` `1,2,4` `2,4` `2,1,4` `d/f+1,4` `d/b+2,3` `d/b+2,2,3` `3,1` `3,1,4`), each measured from its own start after the whole chain; a cell is `n/a` when an earlier hit of the string is not blocked by the pose that blocks the link (a Low earlier in the string vs a stand guard). `d/f+2` / `f+4` declare `Launches_On_CH` and `b+3` / `b+4` `Crumple_On_CH`: only their `ch_hitstun` applies (juggles are Phase 10). `4` is Homing (tracking tested in `p2`, not part of the advantage). WS+1 / WS+2 / WS+4 (out of the crouch rise) are Phase 6, not built.
+
+### 10.7 Stance attack rows (Move_Def.stance, ADR 0034)
+
+Rows whose command needs a stance: `WS` = the Rising window (a button pressed with or after the release of a FULL crouch), `FC` = a full crouch (11 f of posture). Measured like 10.6 after P1 held `d` into a full crouch (the press then comes with the release or with d/f); all four are `Unbufferable` (never started from a press made before the fighter was actionable, ADR 0034).
+
+| Row | Input | Level | Startup | Active | Recovery | Total | Blockstun | Hitstun | adv block | sim block | adv hit | sim hit | src | Verified |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 54 WS+1 Solar plexus strike | ws1 | Mid | 13 | 2 | 18 | 33 | 15 | 26 | -6 | -6 | +5 | +5 | Jin_TK8 | yes |
+| 55 WS+2 Crouching uppercut | ws2 | Mid | 14 | 2 | 22 | 38 | 13 | 64 | -12 | -12 | +39 | +39 | Jin_TK8 | yes |
+| 56 WS+4 Rising mid kick | ws4 | Mid | 11 | 2 | 16 | 29 | 16 | 27 | -3 | -3 | +8 | +8 | Jin_TK8 | yes |
+| 57 FC.d/f+4 Right sweep (2) | FC.d/f+4 | Low | 21 | 2 | 34 | 57 | 11 | 39 | -26 | -26 | +2 | +2 | Jin_TK8 | yes |
+
+Stance rows that did not verify: 0.
 <!-- framedata:end -->
 
 ## 11. Test documentation
@@ -1234,7 +1247,7 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Pre_Jump | 8 f | Jump | 1 f | 1 | 20 | n/a |
 | Jump | 26 f | Landing | 0 f | 0 | 19 | n/a |
 | Crouch_Block | - | - | 0 f | 0 | 0 | Neutral (L0) |
-| Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
+| Rising | 7 f | Neutral | 0 f | 0 | 2 | n/a |
 | Guard | 8 f | Neutral | 0 f | 0 | 6 | n/a |
 | Attack | 27 f | Neutral | 0 f | 1 | 15 | n/a |
 | Hit_Stun | 26 f | Neutral | 25 f | 1 | 21 | n/a |
@@ -1292,7 +1305,7 @@ Cell = the first press step that starts the move with latency 0 (`1` = the step 
 | Pre_Jump | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
 | Jump | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 |
 | Crouch_Block | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Rising | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 |
+| Rising | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | Guard | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | Attack | see attack-out | | | | | | | | | | | | | | | | | | | | | | | | | | | |
 | Hit_Stun | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 |
@@ -1318,7 +1331,7 @@ Cell = the first press step that starts the move with latency 0 (`1` = the step 
 | Toe_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
 | Spring_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
 | Crouch_Walk | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Crouch_Dash | 21/b4 | 21/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 21/b4 | 21/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 21/b4 | 14/b4 |
+| Crouch_Dash | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 |
 | Quick_Stand | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 |
 | Roll_FL | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
 | Roll_FR | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |

@@ -49,6 +49,28 @@ T2_CLASSES := [?]T2_Class {
 // States with no attack at all by design: airborne reaction, back-turned (Phase 6 kit), the move itself.
 T2_NO_ATTACK :: bit_set[Fighter_State]{.Air_Hit, .Kd_Bounce, .Bt_Neutral, .Bt_Walk_Away, .Bt_Crouch, .Attack}
 
+// Steps of a held `d` that make a FULL crouch from a stand: the pending window of the first Down press, then the posture time (+ margin).
+T2_FULL_CROUCH_STEPS :: VERT_PENDING_DOWN + FULL_CROUCH_FRAMES + 3
+
+// The row the command table picks for class `c` pressed in the placed state `st` (ADR 0034). A Rising fighter is in the WS window. The
+// end of a crouch dash leaves a full crouch (the posture counter runs through the dash): a pad with Down is FC, a plain button with no
+// direction is released into Rising (WS), anything else is the plain command. `buffered` = the press was made BEFORE the fighter turned
+// actionable: an Unbufferable stance row is then skipped and the plain row of the command starts. Every other placed state has no stance.
+t2_want :: proc(st: Fighter_State, c: T2_Class, buffered := false) -> i32 {
+	stance := Move_Stance.Any
+	#partial switch st {
+	case .Rising:
+		stance = .Rising
+	case .Crouch_Dash:
+		if .Down in c.pad {
+			stance = .Full_Crouch
+		} else if c.dir == .Neutral {
+			stance = .Rising
+		}
+	}
+	return move_for_command(c.btn, c.dir, stance, buffered)
+}
+
 t2_pad :: proc(who: int, rel: Input) -> Input {
 	return who == 0 ? rel : mirror(rel)
 }
@@ -84,7 +106,7 @@ test_trans2_attack_in_every_state_every_class_buffer_exact_and_mirrored :: proc(
 	for st in Fighter_State {
 		if st in T2_NO_ATTACK {continue}
 		for c in T2_CLASSES {
-			want := move_for_command(c.btn, c.dir)
+			want := t2_want(st, c)
 			e_who: [2]int
 			for who in 0 ..< 2 {
 				padn := st == .Crouch_Dash ? 20 : 2 // a released `d` at the end of a crouch dash leads to the Rising window (WS moves are Phase 6)
@@ -150,7 +172,7 @@ test_trans2_stance_key_with_an_attack_button_is_not_eaten_by_the_cancel_table ::
 				for k in 0 ..= ATTACK_BUFFER_FRAMES {
 					if e - k < 1 {continue}
 					n, row := t2_press(st, who, c.pad, e - k, padn, e + 8)
-					testing.expectf(t, n >= 0 && n <= e && row == move_for_command(c.btn, c.dir), "%v P%d %s pressed %d early: start %d row %d", st, who + 1, c.name, k, n, row)
+					testing.expectf(t, n >= 0 && n <= e && row == t2_want(st, c, k > 0), "%v P%d %s pressed %d early: start %d row %d", st, who + 1, c.name, k, n, row)
 				}
 			}
 		}
@@ -266,6 +288,11 @@ t2_row :: proc(id: i32, who: int, sf: int) -> (s: Game_State, ok: bool) {
 			}
 		}
 	} else {
+		if row.stance != .Any { // ADR 0034: the stance first: a held full crouch (WS: released with the press, FC: kept)
+			for _ in 0 ..< T2_FULL_CROUCH_STEPS {
+				step(&s, tt_in(who, {.Down}))
+			}
+		}
 		step(&s, tt_in(who, t2_pad_of(id)))
 	}
 	for _ in 0 ..< sf {

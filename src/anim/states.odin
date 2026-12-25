@@ -419,6 +419,7 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 		s.lean_f = base.lean_f - (0.30 + 0.25 * vis) * ext
 		s.pelvis.z += 0.22 * (1 - vis) * ext
 	}
+	uppercut := .Launches_On_Hit in row.flags && !chord && (look.limb == .Hand_L || look.limb == .Hand_R)
 	switch look.limb {
 	case .Hand_L, .Hand_R:
 		for side in Side {
@@ -426,6 +427,10 @@ attack_spec :: proc "contextless" (f: ^sim.Fighter, sf: i32) -> Spec {
 			guard := s.hand[side]
 			chamber := guard + V3{-0.15, 0, -0.04}
 			t := tip
+			if uppercut { // WS+2 (ADR 0034): the fist starts low at the hip and rises through the strike, ending high in the Mid band
+				chamber = guard + V3{-0.08, 0, -0.34}
+				t.z = lerp(fx(lo), fx(hi), 0.85)
+			}
 			t.y = side == .L ? spread : -spread
 			s.hand[side] = lerp(lerp(guard, chamber, w), t, ext)
 		}
@@ -483,11 +488,11 @@ CHORD_TIP_SPREAD :: 0.08
 SQUAT_RISE_FRAMES :: 10
 
 // How crouched the body looks on state frame `sf` of a move: `attack_duck`, except that a crushing string low rises again over its
-// last SQUAT_RISE_FRAMES frames. A d+ crusher keeps the squat to the end (the move returns to the crouch).
+// last SQUAT_RISE_FRAMES frames. A d+ crusher keeps the squat to the end (the move returns to the crouch), and so does FC.d/f+4 (ADR 0034).
 @(private)
 attack_vis :: proc "contextless" (row: sim.Move_Def, sf: i32) -> f32 {
 	duck := attack_duck(row)
-	if .High_Crush in row.flags && row.level == .Low && row.dir != .D && row.dir != .DB && row.chord == .None {
+	if .High_Crush in row.flags && row.level == .Low && row.dir != .D && row.dir != .DB && row.chord == .None && row.stance != .Full_Crouch {
 		fade := clamp(f32(sf + 1 - (sim.attack_total(row) - SQUAT_RISE_FRAMES)) / SQUAT_RISE_FRAMES, 0, 1)
 		return duck * (1 - smooth(fade))
 	}

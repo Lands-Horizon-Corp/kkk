@@ -22,7 +22,7 @@ Cell = the first press step that starts the move with latency 0 (`1` = the step 
 | Pre_Jump | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 | 38/b4 |
 | Jump | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 | 30/b4 |
 | Crouch_Block | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Rising | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 | 7/b4 |
+| Rising | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | Guard | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | Attack | see attack-out | | | | | | | | | | | | | | | | | | | | | | | | | | | |
 | Hit_Stun | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 | 26/b4 |
@@ -48,7 +48,7 @@ Cell = the first press step that starts the move with latency 0 (`1` = the step 
 | Toe_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
 | Spring_Kick | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 | 28/b4 |
 | Crouch_Walk | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
-| Crouch_Dash | 21/b4 | 21/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 21/b4 | 21/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 21/b4 | 21/b4 | 14/b4 | 14/b4 | 21/b4 | 14/b4 |
+| Crouch_Dash | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 | 14/b4 |
 | Quick_Stand | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 | 12/b4 |
 | Roll_FL | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
 | Roll_FR | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 | 40/b4 |
@@ -927,6 +927,78 @@ The fighter is in Attack (row N, whiffing, the opponent idle 4 m away) at three 
 | f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
 
 ### 53 d+3+4 Double lift kick (53 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 54 WS+1 Solar plexus strike (33 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 55 WS+2 Crouching uppercut (38 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 56 WS+4 Rising mid kick (29 f)
+
+| Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
+| --- | --- | --- | --- | --- |
+| f | - | Walk_F | Walk_F | - |
+| b | - | Walk_B | Walk_B | - |
+| u | - | Neutral | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| d | - | Crouch | Neutral | - |
+| u/f | - | Walk_F | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| u/b | - | Walk_B | Pre_Jump | Pre_Jump (step 7, exit 7) |
+| d/f | - | Crouch_Walk | Crouch_Walk | - |
+| d/b | - | Crouch_Block | Crouch_Block | - |
+| u,u | - | Neutral | Sidestep | Sidestep (step 7, exit 7) |
+| d,d | - | Crouch | Sidestep | Sidestep (step 7, exit 7) |
+| f,f | - | Walk_F | Dash_F | Dash_F (step 7, exit 7) |
+| b,b | - | Walk_B | Backdash | Backdash (step 7, exit 7) |
+| f,n,d,d/f | - | Crouch_Walk | Crouch_Walk | - |
+
+### 57 FC.d/f+4 Right sweep (2) (57 f)
 
 | Input | Cancels during the move | Held from the start: state at the exit step | Pressed 6 f before the end and held | 2 f tap 6 f before the end |
 | --- | --- | --- | --- | --- |

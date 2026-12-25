@@ -47,7 +47,7 @@ xp_family_rows :: proc(name: string) -> (c: [8]i32, n: int) {
 	for ch in ([?]struct {
 		name: string,
 		id:   i32,
-	}{{"1+2", 48}, {"f+1+2", 49}, {"d/f+1+2", 50}, {"b+1+2", 51}, {"3+4", 52}, {"d+3+4", 53}, }) {
+	}{{"1+2", 48}, {"f+1+2", 49}, {"d/f+1+2", 50}, {"b+1+2", 51}, {"3+4", 52}, {"d+3+4", 53}, {"WS+1", 54}, {"WS+2", 55}, {"WS+4", 56}, {"FC.d/f+4", 57}}) {
 		if ch.name == name {
 			c[0] = ch.id
 			return c, 1
@@ -149,8 +149,10 @@ test_xphase_families_reach_every_command_row_and_each_string_family_plays_its_ch
 // a rise, a landing, a jump, a back-turn, a hit reaction ...): it is lost, not stuck, so a press at a LATER step of the same run
 // must start the move (checked below). These states take a press on the very step (no lockout, trans2 pins the exact buffer):
 // Exception 2: a press whose direction key completes a double tap (b, b+1 = backdash, f, f+1 = dash) becomes the motion.
-// Exception 1: out of a FULL crouch (11 f of posture) a press WITHOUT Down releases the crouch into Rising (7 f, the WS window of
-// Phase 6): the press is older than the 4 f buffer when Rising ends and is lost. Down kept in the press starts the move at once.
+// Exception 1 (removed by ADR 0034, Phase 6a): out of a FULL crouch (11 f of posture) a press WITHOUT Down releases the crouch into Rising
+// (7 f, the WS window) and now starts the WS move on that very step (row 54 / 55 / 56, else the plain row); nothing is lost any more.
+// A stance row (rows 54..57, ADR 0034) may start only after a crouch family (the full crouch is the only way into the stance), with
+// the button and direction of the command: `xp_stance_ok`.
 XP_NEVER_REJECT :: bit_set[Fighter_State]{.Neutral, .Walk_F, .Walk_B, .Crouch, .Crouch_Block, .Crouch_Walk, .Run, .Sidewalk, .Guard}
 XP_CROUCH_POSTURE :: bit_set[Fighter_State]{.Crouch, .Crouch_Block, .Crouch_Walk}
 
@@ -172,6 +174,14 @@ test_xphase_a_every_chord_from_every_movement_state_starts_or_is_rejected_by_rul
 		}
 		return 0
 	}, 1500)
+}
+
+// ADR 0034: a started stance row is correct when it is the stance row of the command itself (same button, same direction) and the prefix
+// family leaves the fighter in a full crouch (crouch, crouch_walk, crouch_block, crouch_dash all hold the posture >= 11 frames).
+xp_stance_ok :: proc(fam: string, c: T2_Class, row: i32) -> bool {
+	r := attack_row(row)
+	if r.stance == .Any || r.button != c.btn || r.dir != c.dir {return false}
+	return fam == "crouch" || fam == "crouch_walk" || fam == "crouch_block" || fam == "crouch_dash"
 }
 
 xp_a_run :: proc(t: ^testing.T, classes: []T2_Class, want_of: proc(c: T2_Class) -> i32, min_starts: int) {
@@ -219,7 +229,6 @@ xp_a_run :: proc(t: ^testing.T, classes: []T2_Class, want_of: proc(c: T2_Class) 
 						if i == o || i == o + 1 {rel = c.pad}
 						if i == o {
 							st_press = fl.state
-							ws = is_full_crouch(fl) && .Down not_in c.pad
 						}
 						step(&s, tt_in(who, rel))
 						if msg := check_invariants(&s, i + 1); msg != "" {
@@ -241,7 +250,7 @@ xp_a_run :: proc(t: ^testing.T, classes: []T2_Class, want_of: proc(c: T2_Class) 
 					append(&ws_lost, ws)
 					if entry >= 0 {
 						starts += 1
-						testing.expectf(t, row == want, "%s then %s at %d P%d (%v): started row %d, the table says %d", fam, c.name, o, who + 1, st_press, row, want)
+						testing.expectf(t, row == want || xp_stance_ok(fam, c, row), "%s then %s at %d P%d (%v): started row %d, the table says %d", fam, c.name, o, who + 1, st_press, row, want)
 					} else {
 						rejects += 1
 						rejected[st_press] += 1
@@ -715,7 +724,7 @@ test_xphase_e_frame_advantage_table_matches_the_data_and_the_real_sim_for_every_
 		if !is_id || id64 < 1 || id64 > ATTACK_ROWS {continue}
 		id := i32(id64)
 		m := attack_row(id)
-		if xp_cell(cells, 1) != m.name {continue}
+		if xp_cell(cells, 1) != m.name || m.stance != .Any {continue}
 		seen[id] = true
 		testing.expectf(t, xp_cell(cells, 18) == "yes", "row %d: framedata verified column is %q", id, xp_cell(cells, 18))
 		testing.expect_value(t, xp_cell(cells, 3), fmt.tprintf("%v", m.level))
@@ -759,7 +768,7 @@ test_xphase_e_frame_advantage_table_matches_the_data_and_the_real_sim_for_every_
 	}
 	rows := 0
 	for id in 1 ..= ATTACK_ROWS {
-		if !is_move_row(i32(id)) {continue} // the wake rows 5..8 have their own table (grounded.md)
+		if !is_move_row(i32(id)) || attack_row(i32(id)).stance != .Any {continue} // the wake rows 5..8 have their own table (grounded.md); the stance rows 54.. are measured by p6a (ADR 0034)
 		rows += 1
 		testing.expectf(t, seen[id], "row %d is missing from the movement.md attack table", id)
 	}
@@ -885,7 +894,7 @@ test_xphase_a_wake_up_back_turned_and_stun_states_start_every_command_or_never_b
 	for st in Fighter_State {
 		if st == .Attack {continue}
 		for c in T2_CLASSES {
-			want := move_for_command(c.btn, c.dir)
+			want := t2_want(st, c)
 			for who in 0 ..< 2 {
 				first := -1
 				// a no-attack state is probed only while it lasts (its first 8 steps, the press watched for 2 steps): afterwards the
@@ -894,6 +903,7 @@ test_xphase_a_wake_up_back_turned_and_stun_states_start_every_command_or_never_b
 				for t0 in 1 ..= limit {
 					n, row := t2_press(st, who, c.pad, t0, st == .Crouch_Dash ? 20 : 2, t0 + (st in T2_NO_ATTACK ? 2 : 12))
 					if n >= 0 {
+						want = t2_want(st, c, n > t0) // a press that waited for the state to end was made before the fighter was actionable (Unbufferable rows skip)
 						testing.expectf(t, st not_in T2_NO_ATTACK, "%v P%d %s: a no-attack state started row %d at press step %d", st, who + 1, c.name, row, t0)
 						testing.expectf(t, row == want, "%v P%d %s: started row %d, the table says %d", st, who + 1, c.name, row, want)
 						first = n

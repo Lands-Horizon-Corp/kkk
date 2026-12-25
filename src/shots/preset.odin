@@ -66,6 +66,11 @@ PRESETS := [?]Preset {
 	{name = "p2_b4", p1 = "4 b+4;5 n", every = 3, count = 14, dist = 1.3, volumes = true, note = "b+4 spinning sidekick (i17 Mid)"},
 	{name = "p2_df3", p1 = "4 d/f+3;5 n", every = 2, count = 14, dist = 1.3, volumes = true, note = "d/f+3 left roundhouse (i12 Mid, forced crouch on hit)"},
 	{name = "p2_df4", p1 = "4 d/f+4;5 n", every = 3, count = 16, dist = 1.3, volumes = true, note = "d/f+4 right spinning axe kick (i20 Mid, forced crouch on hit)"},
+	// ---- ADR 0034: Phase 6a stance attacks (hold d to a full crouch, release with the button) ----
+	{name = "p6a_ws1", p1 = "0 d;24 1;25 n", every = 3, count = 16, dist = 1.3, volumes = true, note = "WS+1 solar plexus (i13 Mid) out of the crouch rise"},
+	{name = "p6a_ws2", p1 = "0 d;24 2;25 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "WS+2 crouching uppercut (i14 Mid launcher)"},
+	{name = "p6a_ws4", p1 = "0 d;24 4;25 n", every = 3, count = 16, dist = 1.3, volumes = true, note = "WS+4 rising mid kick (i11 Mid)"},
+	{name = "p6a_fcdf4", p1 = "0 d;24 d/f+4;25 d", every = 4, count = 18, dist = 1.3, volumes = true, note = "FC.d/f+4 right sweep (i21 Low, high crush) from a held full crouch"},
 	{name = "p2_abs", p1 = "4 d/b+3;5 n", every = 6, count = 14, dist = 1.3, volumes = true, note = "d/b+3 graybox Absolute (knockdown)"},
 	{name = "p2_string_d33", p1 = "4 d+3;5 n;22 3;23 n", every = 3, count = 20, dist = 1.3, volumes = true, note = "d+3,3 (Low, Mid)"},
 	{name = "p2_string_df33", p1 = "4 d/f+3;5 n;18 3;19 n", every = 3, count = 18, dist = 1.3, volumes = true, note = "d/f+3,3 (Mid, High; the High is ducked on hit by the forced crouch)"},

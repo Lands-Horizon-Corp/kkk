@@ -48,6 +48,7 @@ CANCEL_BUFFER_FRAMES :: 6 // a cancel input pressed up to this many frames BEFOR
 MOVE_BUFFER_FRAMES :: 8 // ADR 0031: a movement press (f,f b,b u,u d,d, a single u) made up to this many frames before a recovery ends fires on the step the fighter is free (attack buffer 4 and cancel buffer 6 stay locked; an attack press wins over it)
 CROUCH_START_HURT_FRAMES :: 5 // ADR 0031: a move started from a held crouch keeps the crouch hurt cylinder for its first frames (state_frame 0 .. this-1), the ticks the pose needs to rise out of the squat
 HIST_LEN :: 16 // input ring buffer depth (frames)
+HIST48_LEN :: 48 // ADR 0034: the long direction history (crouch dash d hold, run tiers, just frames); fed from the same canonical pad as the 16 ring
 JUMP_Y_CAP :: FIXED_ONE * 2 // sanitize bound for y in Jump (real apex ~0.54 m)
 STATE_FRAME_FLOOR :: -64 // sanitize lower bound (tests inject slightly negative frames to land on a chosen frame)
 HIST_N_CAP :: 0x3FFFFFFF // sanitize bound for hist_n (~207 days of frames)
@@ -117,6 +118,8 @@ SMOOTH_RECOVER :: #config(SMOOTH_RECOVER, true) // one end-of-recovery helper fo
 CTRL_BUFFER :: #config(CTRL_BUFFER, true) // buffered movement out of attack / stun / wake recoveries (move_buffer.odin)
 CTRL_CROUCH_START :: #config(CTRL_CROUCH_START, true) // crouch hurt cylinder for the first frames of a move started from a held crouch
 CTRL_CLEAN_CANCEL :: #config(CTRL_CLEAN_CANCEL, true) // a reserved partner takes the started single back without a trace
+// Ablation switch of ADR 0034 (differential proof): `-define:RISING_ATTACK=false` restores the pre-ADR-0034 Rising (a press in the rise window starts nothing until it ends).
+RISING_ATTACK :: #config(RISING_ATTACK, true) // a button pressed in the Rising window (or with the release of a full crouch) starts its WS / plain move at once
 KD_STAY_AFTER_ROLL :: 1 // kd_stay value of a Wake_Stand that follows a roll (the rig rises from a crouch, not from lying)
 
 #assert(PREJUMP_FRAMES > 0)
@@ -219,6 +222,9 @@ Fighter :: struct {
 	kd_stay:     i32, // inside the chain: (Roll_* / Side_Roll_*: which roll of a double tap this is, 1 .. ROLL_CHAIN_MAX); frames the grounded state lasts (GROUNDED_MAX_FRAMES, or KD_STAY_DEBUG_FRAMES from force_knockdown); KD_STAY_AFTER_ROLL on a post-roll Wake_Stand; 0 elsewhere
 	btn_mark:    i32, // ADR 0031: hist_n when a cancelled single (reserved chord) spent the attack-button presses; direction presses are not affected (cancel_mark)
 	resume:      Resume, // Attack only (ADR 0031): the free state the move was started from (clean cancel of a reserved chord, held-crouch hurt cylinder); zero outside Attack
+	// ---- ADR 0034 (Phase 6a): appended LAST so the first 192 bytes keep the pre-0034 layout (the legacy-hash proof of the golden tests) ----
+	input_hist48: [HIST48_LEN]u16, // the same canonical pad as input_hist, 48 ticks deep; slot hist_n % 48 = this frame (queries: hist48_input, dir_hold_ticks, press_ago48)
+	free_mark:   i32, // hist_n of the step the fighter last turned actionable (left a lockout for a free state); an Unbufferable move needs a press edge at or after it
 }
 
 // What a just-started single attack needs to be taken back without a trace (ADR 0031): the free state the fighter was in when the press
@@ -239,5 +245,6 @@ Game_State :: struct {
 	fighters: [2]Fighter,
 }
 
-#assert(size_of(Fighter) == 192)
-#assert(size_of(Game_State) == 392)
+#assert(size_of(Fighter) == 292) // 192 + 96 (input_hist48) + 4 (free_mark); ADR 0034
+#assert(size_of(Game_State) == 592)
+#assert(HIST48_LEN > HIST_LEN)

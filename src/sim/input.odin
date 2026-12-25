@@ -147,6 +147,7 @@ read_step_input :: proc "contextless" (f: ^Fighter, idx: int, inp: Input, dist: 
 	tick_timers(f)
 	f.hist_n += 1
 	f.input_hist[int(f.hist_n) & (HIST_LEN - 1)] = transmute(u16)inp
+	f.input_hist48[int(f.hist_n) % HIST48_LEN] = transmute(u16)inp // ADR 0034: the same canonical pad, 48 deep
 
 	cur := read_dirs(idx, inp)
 	prev_inp := transmute(Input)u16(f.prev_input)
@@ -239,6 +240,63 @@ rel_button :: proc "contextless" (idx: int, d: Rel_Dir) -> Button {
 hist_input :: proc "contextless" (f: ^Fighter, ago: int) -> Input {
 	if ago < 0 || ago >= HIST_LEN {return {}}
 	return transmute(Input)f.input_hist[(int(f.hist_n) - ago) & (HIST_LEN - 1)]
+}
+
+// ---- The 48-tick direction history (ADR 0034). Same canonical (post-SOCD) pad as the 16 ring, read-only queries, pure, POD.
+// `ago` 0 = this tick; a slot older than hist_n (not recorded yet) reads as empty. The 16 ring and its queries are unchanged. ----
+
+// Input `ago` ticks back (0 = this tick, up to 47). Older / not yet recorded = empty.
+hist48_input :: proc "contextless" (f: ^Fighter, ago: int) -> Input {
+	if ago < 0 || ago >= HIST48_LEN || ago > int(f.hist_n) {return {}}
+	return transmute(Input)f.input_hist48[(int(f.hist_n) - ago) % HIST48_LEN]
+}
+
+// Press edge of `d` `ago` ticks back (button newly down AND post-SOCD direction active), same rule as dir_pressed_at. The oldest slot
+// (47) has no predecessor: false.
+dir_pressed_at48 :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, ago: int) -> bool {
+	if ago < 0 || ago > HIST48_LEN - 2 {return false}
+	cur := hist48_input(f, ago)
+	b := rel_button(idx, d)
+	return rel_active(idx, cur, d) && b in cur && b not_in hist48_input(f, ago + 1)
+}
+
+// How many consecutive ticks `d` has been active, counting back from `ago` (0 = not active at `ago`; capped at what the ring still holds).
+dir_hold_ticks_at :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, ago: int) -> int {
+	n := 0
+	for k in max(ago, 0) ..< HIST48_LEN {
+		if !rel_active(idx, hist48_input(f, k), d) {break}
+		n += 1
+	}
+	return n
+}
+
+// How long `d` has been held up to and including this tick (0 = not held now; at most 48).
+dir_hold_ticks :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir) -> int {
+	return dir_hold_ticks_at(f, idx, d, 0)
+}
+
+// How many consecutive ticks no direction at all was held, counting back from `ago` (the `n` of f,n,d,d/f).
+neutral_ticks_at :: proc "contextless" (f: ^Fighter, idx: int, ago: int) -> int {
+	n := 0
+	for k in max(ago, 0) ..< HIST48_LEN {
+		cur := hist48_input(f, k)
+		if rel_active(idx, cur, .Fwd) || rel_active(idx, cur, .Back) || rel_active(idx, cur, .Up) || rel_active(idx, cur, .Down) {break}
+		n += 1
+	}
+	return n
+}
+
+// Ticks since the `nth` newest (0 = newest) press edge of `d`, searched over the whole 48 ring; -1 = none. The edge ticks of a
+// motion (f,n,d,d/f: the f edge, the d edge) are read this way, `nth` 1 = the one before.
+press_ago48 :: proc "contextless" (f: ^Fighter, idx: int, d: Rel_Dir, nth := 0) -> int {
+	seen := 0
+	for k in 0 ..= HIST48_LEN - 2 {
+		if dir_pressed_at48(f, idx, d, k) {
+			if seen == nth {return k}
+			seen += 1
+		}
+	}
+	return -1
 }
 
 // Press edge `ago` frames back (raw button newly down AND post-SOCD direction active).

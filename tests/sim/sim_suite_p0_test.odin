@@ -51,6 +51,8 @@ test_p0_happy_move_def_rows_are_pinned :: proc(t: ^testing.T) {
 		// Phase 4 (ADR 0028) chords
 		{48, 13, 2, 27, 16, 42}, {49, 14, 2, 24, 21, 48}, {50, 17, 2, 22, 13, 28}, {51, 23, 2, 26, 17, 35},
 		{52, 16, 2, 26, 16, 32}, {53, 15, 2, 36, 20, 71},
+		// Phase 6a (ADR 0034) FC / WS rows
+		{54, 13, 2, 18, 15, 26}, {55, 14, 2, 22, 13, 64}, {56, 11, 2, 16, 16, 27}, {57, 21, 2, 34, 11, 39},
 	}
 	testing.expect_value(t, len(ATTACKS), len(want))
 	rows := ATTACKS
@@ -96,6 +98,12 @@ test_p0_happy_data_only_fields_are_inert_and_never_applied :: proc(t: ^testing.T
 			want_flags = {.Launches_On_Hit} // Phase 4: Jin launchers, flag only (Phase 10)
 		case 53:
 			want_flags = {.Launches_On_Hit, .High_Crush} // the squat window, ADR 0028
+		case 54, 56:
+			want_flags = {.Unbufferable} // Phase 6a (ADR 0034): WS+1 / WS+4
+		case 55:
+			want_flags = {.Unbufferable, .Launches_On_Hit} // WS+2, the launcher (flag only, Phase 10)
+		case 57:
+			want_flags = {.Unbufferable, .High_Crush, .Launches_On_CH} // FC.d/f+4: the squat window, CH launch (flag only)
 		}
 		testing.expectf(t, r.flags == want_flags, "%s: flags %v", r.name, r.flags)
 	}

@@ -680,6 +680,7 @@ main :: proc() {
 	out("| Run start (2nd `f` press -> Run) | %d f | v2: RUN checked once at dash f%d | ok |\n", runs.start - 2, sim.DASH_RUN_CHECK_FRAME)
 
 	attack_section()
+	stance_section()
 }
 
 // The pad that starts move row `id` as P1 (P1 forward = Right): its button plus the direction of its `dir`.
@@ -756,6 +757,9 @@ link_pad :: proc(parent, to: i32) -> Input {
 // Returns the steps by which the attacker is free before the defender (attacker leaves Attack / defender leaves its stun),
 // the stun kind seen, and whether the hit registered. Drives the real sim (no private access needed).
 measure_advantage :: proc(id: i32, def: Input, ch := false) -> (adv: int, kind: sim.Hit_Kind, ok: bool) {
+	// ADR 0034: a stance row needs its stance first: P1 holds `d` until it is a FULL crouch (the pending window of the first Down press,
+	// then FULL_CROUCH_FRAMES of posture); the press then comes with the release (WS) or with d/f (FC), so every step index shifts by `lead`
+	lead := sim.attack_row(id).stance == .Any ? 0 : int(sim.VERT_PENDING_DOWN + sim.FULL_CROUCH_FRAMES) + 3
 	s: sim.Game_State
 	sim.init(&s)
 	s.fighters[0].pos = {sim.ARENA_RADIUS - sim.FIXED_ONE * 12 / 10, 0}
@@ -763,18 +767,19 @@ measure_advantage :: proc(id: i32, def: Input, ch := false) -> (adv: int, kind: 
 	chain: [8]i32
 	cn := chain_of(id, &chain)
 	press: [8]int // the step each row of the chain is pressed: the first move at step 2, a follow-up on the first step its window opens (the press step is frame 1 of the link)
-	press[0] = 2
+	press[0] = 2 + lead
 	for k in 1 ..< cn {
 		press[k] = press[k - 1] + int(branch_to(chain[k - 1], chain[k]).from) - 1
 	}
 	a_free, d_free := -1, -1
 	was_a, was_d := false, false
-	for i in 0 ..< 220 {
+	for i in 0 ..< 220 + lead {
 		p1, p2 := Input{}, def
+		if i < press[0] && lead > 0 {p1 = {.Down}} // the stance: `d` held right up to the press step
 		for k in 0 ..< cn {
 			if i == press[k] {p1 = k == 0 ? move_pad(chain[0]) : link_pad(chain[k - 1], chain[k])}
 		}
-		if ch && i == 2 {p2 = {.Down, .Right, .B3}} // P2 d/b+3 = the graybox Absolute (row 20, 40 f startup)
+		if ch && i == press[0] {p2 = {.Down, .Right, .B3}} // P2 d/b+3 = the graybox Absolute (row 20, 40 f startup)
 		sim.step(&s, {p1, p2})
 		a, d := &s.fighters[0], &s.fighters[1]
 		in_a := a.state == .Attack
@@ -796,7 +801,7 @@ attack_section :: proc() {
 	fails := 0
 	rows := sim.ATTACKS
 	for m in rows {
-		if !sim.is_move_row(m.id) {continue}
+		if !sim.is_move_row(m.id) || m.stance != .Any {continue} // the stance rows (54.. , ADR 0034) have their own table below
 		id := m.id
 		block_pose := m.level == .Low ? Input{.Down, .Right} : Input{.Right} // P2 faces left: back = Right
 		input := string_input(id)
@@ -872,5 +877,38 @@ row_input :: proc(id: i32) -> string {
 	case .Legs:
 		return fmt.tprintf("%s3+4", pre)
 	}
-	return fmt.tprintf("%s%d", pre, int(sim.attack_button(id)) - int(sim.Button.B1) + 1)
+	n := int(sim.attack_button(id)) - int(sim.Button.B1) + 1
+	switch m.stance { // ADR 0034: the reference notation (`ws1`, `FC.df+4`)
+	case .Rising:
+		return fmt.tprintf("ws%d", n)
+	case .Full_Crouch:
+		return fmt.tprintf("FC.%s%d", pre, n)
+	case .Any:
+	}
+	return fmt.tprintf("%s%d", pre, n)
+}
+
+// The stance rows (Phase 6a, ADR 0034): WS (the Rising window after releasing a full crouch) and FC (a full crouch). Measured with the
+// same driver as the table above after P1 has held `d` into a full crouch; the data columns are `sim.frame_advantage`.
+stance_section :: proc() {
+	out("\n### 10.7 Stance attack rows (Move_Def.stance, ADR 0034)\n\n")
+	out("Rows whose command needs a stance: `WS` = the Rising window (a button pressed with or after the release of a FULL crouch), `FC` = a full crouch (11 f of posture). Measured like 10.6 after P1 held `d` into a full crouch (the press then comes with the release or with d/f); all four are `Unbufferable` (never started from a press made before the fighter was actionable, ADR 0034).\n\n")
+	out("| Row | Input | Level | Startup | Active | Recovery | Total | Blockstun | Hitstun | adv block | sim block | adv hit | sim hit | src | Verified |\n")
+	out("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	fails := 0
+	rows := sim.ATTACKS
+	for m in rows {
+		if !sim.is_move_row(m.id) || m.stance == .Any {continue}
+		block_pose := m.level == .Low ? Input{.Down, .Right} : Input{.Right}
+		ab, hb := sim.frame_advantage(m, .Blocked), sim.frame_advantage(m, .Hit)
+		sb, kb, okb := measure_advantage(m.id, block_pose)
+		sh, kh, okh := measure_advantage(m.id, {})
+		verified := "yes"
+		if !okb || kb != .Blocked || sb != int(ab) || !okh || kh != .Hit || sh != int(hb) {
+			verified = "FAIL"
+			fails += 1
+		}
+		out("| %s | %s | %v | %d | %d | %d | %d | %d | %d | %+d | %+d | %+d | %+d | %v | %s |\n", m.name, row_input(m.id), m.level, m.startup, m.active, m.recovery, sim.attack_total(m), m.blockstun, m.hitstun, ab, sb, hb, sh, m.source, verified)
+	}
+	out("\nStance rows that did not verify: %d.\n", fails)
 }

@@ -130,6 +130,15 @@ hit_stun_length :: sim.hit_stun_length
 is_counter_hit :: sim.is_counter_hit
 Move_Def :: sim.Move_Def
 Move_Source :: sim.Move_Source
+Move_Stance :: sim.Move_Stance // ADR 0034
+HIST48_LEN :: sim.HIST48_LEN
+hist48_input :: sim.hist48_input
+dir_pressed_at48 :: sim.dir_pressed_at48
+dir_hold_ticks :: sim.dir_hold_ticks
+dir_hold_ticks_at :: sim.dir_hold_ticks_at
+neutral_ticks_at :: sim.neutral_ticks_at
+press_ago48 :: sim.press_ago48
+Rel_Dir :: sim.Rel_Dir
 Cmd_Dir :: sim.Cmd_Dir
 move_for_command :: sim.move_for_command
 Branch :: sim.Branch
@@ -183,6 +192,8 @@ released_within :: sim.released_within
 reset_match :: sim.reset_match
 rng_next :: sim.rng_next
 state_hash :: sim.state_hash
+RISING_ATTACK :: sim.RISING_ATTACK
+legacy_hash :: sim.test_legacy_hash // ADR 0034: the hash of the pre-0034 layout (golden proofs)
 step :: sim.step
 vec2_add :: sim.vec2_add
 vec2_length :: sim.vec2_length

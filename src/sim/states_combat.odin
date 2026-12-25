@@ -59,8 +59,21 @@ chord_of :: proc "contextless" (a, b: Button) -> Chord {
 	return .None
 }
 
+// The stance a press is judged in (ADR 0034): Rising = WS, a full crouch = FC, else Any. A move in progress (Attack) has none.
+@(private)
+press_stance :: proc "contextless" (f: ^Fighter) -> Move_Stance {
+	switch {
+	case f.state == .Rising:
+		return .Rising
+	case is_crouch_posture(f.state) && f.hold_age - 1 >= FULL_CROUCH_FRAMES: // the posture frames BEHIND this step, the rule that releases a full crouch into Rising
+		return .Full_Crouch
+	}
+	return .Any
+}
+
 @(private)
 scan_press :: proc "contextless" (f: ^Fighter, idx: int) -> (p: Press) {
+	stance := press_stance(f)
 	ago: [Button]int
 	for &a in ago {
 		a = -1
@@ -108,7 +121,9 @@ scan_press :: proc "contextless" (f: ^Fighter, idx: int) -> (p: Press) {
 	switch {
 	case found:
 		p.kind = .Single
-		p.id = move_for_command(best, p.pad[best])
+		// ADR 0034: a press made before the fighter turned actionable (recovery, stun) never starts an Unbufferable move
+		buffered := int(f.hist_n) - ago[best] < int(f.free_mark)
+		p.id = move_for_command(best, p.pad[best], stance, buffered)
 	case reserved != {}:
 		p.kind = .Inert
 	}
@@ -265,6 +280,9 @@ cancel_single :: proc "contextless" (f: ^Fighter, c: ^Step_Ctx) {
 	if f.state == .Guard {
 		expire_to_neutral(f, GUARD_FRAMES)
 	}
+	if f.state == .Rising { // ADR 0034: a WS press can start from Rising, so the restored window may have run out meanwhile
+		expire_to_neutral(f, RISING_FRAMES)
+	}
 }
 
 // Is the move a single that a reserved partner press can still take back (the ticks right after its press, before any active frame)?
@@ -276,10 +294,14 @@ attack_provisional :: proc "contextless" (f: ^Fighter) -> bool {
 }
 
 // The move was started from a held crouch (Crouch / Crouch_Block / Crouch_Walk / Crouch_Dash): the first CROUCH_START_HURT_FRAMES
-// ticks keep the crouch hurt cylinder (ADR 0031).
+// ticks keep the crouch hurt cylinder (ADR 0031); from the Rising window (WS) the ticks already spent rising count (ADR 0034).
 @(private)
 in_crouch_start :: proc "contextless" (f: ^Fighter) -> bool {
-	return CTRL_CROUCH_START && f.state == .Attack && f.state_frame < CROUCH_START_HURT_FRAMES && is_crouch_posture(f.resume.from)
+	if !CTRL_CROUCH_START || f.state != .Attack || f.state_frame >= CROUCH_START_HURT_FRAMES {return false}
+	// ADR 0034: a move started inside the Rising window (WS) is still rising out of the squat: the crouch cylinder lasts until
+	// CROUCH_START_HURT_FRAMES ticks have passed since the crouch was released (the ticks already spent in Rising count)
+	if f.resume.from == .Rising {return RISING_ATTACK && f.resume.frame + f.state_frame < CROUCH_START_HURT_FRAMES}
+	return is_crouch_posture(f.resume.from)
 }
 
 // Leaving Attack for any reason (timeout, got hit): the move is gone.

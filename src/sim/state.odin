@@ -86,14 +86,19 @@ valid_state :: proc "contextless" (st: Fighter_State) -> bool {
 @(private)
 transition :: proc "contextless" (t: ^State_Table, f: ^Fighter, new: Fighter_State) {
 	was_posture := false
+	was_actionable := true // an invalid (hostile) old state counts as actionable: no mark
 	if valid_state(f.state) {
 		was_posture = is_crouch_posture(f.state)
+		was_actionable = is_actionable(f.state)
 		if h := t[f.state].exit; h != nil {
 			h(f)
 		}
 	}
 	f.state = new // the only assignment of Fighter.state outside tests (guarded by a source-scan test)
 	f.state_frame = 0
+	if !was_actionable && is_actionable(new) {
+		f.free_mark = f.hist_n // ADR 0034: the step the fighter turned actionable; an Unbufferable move needs a press at or after it
+	}
 	if was_posture && !is_crouch_posture(new) {
 		f.hold_age = 0 // the crouch-posture counter ends with the posture (an enter hook below may start its own use)
 	}
@@ -107,6 +112,17 @@ transition :: proc "contextless" (t: ^State_Table, f: ^Fighter, new: Fighter_Sta
 		f.kd_orient = 0
 		f.kd_stay = 0
 	}
+}
+
+// Can a press start an attack from this state (the free ground states: walking, crouching, Run, Guard, and the Rising window)?
+// The inverse is a lockout (recovery, stun, dash, jump ...): leaving one for a free state sets Fighter.free_mark (ADR 0034).
+@(private)
+is_actionable :: proc "contextless" (st: Fighter_State) -> bool {
+	#partial switch st {
+	case .Neutral, .Walk_F, .Walk_B, .Crouch, .Crouch_Block, .Crouch_Walk, .Run, .Guard, .Rising:
+		return true
+	}
+	return false
 }
 
 // The crouch posture: Fighter.hold_age counts its frames across these states (full crouch, ADR 0014).

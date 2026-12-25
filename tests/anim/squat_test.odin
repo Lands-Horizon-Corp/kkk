@@ -43,7 +43,7 @@ dir_input :: proc(d: sim.Cmd_Dir) -> sim.Input {
 row_script :: proc(id: i32, out: ^[dynamic]Seg) -> bool {
 	row := sim.attack_row(id)
 	if .String_Link not_in row.flags {
-		pre := (row.dir == .D || row.dir == .DB) ? D : N
+		pre := (row.dir == .D || row.dir == .DB || row.stance != .Any) ? D : N // ADR 0034: a stance row (WS / FC) starts from a held full crouch
 		append(out, Seg{pre, 30})
 		inp := dir_input(row.dir) + sim.attack_press(row.id)
 		append(out, Seg{inp, 1}, Seg{inp - BTN4, 2})
@@ -167,7 +167,7 @@ test_squat_non_crushing_moves_keep_the_head_inside_the_standing_cylinder :: proc
 		testing.expectf(t, a0 >= 0, "%s never ran", row.name)
 		if a0 < 0 {continue}
 		seen += 1
-		from_crouch := (row.dir == .D || row.dir == .DB) && .String_Link not_in row.flags
+		from_crouch := (row.dir == .D || row.dir == .DB || row.stance != .Any) && .String_Link not_in row.flags
 		late := 0
 		for i in a0 ..= a1 {
 			r := &recs[i]
@@ -178,7 +178,7 @@ test_squat_non_crushing_moves_keep_the_head_inside_the_standing_cylinder :: proc
 			testing.expectf(t, from_crouch && r.sf < CROUCH_EXIT_EASE, "%s frame %d: head top %v m left the standing cylinder", row.name, r.sf + 1, head_top(r))
 		}
 		testing.expectf(t, late <= (from_crouch ? CROUCH_EXIT_EASE : 0), "%s: %d low ticks", row.name, late)
-		if from_crouch { // the same move from a stand is strict on every tick
+		if from_crouch && row.stance == .Any { // the same move from a stand is strict on every tick (a stance move has no stand version)
 			inp := dir_input(row.dir) + sim.attack_press(row.id)
 			st := run_script([]Seg{{N, 30}, {inp, 1}, {inp - BTN4, 2}, {N, 80}}, {p1 = {-3, 0}, p2 = {3, 0}}, true)
 			defer delete(st)

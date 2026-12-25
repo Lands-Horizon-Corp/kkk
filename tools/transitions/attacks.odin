@@ -117,14 +117,14 @@ probe_attack_in :: proc(st: State) {
 		if !ok {return}
 	}
 	in_ok[st] = true
-	// a crouch dash whose `d` is released at its end lands in the Rising window (WS moves are Phase 6): hold the pad through it
-	padn := st == .Crouch_Dash ? 20 : 2
+	// ADR 0034: a Rising window accepts an attack press at once, so every state is probed with the same 2 f tap
+	padn := 2
 	tr := new(Trace)
 	defer free(tr)
 	for c, ci in ACLASSES {
 		cell := &in_cells[st][ci]
 		cell.e = -1
-		want := c.chord != .None ? sim.chord_for_command(c.chord, c.dir) : sim.move_for_command(c.btn, c.dir)
+		want := c.chord != .None ? sim.chord_for_command(c.chord, c.dir) : sim.move_for_command(c.btn, c.dir, st == .Rising ? .Rising : .Any)
 		pr: [2]^Trace
 		for who in 0 ..< 2 {
 			pr[who] = new(Trace)
@@ -167,6 +167,8 @@ probe_attack_in :: proc(st: State) {
 			run(tr, snaps[0], 0, &p, min(N_STEPS, cell.e + 8))
 			n, _, _ := attack_entries(tr, t0)
 			honoured := n >= 0 && n <= cell.e
+			// the f of f+<button> pressed after CROUCH_DASH_CHAIN_FRAME is the CD>Dash_F cancel (a double-tap of f), not a lost press
+			if !honoured && st == .Crouch_Dash && tr.st[min(t0 + 1, tr.n)] == .Dash_F {honoured = true}
 			if k <= 4 {
 				if honoured && ok_run {cell.k = k} else {ok_run = false}
 				if !honoured {
@@ -216,6 +218,12 @@ build_row :: proc(id: i32, who: int, sf: int) -> (g: Game, ok: bool) {
 		}
 		if me.state != .Attack || me.atk != id || me.state_frame != 0 {return}
 	} else {
+		// ADR 0034: a stance row (WS / FC) is pressed out of a held full crouch (8 f pending + 11 f full + margin)
+		if row.stance != .Any {
+			for _ in 0 ..< 30 {
+				step_with(&s, who, D, {})
+			}
+		}
 		step_with(&s, who, pad_of(id), {})
 		if me.state != .Attack || me.atk != id {return}
 	}

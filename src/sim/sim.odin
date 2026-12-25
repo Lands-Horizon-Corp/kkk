@@ -110,6 +110,10 @@ sanitize :: proc "contextless" (f: ^Fighter) {
 	for &h in f.input_hist {
 		h &= ALL_BUTTONS_MASK
 	}
+	for &h in f.input_hist48 {
+		h &= ALL_BUTTONS_MASK
+	}
+	f.free_mark = clamp(f.free_mark, 0, f.hist_n) // ADR 0034
 	if f.state == .Jump || f.state == .Air_Hit { // the two airborne states share the bounds
 		f.y = clamp(f.y, 0, JUMP_Y_CAP)
 		f.vy = clamp(f.vy, -2 * JUMP_VY, 2 * JUMP_VY)

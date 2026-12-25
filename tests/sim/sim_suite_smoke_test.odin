@@ -7,7 +7,10 @@ import "core:fmt"
 import "core:log"
 import "core:testing"
 
-GOLDEN_KBD_HASH: u64 : 0x8c818f34e5151f37 // ADR 0031: LAYOUT CHANGE ONLY (Fighter 164 -> 192 B, Game_State 336 -> 392 B); the per-frame dump of every Fighter field except the two new ones is IDENTICAL to HEAD 53412d1 for all 71 frames (0 differing lines), and the lockstep replay of the old trajectory by the new code differs in 0 of 142 fighter-ticks. Previous value 0x6626591fe40ec77. Older note: ADR 0019 (Phase 1): UNCHANGED, the script has no attack bits; per-frame dump identical to the pre-Phase-1 tree for all 71 frames. ADR 0015: UNCHANGED (per-frame dump identical to the pre-ADR-0015 tree with all four switches on). ADR 0014: every field except the new crouch-posture counter (hold_age counts the posture frames now) is identical for all frames of the script (per-frame diff vs the pre-ADR-0014 tree with hold_age zeroed in the crouch states: 0 differing lines), so only the hash value changes. Old 0xbc59aded461c65df. (layout change only: Fighter 156 -> 164 B, kd_orient + kd_stay; this script has no attack bits; old 0xa918e557069d6d7f) kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
+// ADR 0034: the ADR 0031 golden kept as the hash of the pre-0034 layout (see LEGACY_HASH_900): unchanged = identical trajectory.
+LEGACY_KBD_HASH: u64 : 0x8c818f34e5151f37
+
+GOLDEN_KBD_HASH: u64 : 0x37885ace5d2fff03 // ADR 0034 (Phase 6a): LAYOUT CHANGE ONLY (Fighter 192 -> 292 B, Game_State 392 -> 592 B); the pre-0034 layout hash (LEGACY_KBD_HASH, asserted) equals the ADR 0031 golden, so the 71 frames are bit-identical to HEAD 5db0304. Previous value 0x8c818f34e5151f37 (ADR 0031 layout). Older note: ADR 0031: LAYOUT CHANGE ONLY (Fighter 164 -> 192 B, Game_State 336 -> 392 B); the per-frame dump of every Fighter field except the two new ones is IDENTICAL to HEAD 53412d1 for all 71 frames (0 differing lines), and the lockstep replay of the old trajectory by the new code differs in 0 of 142 fighter-ticks. Previous value 0x6626591fe40ec77. Older note: ADR 0019 (Phase 1): UNCHANGED, the script has no attack bits; per-frame dump identical to the pre-Phase-1 tree for all 71 frames. ADR 0015: UNCHANGED (per-frame dump identical to the pre-ADR-0015 tree with all four switches on). ADR 0014: every field except the new crouch-posture counter (hold_age counts the posture frames now) is identical for all frames of the script (per-frame diff vs the pre-ADR-0014 tree with hold_age zeroed in the crouch states: 0 differing lines), so only the hash value changes. Old 0xbc59aded461c65df. (layout change only: Fighter 156 -> 164 B, kd_orient + kd_stay; this script has no attack bits; old 0xa918e557069d6d7f) kbd_script(4, 3) with P2 mirrored; changes only with deliberate sim changes
 
 @(test)
 test_smoke_init_spawn :: proc(t: ^testing.T) {
@@ -100,6 +103,7 @@ test_smoke_golden_kbd_hash :: proc(t: ^testing.T) {
 	}
 	h := state_hash(&s)
 	testing.expectf(t, h == GOLDEN_KBD_HASH, "KBD golden changed: 0x%x", h)
+	testing.expectf(t, legacy_hash(&s) == LEGACY_KBD_HASH, "ADR 0034: the pre-0034 layout of the KBD script changed: 0x%x", legacy_hash(&s))
 }
 
 // ---- SKILL LADDER ----

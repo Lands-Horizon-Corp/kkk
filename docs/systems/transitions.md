@@ -22,7 +22,7 @@ Duration = steps in the state under its baseline input (`-` = leaves only when t
 | Pre_Jump | 8 f | Jump | 1 f | 1 | 20 | n/a |
 | Jump | 26 f | Landing | 0 f | 0 | 19 | n/a |
 | Crouch_Block | - | - | 0 f | 0 | 0 | Neutral (L0) |
-| Rising | 7 f | Neutral | 0 f | 0 | 8 | n/a |
+| Rising | 7 f | Neutral | 0 f | 0 | 2 | n/a |
 | Guard | 8 f | Neutral | 0 f | 0 | 6 | n/a |
 | Attack | 27 f | Neutral | 0 f | 1 | 15 | n/a |
 | Hit_Stun | 26 f | Neutral | 25 f | 1 | 21 | n/a |
@@ -434,13 +434,13 @@ Duration: 7 f then Neutral. Lockout: 0 f.
 | f,f | **cancel** Dash_F | Dash_F (L0) |
 | b,b | **cancel** Backdash | Backdash (L0) |
 | f,n,d,d/f | **cancel** Crouch_Dash | Crouch_Dash (L0) |
-| 1 | ignore (from f7: Attack, look-back 4) | - |
-| 2 | ignore (from f7: Attack, look-back 4) | - |
-| 3 | ignore (from f7: Attack, look-back 4) | - |
-| 4 | ignore (from f7: Attack, look-back 4) | - |
-| 1+2 | ignore (from f7: Attack, look-back 4) | - |
-| 3+4 | ignore (from f7: Attack, look-back 4) | - |
-| d+1 | buffer Crouch (L5, look-back 4) | Crouch (L5) |
+| 1 | **cancel** Attack | Attack (L0) |
+| 2 | **cancel** Attack | Attack (L0) |
+| 3 | **cancel** Attack | Attack (L0) |
+| 4 | **cancel** Attack | Attack (L0) |
+| 1+2 | **cancel** Attack | Attack (L0) |
+| 3+4 | **cancel** Attack | Attack (L0) |
+| d+1 | **cancel** Attack | Attack (L0) |
 | f+3+4 | held-only Walk_F (L6) | - |
 
 #### Guard
@@ -1188,12 +1188,12 @@ Duration: 14 f then Rising. Lockout: 5 f.
 | f,f | buffer Dash_F (L2, look-back 2) | Dash_F (L2) |
 | b,b | buffer Guard (L2, look-back 2) | Guard (L2) |
 | f,n,d,d/f | buffer Crouch_Dash (L9, look-back 0) | Crouch_Dash (L9) |
-| 1 | ignore (from f21: Attack, look-back 4) | - |
-| 2 | ignore (from f21: Attack, look-back 4) | - |
-| 3 | ignore (from f21: Attack, look-back 4) | - |
-| 4 | ignore (from f21: Attack, look-back 4) | - |
-| 1+2 | ignore (from f21: Attack, look-back 4) | - |
-| 3+4 | ignore (from f21: Attack, look-back 4) | - |
+| 1 | ignore (from f14: Attack, look-back 4) | - |
+| 2 | ignore (from f14: Attack, look-back 4) | - |
+| 3 | ignore (from f14: Attack, look-back 4) | - |
+| 4 | ignore (from f14: Attack, look-back 4) | - |
+| 1+2 | ignore (from f14: Attack, look-back 4) | - |
+| 3+4 | ignore (from f14: Attack, look-back 4) | - |
 | d+1 | held-only Crouch (L13) | - |
 | f+3+4 | held-only Walk_F (L20) | - |
 

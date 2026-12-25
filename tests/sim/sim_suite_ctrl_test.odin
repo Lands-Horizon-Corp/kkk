@@ -520,7 +520,7 @@ CT_CROUCH_MOVES := [?]CT_Crouch_Move {
 	{{.Down, .Right}, {.Down, .Right, .B1}, 9}, // d/f+1
 	{{.Down, .Right}, {.Down, .Right, .B2}, 10}, // d/f+2
 	{{.Down, .Right}, {.Down, .Right, .B3}, 28}, // d/f+3
-	{{.Down, .Right}, {.Down, .Right, .B4}, 29}, // d/f+4
+	{{.Down, .Right}, {.Down, .Right, .B4}, 57}, // d/f+4 after a 24 frame hold = a FULL crouch: FC.d/f+4 (ADR 0034; the short-crouch d/f+4 is row 29, tested in p6a)
 	{{.Down}, {.Down, .B2}, 2}, // d+2: no row, the neutral right jab
 	{{.Down, .Left}, {.Down, .Left, .B1}, 1}, // d/b+1: no row, the neutral jab
 }

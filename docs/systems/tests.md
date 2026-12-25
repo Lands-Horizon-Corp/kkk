@@ -26,7 +26,7 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 | Goal | Command |
 | --- | --- |
 | everything | `make test` (= `scripts/build.py test tests/sim`, `tests/pace`, `tests/anim`) |
-| one category | `make test-cat CAT=<happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans trans2 p0 p1 p2 p3 p4 p5 xphase socd ctrl>`; `scripts/test_cat.py` scans `tests/sim/sim_suite_*_test.odin` for the `test_<cat>_` name prefix and passes `-define:ODIN_TEST_NAMES=sim_tests.<name>,...` |
+| one category | `make test-cat CAT=<happy sad poison chaos integ smoke sync zero ladder upwin block atk state kd wake face roll crouch bt land rise wall cdchain ease trans trans2 p0 p1 p2 p3 p4 p5 p6a xphase socd ctrl>`; `scripts/test_cat.py` scans `tests/sim/sim_suite_*_test.odin` for the `test_<cat>_` name prefix and passes `-define:ODIN_TEST_NAMES=sim_tests.<name>,...` |
 | one test | `python3 scripts/build.py test tests/sim -define:ODIN_TEST_NAMES=sim_tests.test_happy_kbd_loop_4_cycles` (`anim_tests.`, `pace_tests.` for the others) |
 | heavy fuzz | `make fuzz` (`-define:FUZZ_ITERS=2000000`, about 3.5 minutes) |
 | type-check and vet | `make check` (includes `tests/*` with `-vet -strict-style`) |
@@ -55,6 +55,10 @@ Odin builds one package per directory and a test package can only see the PUBLIC
 ## Cross-phase category `xphase` (ADR 0026)
 
 `tests/sim/sim_suite_xphase_test.odin`, 11 tests, `make test-cat CAT=xphase` (about 17 s). Coverage numbers printed by the run: 60 families (43 attack families) reach 43 of 43 move rows; (a) 26 620 presses from the movement states start the right row and 4 840 are buffer-lost lockout presses, each followed by a later accepted press; 1 804 placed state x command cells (wake-up, rolls, stuns, back-turned, landing) plus 220 never-attack cells; (b) 60 seeds x 600 frames x 2 players (2 332 moves, 925 string links, 504 hits); (c) determinism, mirror and rollback on the same 60 streams; (d) 215 row x pose cells; (e) 43 move rows of the movement.md table, 79 advantage cells re-measured in the real sim; (f) 8 crossing chains x 2 defenders and 6 mixup sequences x 2 guards.
+
+## Category `p6a` (ADR 0034, Phase 6a)
+
+`tests/sim/sim_suite_p6a_test.odin`, 29 tests, `make test-cat CAT=p6a`. The 48-tick ring (happy, hold length, neutral length, edges, wrap, sad, zero, poison, sync, mirror), `Unbufferable` (flag, `move_for_command` skip, `free_mark` rule), WS start on release and window edges, FC boundary, frame data of rows 54..57 played by the sim (P1 / P2, block, hit, CH), defence parity (Guard / Crouch_Block / Back-turned), crush, latency, rollback at window edges, chaos, docs pin. Generic tests (p0, p1, p2, p5, trans2, xphase) are stance-aware. The sim is now 714 tests (was 685).
 
 ## Category `p5` (ADR 0033, Phase 5 gate)
 

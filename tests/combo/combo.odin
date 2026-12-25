@@ -176,6 +176,16 @@ S_R13 := [?]Seg{{P1 | K3, 2}, {N, 1}} // reserved: throw pair, inert
 @(private)
 S_R24 := [?]Seg{{P2 | K4, 2}, {N, 1}} // reserved: throw pair, inert
 
+// Phase 6a stance moves (ADR 0034): a held full crouch (22 f: 8 f of Down pending, 11 f of posture), then the release + button (WS) or d/f + button (FC) on one step.
+@(private)
+S_WS1 := [?]Seg{{D, 22}, {P1, 2}, {N, 1}}
+@(private)
+S_WS2 := [?]Seg{{D, 22}, {P2, 2}, {N, 1}}
+@(private)
+S_WS4 := [?]Seg{{D, 22}, {K4, 2}, {N, 1}}
+@(private)
+S_FCDF4 := [?]Seg{{D, 22}, {DF | K4, 2}, {N, 1}}
+
 FAMILIES := [?]Family {
 	{"idle", S_IDLE[:], false},
 	{"walk_f", S_WALK_F[:], false},
@@ -250,6 +260,11 @@ FAMILIES := [?]Family {
 	{"3~4 (2 f)", S_C3__4[:], true},
 	{"1+3 (reserved)", S_R13[:], true},
 	{"2+4 (reserved)", S_R24[:], true},
+	// Phase 6a (ADR 0034; appended: DEFENCES indices stay valid)
+	{"WS+1", S_WS1[:], true},
+	{"WS+2", S_WS2[:], true},
+	{"WS+4", S_WS4[:], true},
+	{"FC.d/f+4", S_FCDF4[:], true},
 }
 
 FAMILY_COUNT :: len(FAMILIES)

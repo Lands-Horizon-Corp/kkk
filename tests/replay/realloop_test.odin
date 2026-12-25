@@ -29,12 +29,18 @@ Realloop_Case :: struct {
 //                 Dash_F), Up (344, 1007: Neutral -> Pre_Jump), b,b (412, 1075: Walk_B -> Backdash), d,d (480, 1143: Neutral -> Sidestep) out of a jab recovery,
 //                 and the cancelled single of a reserved pair (737, 780, 1400, 1443: Neutral/0 -> Neutral/13 or /43, the fighter keeps the frame count of the
 //                 state it was in). The knockdown + roll that opens it gives the coverage test the states the random sessions lost when their paths moved.
+// ADR 0034 (Phase 6a; Fighter 192 -> 292 B, so every hash moved by the layout alone). PROOF for the five older recordings: `sim.test_legacy_hash`
+// (header + the first 192 bytes of each fighter = the pre-0034 layout) after EVERY tick equals the same dump with `-define:RISING_ATTACK=false`
+// (0 differing ticks of 2400 / 2400 / 3000 / 4314 / 1569), and its final value equals the previous expected hash of each file (0xdffebd79e4d6297b,
+// 0x0e358ffd653df857, 0x749f4c8e2b001267, 0xee269782f2f023ba, 0x3eaa37a3dfc14606). So the Rising attack and the new rows never fire in them; the new
+// hashes below differ by the 100 appended bytes only. `stance_attacks` is NEW (scripts/gen_recordings.py): WS+1 / WS+2 / WS+4 / FC.d/f+4.
 REALLOOP_CASES :: [?]Realloop_Case {
-	{"assets/recordings/p1_offence.kkkrec", 2400, 0xdffebd79e4d6297b},
-	{"assets/recordings/p2_offence.kkkrec", 2400, 0x0e358ffd653df857},
-	{"assets/recordings/mixed_session.kkkrec", 3000, 0x749f4c8e2b001267},
-	{"assets/recordings/tour.kkkrec", 4314, 0xee269782f2f023ba},
-	{"assets/recordings/control_feel.kkkrec", 1569, 0x3eaa37a3dfc14606},
+	{"assets/recordings/p1_offence.kkkrec", 2400, 0x0e8193bc7e07bcfd},
+	{"assets/recordings/p2_offence.kkkrec", 2400, 0xa17595d55876985c},
+	{"assets/recordings/mixed_session.kkkrec", 3000, 0xb4f9f6dba4080292},
+	{"assets/recordings/tour.kkkrec", 4314, 0x4a5f570814dd004e},
+	{"assets/recordings/control_feel.kkkrec", 1569, 0x56e8323ca2bc6ea3},
+	{"assets/recordings/stance_attacks.kkkrec", 2002, 0xc62929e6aca0fa9a},
 }
 
 @(test)

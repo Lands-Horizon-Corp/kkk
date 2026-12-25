@@ -34,6 +34,7 @@ Keep this current. One line per doc. Agents read this first.
 ## Decisions
 
 - [0033 Attack verification gate](decisions/0033-attack-verification-gate.md) — accepted (Phase 5: `make gate`, framedata page + Jin deviation allow-list, punish-floor audit, input-latency page pinned to the State enum, category p5, hitstop options left to the user; no sim change, goldens unchanged)
+- [0034 Stance attacks, 48-tick ring](decisions/0034-stance-attacks-hist48.md) — accepted (Phase 6a: `input_hist48`, `Unbufferable` + `free_mark`, rows 54..57 WS / FC, Rising attack, golden proof)
 - [0001 Rendering: raylib](decisions/0001-rendering-raylib.md) — superseded by 0004
 - [0004 Rendering: sokol 3D](decisions/0004-rendering-sokol-3d.md) — accepted
 - [0005 Sim math: fixed-point](decisions/0005-sim-math-float-vs-fixed.md) — accepted

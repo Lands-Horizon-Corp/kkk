@@ -9,7 +9,16 @@ package sim_tests
 import "core:fmt"
 import "core:testing"
 
-GOLDEN_COMBAT_HASH: u64 : 0xfa251f3fab042c5 // ADR 0031 (control feel: buffered movement, held-crouch hurt cylinder, clean reserved-chord cancel). LAYOUT: Fighter 164 -> 192 B (Resume, btn_mark), Game_State 336 -> 392 B, so every hash changes by size alone. PROOF per script (tests/sim zz dump, removed after use): per-frame dump of EVERY Fighter field except the two new ones, old tree = HEAD 53412d1 vs new tree. (1) With -define:CTRL_BUFFER=false CTRL_CROUCH_START=false CTRL_CLEAN_CANCEL=false the new tree is IDENTICAL to the old one for every frame of this script (and of the other two golden scripts). (2) Lockstep: the OLD trajectory (every tick's full Game_State + both pads recorded from the ablated tree) is replayed one step at a time by the NEW code, so every tick starts from an identical state; In this script the buffered-movement rule fires once, at index 362 (P1: a Hit_Stun ends with a fresh Up edge on the exit step itself, so the live jump rule gives Pre_Jump in both trees): the game fields are IDENTICAL, only P1.cancel_mark differs (296 old, 363 new: the new rule consumes the press, the old live jump did not), and that one field differs for 113 frames (362..474) until a later consume overwrites it; every other field of both fighters is identical for all 900 frames, so the hash moves by the watermark and the layout, not by behaviour. Lockstep: 0 of 1800 fighter-ticks differ in game fields (1 differs in the watermark only). Previous value 0xcf8f32bc0962caf5. Older note: ADR 0028 (Phase 4 chords): per-frame dumps (every field of both fighters, 900 frames, old tree = HEAD 5192008 vs new) are IDENTICAL for frames 0..313 and differ first at index 314: P2 presses d/b + 1 + 3 on ONE frame (a reserved throw pair, 1+3), the old table started the d/f+1 mid punch (lowest button wins, atk 9), the new resolver keeps the pair inert (P2 enters Crouch_Walk, no move); every later difference follows from that one press. GOLDEN_HASH_900 and GOLDEN_KBD_HASH are unchanged. Previous value 0x899389b7efefa058 (ADR 0023). Older note: ADR 0023 (Phase 2 leg moves): per-frame dumps (every field of both fighters, 900 frames, old tree = HEAD 5c6b157 vs new) are IDENTICAL until frame index 560 and differ first at index 561: P2 presses b+3 (back + button 3) in Neutral, the old table starts the graybox row 3 (atk 3), the new table starts row 26 b+3 (atk 26); 339 of 900 frames differ afterwards. Ablation (rows 3 / 4 restored to the old data, kicks ignore the direction): IDENTICAL for all 900 frames of this script, of the GOLDEN_HASH_900 script and of the KBD script, so every other Phase 2 change (tracking, crush, forced crouch, stance bits, sanitize) is inert here. GOLDEN_HASH_900 and GOLDEN_KBD_HASH are unchanged (identical dumps). Previous value 0xe9706f5d4a65bb71 (ADR 0022)
+// ADR 0034: the ADR 0031 golden kept as the hash of the pre-0034 layout (see LEGACY_HASH_900): unchanged = identical trajectory.
+// With RISING_ATTACK on the legacy layout hash moves with the one intended rule (see GOLDEN_COMBAT_HASH: first divergence at tick 82); with the
+// switch off it is the ADR 0031 golden (the ablation proof).
+when RISING_ATTACK {
+	LEGACY_COMBAT_HASH: u64 : 0xb778bdf9e3b43178
+} else {
+	LEGACY_COMBAT_HASH: u64 : 0xfa251f3fab042c5
+}
+
+GOLDEN_COMBAT_HASH: u64 : 0x65a95d70ebfc27f9 // ADR 0034 (Phase 6a): LAYOUT (Fighter 192 -> 292 B, Game_State 392 -> 592 B) AND ONE INTENDED RULE: a button pressed with the release of a FULL crouch (or inside the 7 f Rising window) now starts its move at once (WS rows 54..56, else the plain row) instead of being buffered until the window ends. PROOF (per-tick dump of the 192 legacy bytes of both fighters + state / atk / state_frame, 900 ticks, old tree = HEAD 5db0304 vs new): (1) with -define:RISING_ATTACK=false the new tree is IDENTICAL for all 1800 fighter-ticks (0 differing lines) and sim.test_legacy_hash equals the old golden 0xfa251f3fab042c5 (this is what LEGACY_COMBAT_HASH asserts when the switch is off); so the stance rows, the 48 ring, free_mark and the Unbufferable flag are inert here. (2) With the rule on, the FIRST differing tick is index 82, P2: it holds d for 18 ticks (Crouch, hold_age 19 = a full crouch), then presses f+1 on the tick it releases d; old = Rising (the press waits in the 4 f buffer, then is lost when Rising ends 7 f later, no move), new = Attack row 1 at state_frame 0 (no f+1 row, the plain jab, started out of Rising on the release step). The fighters' paths then diverge (1604 of 1800 fighter-ticks differ afterwards, every one a consequence of that one start). Previous value 0xfa251f3fab042c5 (ADR 0031 layout). Older note: ADR 0031 (control feel: buffered movement, held-crouch hurt cylinder, clean reserved-chord cancel). LAYOUT: Fighter 164 -> 192 B (Resume, btn_mark), Game_State 336 -> 392 B, so every hash changes by size alone. PROOF per script (tests/sim zz dump, removed after use): per-frame dump of EVERY Fighter field except the two new ones, old tree = HEAD 53412d1 vs new tree. (1) With -define:CTRL_BUFFER=false CTRL_CROUCH_START=false CTRL_CLEAN_CANCEL=false the new tree is IDENTICAL to the old one for every frame of this script (and of the other two golden scripts). (2) Lockstep: the OLD trajectory (every tick's full Game_State + both pads recorded from the ablated tree) is replayed one step at a time by the NEW code, so every tick starts from an identical state; In this script the buffered-movement rule fires once, at index 362 (P1: a Hit_Stun ends with a fresh Up edge on the exit step itself, so the live jump rule gives Pre_Jump in both trees): the game fields are IDENTICAL, only P1.cancel_mark differs (296 old, 363 new: the new rule consumes the press, the old live jump did not), and that one field differs for 113 frames (362..474) until a later consume overwrites it; every other field of both fighters is identical for all 900 frames, so the hash moves by the watermark and the layout, not by behaviour. Lockstep: 0 of 1800 fighter-ticks differ in game fields (1 differs in the watermark only). Previous value 0xcf8f32bc0962caf5. Older note: ADR 0028 (Phase 4 chords): per-frame dumps (every field of both fighters, 900 frames, old tree = HEAD 5192008 vs new) are IDENTICAL for frames 0..313 and differ first at index 314: P2 presses d/b + 1 + 3 on ONE frame (a reserved throw pair, 1+3), the old table started the d/f+1 mid punch (lowest button wins, atk 9), the new resolver keeps the pair inert (P2 enters Crouch_Walk, no move); every later difference follows from that one press. GOLDEN_HASH_900 and GOLDEN_KBD_HASH are unchanged. Previous value 0x899389b7efefa058 (ADR 0023). Older note: ADR 0023 (Phase 2 leg moves): per-frame dumps (every field of both fighters, 900 frames, old tree = HEAD 5c6b157 vs new) are IDENTICAL until frame index 560 and differ first at index 561: P2 presses b+3 (back + button 3) in Neutral, the old table starts the graybox row 3 (atk 3), the new table starts row 26 b+3 (atk 26); 339 of 900 frames differ afterwards. Ablation (rows 3 / 4 restored to the old data, kicks ignore the direction): IDENTICAL for all 900 frames of this script, of the GOLDEN_HASH_900 script and of the KBD script, so every other Phase 2 change (tracking, crush, forced crouch, stance bits, sanitize) is inert here. GOLDEN_HASH_900 and GOLDEN_KBD_HASH are unchanged (identical dumps). Previous value 0xe9706f5d4a65bb71 (ADR 0022)
 
 duel_init :: proc(s: ^Game_State) {
 	init(s)
@@ -665,16 +674,16 @@ test_happy_atk_buffered_through_lockout :: proc(t: ^testing.T) {
 		init(&s)
 		s.fighters[0].pos = {fixed_neg(FIXED_ONE * 5), 0}
 		update_facing(&s)
-		s.fighters[0].state = .Rising // a lockout with no attack rule (Guard attacks since ADR 0022): free again at state_frame RISING_FRAMES
+		s.fighters[0].state = .Wake_Stand // a lockout with no attack rule (Guard attacks since ADR 0022, Rising since ADR 0034): free again at state_frame WAKE_STAND_FRAMES
 		started := -1
-		for i in 0 ..< RISING_FRAMES + 2 {
+		for i in 0 ..< WAKE_STAND_FRAMES + 2 {
 			p: Input
-			if i == RISING_FRAMES - 1 - early {p = {.B1}}
+			if i == WAKE_STAND_FRAMES - 1 - early {p = {.B1}}
 			step(&s, {p, {}})
 			if started < 0 && s.fighters[0].state == .Attack {started = i}
 		}
 		if early <= ATTACK_BUFFER_FRAMES {
-			testing.expectf(t, started == RISING_FRAMES - 1, "early=%d started at %d", early, started)
+			testing.expectf(t, started == WAKE_STAND_FRAMES - 1, "early=%d started at %d", early, started)
 		} else {
 			testing.expectf(t, started < 0, "early=%d should be lost (started %d)", early, started)
 		}
@@ -684,7 +693,7 @@ test_happy_atk_buffered_through_lockout :: proc(t: ^testing.T) {
 // ---- SAD: attacks that must not start ----
 @(test)
 test_sad_atk_ignored_in_committed_states :: proc(t: ^testing.T) {
-	for st in ([?]Fighter_State{.Sidestep, .Dash_F, .Backdash, .Pre_Jump, .Jump, .Rising, .Hit_Stun, .Block_Stun}) { // Sidewalk, Run and Guard start attacks since ADR 0022 (trans2 tests)
+	for st in ([?]Fighter_State{.Sidestep, .Dash_F, .Backdash, .Pre_Jump, .Jump, .Hit_Stun, .Block_Stun}) { // Sidewalk, Run and Guard start attacks since ADR 0022 (trans2 tests)
 		s: Game_State
 		init(&s)
 		s.fighters[0].pos = {fixed_neg(FIXED_ONE * 5), 0}
@@ -954,6 +963,7 @@ test_sync_atk_script_contains_combat :: proc(t: ^testing.T) {
 test_smoke_atk_golden_hash :: proc(t: ^testing.T) {
 	a, _ := atk_golden_run(900)
 	testing.expectf(t, state_hash(&a) == GOLDEN_COMBAT_HASH, "combat golden changed: 0x%x", state_hash(&a))
+	testing.expectf(t, legacy_hash(&a) == LEGACY_COMBAT_HASH, "ADR 0034: the pre-0034 layout of the combat script changed: 0x%x", legacy_hash(&a))
 }
 
 @(test)

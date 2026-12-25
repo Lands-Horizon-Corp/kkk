@@ -207,6 +207,10 @@ check_invariants :: proc(s: ^Game_State, steps: int) -> string {
 		for h in f.input_hist {
 			if h & ~u16(ALL_BUTTONS_MASK) != 0 {return "input_hist has junk bits"}
 		}
+		for h in f.input_hist48 {
+			if h & ~u16(ALL_BUTTONS_MASK) != 0 {return "input_hist48 has junk bits"}
+		}
+		if f.free_mark < 0 || f.free_mark > f.hist_n {return "free_mark out of range"}
 		fl := vec2_length(f.face)
 		if f.state != .Jump && (fl < FIXED_ONE - FIXED_ONE / 32 || fl > FIXED_ONE + FIXED_ONE / 32) {return "face not unit length"}
 	}

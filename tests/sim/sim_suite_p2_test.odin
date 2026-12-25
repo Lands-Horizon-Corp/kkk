@@ -679,14 +679,14 @@ test_p2_sad_up_and_opposite_cardinals_never_select_a_kick_move :: proc(t: ^testi
 }
 
 @(test)
-test_p2_sad_ws_kicks_from_the_crouch_rise_are_not_built :: proc(t: ^testing.T) {
-	// WS+4 (and every other attack out of Rising) is Phase 6: Rising ignores attack buttons
-	for btn in ([?]Button{.B3, .B4}) {
+test_p2_happy_ws_kicks_out_of_the_crouch_rise_are_built_in_phase_6a :: proc(t: ^testing.T) {
+	// ADR 0034 (Phase 6a): WS+4 (row 56) is built; WS+3 has no row of its own and is the plain left kick. Both start out of Rising at once.
+	for e in ([?][2]i32{{i32(Button.B3), 3}, {i32(Button.B4), 56}}) {
 		s: Game_State
 		init(&s)
 		enter_state(&s.fighters[0], .Rising)
-		step(&s, {{btn}, {}})
-		testing.expectf(t, s.fighters[0].state != .Attack, "%v started an attack out of Rising", btn)
+		step(&s, {{Button(e[0])}, {}})
+		testing.expectf(t, s.fighters[0].state == .Attack && s.fighters[0].atk == e[1], "%v out of Rising started %v row %d, want row %d", Button(e[0]), s.fighters[0].state, s.fighters[0].atk, e[1])
 	}
 }
 

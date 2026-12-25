@@ -147,9 +147,9 @@ test_p1_happy_every_command_is_unique_and_links_are_never_commands :: proc(t: ^t
 		if !is_cmd {continue}
 		for b, j in rows {
 			if j <= i || !is_move_row(b.id) || .String_Link in b.flags || b.chord != .None {continue}
-			testing.expectf(t, !(a.button == b.button && a.dir == b.dir), "rows %d and %d share the command %v+%v", a.id, b.id, a.dir, a.button)
+			testing.expectf(t, !(a.button == b.button && a.dir == b.dir && a.stance == b.stance), "rows %d and %d share the command %v+%v (stance %v)", a.id, b.id, a.dir, a.button, a.stance) // ADR 0034: the stance is part of the command
 		}
-		testing.expect_value(t, move_for_command(a.button, a.dir), a.id) // the table finds its own row
+		testing.expect_value(t, move_for_command(a.button, a.dir, a.stance), a.id) // the table finds its own row (ADR 0034: with its stance)
 	}
 	for btn in ([?]Button{.B1, .B2, .B3, .B4}) {
 		for d in Cmd_Dir {
@@ -592,14 +592,14 @@ test_p1_sad_a_whiffed_first_hit_still_links_and_an_interrupted_first_move_does_n
 }
 
 @(test)
-test_p1_sad_wall_slide_hands_from_crouch_are_not_built :: proc(t: ^testing.T) {
-	// WS+1 / WS+2 (a hand out of the Rising window) are Phase 6: Rising ignores attack buttons today, like every non-free state
-	for btn in ([?]Button{.B1, .B2}) {
+test_p1_happy_ws_hands_from_the_crouch_rise_are_built_in_phase_6a :: proc(t: ^testing.T) {
+	// ADR 0034 (Phase 6a): WS+1 / WS+2 (a hand out of the Rising window) are rows 54 / 55
+	for e in ([?][2]i32{{i32(Button.B1), 54}, {i32(Button.B2), 55}}) {
 		s: Game_State
 		init(&s)
 		enter_state(&s.fighters[0], .Rising)
-		step(&s, {{btn}, {}})
-		testing.expectf(t, s.fighters[0].state == .Rising, "a press in Rising started %v", s.fighters[0].state)
+		step(&s, {{Button(e[0])}, {}})
+		testing.expectf(t, s.fighters[0].state == .Attack && s.fighters[0].atk == e[1], "a press in Rising started %v row %d, want %d", s.fighters[0].state, s.fighters[0].atk, e[1])
 	}
 	// and every non-free state still ignores the hand buttons (the Phase 0 list), checked on a few
 	for st in ([?]Fighter_State{.Sidestep, .Dash_F, .Backdash, .Pre_Jump, .Hit_Stun, .Block_Stun}) {

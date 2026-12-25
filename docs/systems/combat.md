@@ -98,6 +98,10 @@ Rules behind the table:
 | 1+2 + b | b+1+2 Suigetsu strike | Mid | 23 | 2 | 26 | 51 | 17 | 35 | -12 | +6 (punch sabaki window: Phase 8) | 0.25 m | 1.00 m | 0.40 m | 1.85 m |
 | 3+4 | 3+4 Double kick | Mid | 16 | 2 | 26 | 44 | 16 | 32 | -13 | +3 | 0.30 m | 1.15 m | 0.40 m | 2.00 m |
 | 3+4 + d | d+3+4 Double lift kick | Mid | 15 | 2 | 36 | 53 | 20 | 71 | -19 | +32 (reference +32a: launches, Phase 10; high crush f1..53, Placeholder window) | 0.30 m | 1.10 m | 0.40 m | 1.95 m |
+| WS (Rising) + 1 | WS+1 Solar plexus strike | Mid | 13 | 2 | 18 | 33 | 15 | 26 | -6 | +5 (Unbufferable, ADR 0034) | 0.25 m | 1.00 m | 0.40 m | 1.85 m |
+| WS (Rising) + 2 | WS+2 Crouching uppercut | Mid | 14 | 2 | 22 | 38 | 13 | 64 | -12 | +39 (launches, Unbufferable, ADR 0034) | 0.30 m | 1.05 m | 0.40 m | 1.90 m |
+| WS (Rising) + 4 | WS+4 Rising mid kick | Mid | 11 | 2 | 16 | 29 | 16 | 27 | -3 | +8 (Unbufferable, ADR 0034) | 0.30 m | 1.10 m | 0.40 m | 1.95 m |
+| FC + d/f + 4 | FC.d/f+4 Right sweep (2) | Low | 21 | 2 | 34 | 57 | 11 | 39 | -26 | +2 (CH launches, high crush f1..57, Unbufferable, ADR 0034) | 0.20 m | 1.10 m | 0.40 m | 1.95 m |
 
 Row ids (`id`, also the `atk` value): 1..4 the neutral move of each button, 5..8 the wake attacks below, then in table order 9 `d/f+1`, 10 `d/f+2`, 11 `f+2`, 12 `b+2`, 13 `b+1`, 14 `d+1`, 15 `d/b+2`, 16 `1,2`, 17 `2,1`, 18 `d/b+2,2`, 19 `b+2,1`, then the Phase 2 rows 20 `d/b+3` (graybox Absolute), 21 `f+3`, 22 `f+4`, 23 `d+3`, 24 `d+4`, 25 `d/b+4`, 26 `b+3`, 27 `b+4`, 28 `d/f+3`, 29 `d/f+4`, 30 `d+3,3`, 31 `d/f+3,3`, 32 `f+3~3`. The old button-2 Mid is gone (button 2 is the right jab, High); tests that needed "a Mid" use `d/f+1` (row 9).
 
@@ -193,6 +197,16 @@ By geometry wherever possible: `is_low_body` states (rolls incl. the diagonals R
 - Consequences: High (1.20+) whiffs over a crouch (top 1.00); Mid (0.60-1.30) hits a crouch; Low (<= 0.05) whiffs once the feet are above 5 cm (any airborne frame after the takeoff frame); lateral offset beyond `radius + 0.45` (0.80-0.90 m) whiffs.
 - **Evasion measured** (tests, defender starts moving on the step the attacker presses): Sidestep (18 f arc, ~1 m) evades Low and Absolute but not the jab or Mid (they are active before the arc is wide enough, 0.5-0.7 m); Sidewalk after a sidestep evades Low and Absolute; Backdash evades all four (retreat 0.09 m/f outranges every move). Walk_B at the wall blocks; Walk_B in open space can outrange a slow move, which is why the matrix tests pin the defender to the wall.
 - **Pushback**: the defender is moved `PUSH_SPEED` (0.05 m) per step along the radial axis (away from the opponent) until the row's `pushback` is used up (`push_left`). Only while in Hit_Stun / Block_Stun. The attacker is not pushed. The arena clamp applies (no wall carry or splat yet).
+
+### 2h. Stance rows: WS and FC attacks, 48-tick ring (Phase 6a, [ADR 0034](../decisions/0034-stance-attacks-hist48.md))
+
+- **Rows 54..57** carry `Move_Def.stance` (`Any`, `Full_Crouch`, `Rising`). `move_for_command(button, dir, stance, buffered)` tries a stance row first, then the plain rows. `press_stance` reads the fighter: Rising = `Rising`; a crouch held `FULL_CROUCH_FRAMES` 11 ticks past the pending window = `Full_Crouch`.
+- **WS** (`Rising`, the 7 f window after releasing a full crouch): `WS+1` / `WS+2` / `WS+4` (rows 54..56, Mid). **FC** (`Full_Crouch`): `d/f+4` (row 57, Low, whole-move high crush). The reference has no FC `d/b` row, so none was built.
+- **`Unbufferable`** (`Move_Flag`): the row cannot start from a press buffered during recovery or stun (`Fighter.free_mark` = history tick of the last non-actionable to actionable change). All four rows carry it.
+- **Rising attack** (`RISING_ATTACK`, default on): a press during Rising starts the stance row, or the plain row if none matches. Before 0034 a Rising press was lost.
+- **Hurt cylinder:** a move started from Rising keeps the crouch cylinder until `CROUCH_START_HURT_FRAMES` ticks after the release.
+- **48-tick ring** (`Fighter.input_hist48`): same canonical pad as the 16 ring; queries `hist48_input`, `dir_pressed_at48`, `dir_hold_ticks`, `dir_hold_ticks_at`, `neutral_ticks_at`, `press_ago48`.
+- Tests: `sim_suite_p6a_test.odin`, 29 tests, `make test-cat CAT=p6a`.
 
 ### 2g. Control feel (ADR 0031)
 

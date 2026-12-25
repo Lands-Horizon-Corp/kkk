@@ -22,11 +22,12 @@ FRAMEDATA_DOC :: #load("../../docs/systems/framedata.md", string)
 INPUT_LATENCY_DOC :: #load("../../docs/systems/input-latency.md", string)
 DEVIATIONS_JSON :: #load("../../assets/moves/reference/deviations.json", string)
 
-// Every row a press can start or a string can reach (rows 1..4, 9..53; the wake rows 5..8 belong to the knockdown chain).
+// Every row a press can start or a string can reach (rows 1..4, 9..53; the wake rows 5..8 belong to the knockdown chain). The stance rows
+// of Phase 6a (54.. : WS / FC, ADR 0034) need a stance before the press and are verified by category p6a with the same checks.
 p5_rows :: proc() -> (ids: [dynamic]i32) {
 	ids = make([dynamic]i32, context.temp_allocator)
 	for id in 1 ..= i32(ATTACK_ROWS) {
-		if is_move_row(id) {append(&ids, id)}
+		if is_move_row(id) && attack_row(id).stance == .Any {append(&ids, id)}
 	}
 	return
 }

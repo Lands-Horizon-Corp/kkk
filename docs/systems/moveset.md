@@ -87,7 +87,7 @@
 - Move = data record (id, input, level, startup/active/recovery, block/hit adv, flags: `highCrush lowCrush hasArmor homing launch`, tracking, damage, hitstop). Loaded from JSON into fixed arrays; sim refers to moves by index (ADR 0002).
 - Frame advantage must be **derived/verified** from startup/active/recovery + hitstun/blockstun in the training-mode overlay, not hand-typed twice.
 - Per-character values override a universal template.
-- **Built move data (Phase 1):** each `Move_Def` carries `source` (`Jin_TK8` = startup and advantage adopted from the Jin reference list `assets/moves/reference/jin_tk8.json`, `Placeholder` = ours, `Graybox` = the pre-Phase-1 rows). The Jin numbers are archetype defaults only; every number is retuned per Filipino fighter when the roster is authored (roadmap lock-in 5). WS+1 / WS+2 are not built (Phase 6).
+- **Built move data (Phase 1):** each `Move_Def` carries `source` (`Jin_TK8` = startup and advantage adopted from the Jin reference list `assets/moves/reference/jin_tk8.json`, `Placeholder` = ours, `Graybox` = the pre-Phase-1 rows). The Jin numbers are archetype defaults only; every number is retuned per Filipino fighter when the roster is authored (roadmap lock-in 5). WS+1 / WS+2 / WS+4 and FC.d/f+4 are built (Phase 6a, ADR 0034, rows 54..57).
 
 ## Decisions (2026-12-22, user)
 
