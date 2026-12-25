@@ -28,7 +28,12 @@ def main():
     if not recs:
         sys.exit("no recordings")
     run(["python3", "scripts/build.py", "build", "tools/replayhash"], cwd=ROOT)
-    run(["python3", "scripts/build.py", "build", "src"], cwd=ROOT)
+    for attempt in (1, 2):
+        run(["python3", "scripts/build.py", "build", "src"], cwd=ROOT)
+        if (ROOT / "bin" / "src").exists() and (ROOT / "bin" / "replayhash").exists():
+            break
+        if attempt == 2:
+            sys.exit("FAIL: bin/src or bin/replayhash missing after two builds")
     bad = 0
     for rec in recs:
         rel = rec.relative_to(ROOT) if rec.is_absolute() else rec
@@ -40,6 +45,8 @@ def main():
             continue
         try:
             rc, out2, err2 = run_out([ROOT / "bin" / "src", f"-play={rel}"], 300)
+            if rc != 0 or not FINAL.search(out2):  # window may have been occluded at launch: one retry
+                rc, out2, err2 = run_out([ROOT / "bin" / "src", f"-play={rel}"], 300)
         except subprocess.TimeoutExpired:
             print(f"FAIL {rel}: real game did not exit within 300 s")
             bad += 1

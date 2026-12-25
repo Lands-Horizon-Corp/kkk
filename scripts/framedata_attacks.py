@@ -239,7 +239,7 @@ def main():
         print(text)
     elif "--check" in sys.argv:
         cur = DOC.read_text() if DOC.exists() else ""
-        if cur != text:
+        if cur != _tidy(text):
             problems.append(f"{DOC.relative_to(ROOT)} is stale: run `make framedata`")
     else:
         DOC.write_text(_tidy(text))
